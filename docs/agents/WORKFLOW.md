@@ -12,9 +12,9 @@ The [plan](../implementation-plan.md) is the overview: all tasks and their order
 
 1. **Brief.** The planner writes a brief for the next task in the plan. It becomes a GitHub issue, titled `0.1 Project setup`. Briefs are written one or two tasks ahead, not all at once.
 2. **Build.** The implementer reads the issue and what it links to, makes a branch from `main` and builds it.
-3. **Check.** Format, lint, types, tests and build pass locally.
-4. **Pull request.** The text says what was done, how each "Done when" point was checked, and what is left. It contains `Closes #<issue>`.
-5. **Review.** Against the brief and the checklist in the plan. Findings are marked "must fix" or "suggestion".
+3. **Check.** `npm run verify` and the build pass. If the same problem still fails after a few tries, stop and explain.
+4. **Pull request.** The text says what was done, how to try it, how each "Done when" point was checked, any SHOULD rule not followed and why, and work noticed but left out. It contains `Closes #<issue>`.
+5. **Review.** Against the brief and the checklist in the plan. The reviewer runs `verify`, changes nothing, and lists findings with the most serious first: Must fix, Should fix, Nice to have, Question. A broken MUST is always Must fix.
 6. **Fix** on the same branch. Answer each finding: fixed, or why not.
 7. **Merge.** The owner squash-merges, which closes the issue.
 

@@ -5,7 +5,7 @@
 | [requirements.md](requirements.md) | What the MVP does, what waits, open questions |
 | [architecture.md](architecture.md) | Stack, structure, tenancy, security, coding rules |
 | [data-model.md](data-model.md) | Tables, constraints, money, VAT and price rules |
-| [adr/](adr/) | Why the big choices were made |
+| [adr/](adr/README.md) | Why the big choices were made |
 | [specs/storefront.md](specs/storefront.md) | How the built shop differs from the HTML designs |
 | [specs/admin.md](specs/admin.md) | Store admin, delivery and platform admin pages |
 | [implementation-plan.md](implementation-plan.md) | Milestones and tasks, in build order |
@@ -18,4 +18,4 @@ If documents disagree: requirements, then specs, then the designs. Fix the wrong
 
 See [agents/WORKFLOW.md](agents/WORKFLOW.md) and [agents/RULES.md](agents/RULES.md). In short: the plan is the overview, and each task becomes a GitHub issue when its brief is written.
 
-A change to an accepted ADR needs a new ADR that replaces it.
+To change a decision, see the [decision log](adr/README.md).

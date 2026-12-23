@@ -5,13 +5,19 @@ A platform where grocers each run their own branded online store. Customers pay 
 @docs/agents/RULES.md
 @docs/agents/WORKFLOW.md
 
-Read when the task needs it:
+## Read before changing code
 
-- What to build: `docs/requirements.md`, `docs/specs/`
-- How it is built: `docs/architecture.md`, `docs/data-model.md`, `docs/adr/`
-- Where we are: `STATUS.md`, `docs/implementation-plan.md`
-- Customer page designs: `docs/design/`
+| Document | Read when |
+| --- | --- |
+| The GitHub issue | Always |
+| `docs/architecture.md` | Always |
+| `docs/requirements.md` | The issue names a requirement id |
+| `docs/data-model.md` | Changing the database, prices or totals |
+| `docs/adr/README.md` | Before changing anything a decision covers |
+| `docs/specs/storefront.md`, `docs/design/` | Building shop pages |
+| `docs/specs/admin.md` | Building admin pages |
+| `STATUS.md` | To see where the project is |
 
 ## Commands
 
-Task 0.1 fills this in: install, start, check, test, build.
+Task 0.1 fills this in: install, `dev`, `build`, `lint`, `check`, and `verify`, which runs every check.

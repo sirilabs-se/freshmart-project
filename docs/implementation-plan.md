@@ -3,13 +3,13 @@
 This is the overview: all tasks, in build order, one pull request each. When a task is next, its brief becomes a GitHub issue, and progress is tracked there ([workflow](agents/WORKFLOW.md)). A task is done when its "Done when" is true, the tests cover it and CI is green.
 
 ## Milestone 0: Foundation
-- **0.1 Project.** SvelteKit 3, TypeScript, Tailwind 4, ESLint, Prettier, folder structure, `#lib` imports.
+- **0.1 Project.** SvelteKit 3, TypeScript, Tailwind 4, ESLint, Prettier, folder structure, `#lib` imports, commit hook.
   Done when: the app starts, builds and type-checks; the README says how. Confirm that Drizzle Kit and Paraglide work with TypeScript 7 and SvelteKit 3; if not, use TypeScript 6 and record it.
 - **0.2 Database.** Docker Compose with PostgreSQL 18, Drizzle, migrations, the three database roles.
   Done when: one command creates a working database from nothing.
-- **0.3 Tests and CI.** Vitest, integration tests on a real database, Playwright, GitHub Actions.
-  Done when: a failing test of any kind stops a pull request.
-- **0.4 Design system.** Tokens and component classes in `src/app.css`; Button, Field, Dialog, Panel, Toast, Icon, EmptyState.
+- **0.3 Tests and CI.** Vitest, integration tests on a real database, Playwright, architecture checks, `npm run verify`, GitHub Actions.
+  Done when: a failing test of any kind stops a pull request, and breaking each architecture rule on purpose makes `verify` fail.
+- **0.4 Design system.** Tokens and component classes in `src/lib/ui/theme.css`; Button, Field, Dialog, Panel, Toast, Icon, EmptyState.
   Done when: a `/dev/components` page (not in production) matches the designs.
 
 ## Milestone 1: Stores
@@ -96,3 +96,7 @@ This is the overview: all tasks, in build order, one pull request each. When a t
 6. Do tests fail if the rule is broken?
 7. Does it work with a keyboard, on a phone, and with long texts?
 8. Is there personal data in logs, or a brand name in the code?
+9. Could `ui/` and `templates/` be replaced without touching this logic?
+10. Is there Svelte 4 or SvelteKit 2 syntax, unused code, or a dependency nobody approved?
+11. Is there AI attribution in code, documents or commit messages?
+12. Do the documents still match the code?
