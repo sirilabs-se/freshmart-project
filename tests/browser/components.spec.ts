@@ -61,6 +61,9 @@ test.describe('Dialog and Panel', () => {
 		await page.mouse.down();
 		await page.mouse.move(5, 5, { steps: 5 });
 		await page.mouse.up();
+		// Check `open`, not visibility: a closed dialog stays visible while it fades out.
+		await expect(dialog).toHaveJSProperty('open', true);
+		await page.waitForTimeout(400);
 		await expect(dialog).toBeVisible();
 	});
 });
