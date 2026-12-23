@@ -25,7 +25,7 @@ Versions are the latest on 23 December 2026. Pin exact versions in the lock file
 | App | Svelte 5.63 (runes), SvelteKit 3.7, `adapter-node` 6 |
 | Build | Vite 8 |
 | Styles | Tailwind CSS 4.3 |
-| Database | PostgreSQL 18, Drizzle ORM 0.45 |
+| Database | PostgreSQL 18, Drizzle ORM 0.45, `pg` 8 driver |
 | Validation | Zod 4 |
 | Passwords | Argon2id, `@node-rs/argon2` |
 | Images | `sharp`, S3-compatible storage; a local folder in development |
@@ -141,6 +141,8 @@ With no store set, no rows are visible.
 | `fm_owner` | Migrations only | Owns the tables |
 | `fm_app` | All `(shop)` and `/admin` requests | One store at a time |
 | `fm_platform` | `/platform`, the notification worker, cleaning the tables that have no store | All stores |
+
+The roles and the database are created by `scripts/db/setup.ts`, with names and passwords taken from the `DATABASE_*_URL` addresses. No role is a superuser, has `BYPASSRLS`, or may create roles or databases. `fm_app` and `fm_platform` may use the schema `public` but not create in it; each migration grants them access table by table, with no default privileges. Drizzle keeps its migration table in the schema `drizzle`, which only `fm_owner` can read.
 
 A test reads the database catalogue and fails if a table with `tenant_id` lacks row-level security or either policy.
 

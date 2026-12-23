@@ -8,12 +8,16 @@ A platform where grocers each run their own branded online store. Customers orde
 
 ## How to run
 
-You need Node 26 (see `.nvmrc`; with nvm, run `nvm use`).
+You need Node 26 (see `.nvmrc`; with nvm, run `nvm use`) and Docker with Compose, for the local database.
 
 ```sh
 npm install        # also turns on the commit hook
+cp .env.example .env
+npm run db:setup   # starts PostgreSQL, creates the roles and the database, runs the migrations
 npm run dev        # http://localhost:5173
 ```
+
+`npm run db:reset` deletes the local database and sets it up again.
 
 To run the built app:
 
