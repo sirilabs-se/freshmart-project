@@ -137,7 +137,7 @@ test('the same message twice is read out twice', async ({ page }) => {
 	// The live region gets a new element, which screen readers announce, even with the same text.
 	await show.click();
 	await expect(status).toHaveText('Apples added to cart');
-	expect(await first!.evaluate((element) => element.isConnected)).toBe(false);
+	expect(await first.evaluate((element) => element.isConnected)).toBe(false);
 });
 
 test('a toast that is showing stays above a dialog opened after it', async ({ page }) => {
