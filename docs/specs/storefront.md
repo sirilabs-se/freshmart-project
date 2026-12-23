@@ -1,0 +1,96 @@
+# Storefront: changes from the designs
+
+Build the pages in [`design/`](../design/) as they are, except for what is listed here. The designs keep their data in the browser; the real shop keeps it on the server.
+
+## Addresses
+
+| Design | Route |
+| --- | --- |
+| `index.html`, `home.html` | `/` (guest or signed in) |
+| `products.html?category=` | `/c/[category]`, also `organic` and `deals` |
+| `products.html?q=` | `/search?q=` |
+| `product.html` | `/p/[slug]` |
+| `cart.html`, `checkout.html` | `/cart`, `/checkout` |
+| `confirmation.html` | `/o/[token]?placed=1` |
+| `order.html` | `/account/orders/[number]`, and `/o/[token]` for the private link |
+| `orders.html`, `lists.html`, `addresses.html`, `profile.html` | `/account/orders`, `/account/lists`, `/account/addresses`, `/account/profile` |
+| `login.html`, `register.html`, `verify-email.html` | `/login`, `/register`, `/verify-email` |
+| `forgot-password.html`, `reset-password.html` | `/forgot-password`, `/reset-password` |
+| Not designed | `/terms`, `/privacy`, `/delivery`, `/returns`, `/contact` |
+
+Filters and sorting are kept in the address, so a filtered page can be shared.
+
+## Everywhere
+
+- Store name, tagline, logo, colours, opening hours, free-delivery limit, contact details and social links come from the store's settings. "FreshMart", "Stockholm" and "Fresh • Organic • Local" are only sample data.
+- Hide a social link the store has not filled in.
+- Remove the footer links to FAQ, help centre and cookie policy, and "Need help?" on the sign-in pages. Link to `/contact` instead. The shop uses only necessary cookies; say so on the privacy page.
+- Remove "Premium member".
+
+## Left out of the MVP
+
+| Remove | Where |
+| --- | --- |
+| Stars, ratings and reviews | Product cards, product page |
+| "Recommended for you" and "Often bought together" | Home, cart |
+| Personal notes such as "In your last order" | Category tiles, product cards |
+| "Continue with Google" | Sign in, register |
+| Delivery day and time | Checkout, orders, and texts such as "You choose the time" |
+| Disabled "Card" and "Swish" choices | Checkout |
+| "Messages from us" | Profile |
+
+## Page by page
+
+**Home, guest.** "Fresh picks" shows products marked as featured. The "20% off" block shows only if the store has an active first-order code, and uses its real code and percentage.
+
+**Home, signed in.** Keep the account links, categories, "Order again" (last delivered order) and deals. "Deals for you" becomes "Weekly deals". Hide "Order again" when there is no such order.
+
+**Product list.** Sort by "popular" means most ordered in the last 30 days.
+
+**Product.** Add "Ingredients" and "Allergens" to the facts. Show "Contains no listed allergens" only if staff chose that; otherwise a product without allergen data cannot be published. "You may also like" shows the same category.
+
+**Out of stock.** The Add button is replaced by a grey "Out of stock" label. In the cart, such a line is marked and must be removed before checkout.
+
+**Cart.** Promo errors: unknown code, expired, only for a first order, sign in to use it.
+
+**Checkout.**
+1. Address first, because the postcode decides whether delivery is possible. Outside the area: "We do not deliver to 123 45 yet", and the order button is off.
+2. Then contact details, then the note.
+3. "Delivery" shows the store's delivery text in place of day and time.
+4. "Payment" shows one line: pay by cash or card when the order arrives.
+5. If prices or availability changed, stay on the page, list each change and ask the customer to press "Place order" again.
+6. The email and phone fields say what they are used for: the confirmation, and calls about the delivery. Mention SMS only when it is on.
+
+**Confirmation and order.** Show the delivery text instead of a date and time. Show the VAT per rate below the total. After delivery, show "Paid by card" or "Paid by cash". If staff removed products, show the old quantity struck through and "Some products were out of stock".
+
+**Order status shown to customers**
+
+| Status | Label | Finished steps |
+| --- | --- | --- |
+| `placed` | Processing | 1 |
+| `packed` | Processing | 2 |
+| `out_for_delivery` | Out for delivery | 3 |
+| `delivered` | Delivered | 4 |
+| `cancelled` | Cancelled | none |
+
+The design marks an order that is out as two finished steps; use the table above, and mark the last finished step as the current one.
+
+**Guest order link.** Shows the order and the cancel button while it is allowed. It works for 90 days. It never shows other orders.
+
+**Register.** If the email already has an account, show the normal "check your email" page and send an email that says so.
+
+**Profile.** Add "Delete account", confirmed with the password.
+
+## Messages
+
+| When | Email | SMS |
+| --- | --- | --- |
+| Registered | Confirm your address | |
+| Forgot password | Reset link | |
+| Order placed | Full order with VAT and link | Store, order number, total, link |
+| Products removed while packing | New total | |
+| Out for delivery | Amount to pay | |
+| Cancelled | Yes, with the reason if staff cancelled | |
+| Delivered | Receipt details: amount, method, VAT | |
+
+Messages use the language the customer ordered in.
