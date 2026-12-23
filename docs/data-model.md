@@ -75,7 +75,7 @@ The app role may only read `tenants`, `tenant_domains` and `vat_rates`, and has 
 | --- | --- |
 | `categories` | `slug` unique per store, `name`, `intro`, `sort_order`, `image_key` |
 | `products` | `slug` unique per store, `category_id`, `name`, `type`, `description`, `storage`, `ingredients`, `allergens`, `origin_country`, `is_organic`, `is_featured`, `net_quantity`, `net_unit` (`g`, `ml`, `piece`), `vat_class`, `image_key`, `status` (`draft`, `active`, `archived`) |
-| `branch_products` | `branch_id`, `product_id`, `price_ore`, `offer_price_ore`, `offer_from`, `offer_to`, `is_available`. Unique `(tenant_id, branch_id, product_id)` |
+| `branch_products` | `branch_id`, `product_id`, `price_ore`, `offer_price_ore`, `offer_from`, `offer_to`, `is_available`, `popularity` (units ordered in 30 days, updated nightly). Unique `(tenant_id, branch_id, product_id)` |
 | `price_history` | `branch_product_id`, `price_ore`, `valid_from`, `valid_to`. The price that applied, offers included |
 | `promo_codes` | `code` (upper case, unique per store), `percent` (1–100), `starts_at`, `ends_at`, `first_order_only`, `is_active` |
 
@@ -90,7 +90,7 @@ The app role may only read `tenants`, `tenant_domains` and `vat_rates`, and has 
 | `order_events` | `order_id`, `type`, `actor_account_id` (null for guest or system), `data` (jsonb), `created_at`. Never changed or deleted |
 | `notifications` | `channel` (`email`, `sms`), `template`, `recipient`, `payload`, `status` (`pending`, `sent`, `failed`), `attempts`, `next_attempt_at`, `last_error` |
 
-`products` and `accounts` are never deleted while orders point to them: archive a product; on account deletion set `orders.account_id` to null and delete the account.
+`products` are never deleted while orders point to them: archive a product instead. Deleting an account empties `orders.account_id` through the foreign key: `on delete set null (account_id)`.
 
 ## Calculations
 

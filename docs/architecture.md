@@ -56,11 +56,13 @@ src/
     server/
       db/                   schema, migrations, withTenant()
       auth/                 passwords, sessions, tokens
-      services/             one file per area: catalogue, cart, orders …
+      modules/              tenancy, accounts, catalogue, ordering, lists
+        ordering/
+          index.ts          the only file other code may import
       notifications/        outbox, worker, email and SMS senders
       storage/              image upload
     templates/classic/      layout and page parts of the first shop template
-    components/             shared parts: Button, Field, Dialog …
+    ui/                     theme.css, and shared parts: Button, Field, Dialog …
   routes/
     (shop)/                 customer pages
     admin/                  store admin
@@ -68,9 +70,27 @@ src/
   messages/                 sv.json, en.json
 ```
 
-- Routes read the request, call a service and return data. They contain no SQL and no business rules.
-- Services receive a tenant transaction. They never read the request.
+- Routes read the request, call a module and return data. They contain no SQL and no business rules.
+- Module functions receive a tenant transaction. They never read the request.
 - `domain/` imports nothing from `server/`.
+
+### Modules
+
+| Module | Owns | Uses |
+| --- | --- | --- |
+| `tenancy` | Stores, domains, settings, branches, delivery areas, content pages | |
+| `accounts` | Accounts, sessions, tokens, addresses | `tenancy` |
+| `catalogue` | Categories, products, prices, price history | `tenancy` |
+| `ordering` | Carts, promo codes, orders, order events | `tenancy`, `accounts`, `catalogue` |
+| `lists` | Shopping lists, saved products | `catalogue`, `ordering` |
+
+`notifications/` is a shared helper: any module may add a message to the outbox.
+
+Two places where a loop is tempting: sorting by popularity uses a number that `ordering` hands to `catalogue` every night, and deleting an account lets the database empty `orders.account_id`.
+
+### The look can be replaced
+
+Swapping `lib/ui/` and `lib/templates/` must not require a change in server code, load functions, form actions or logic tests. The rules are in [RULES.md](agents/RULES.md).
 
 ## A request, step by step
 
@@ -81,7 +101,7 @@ src/
 2. A store hostname can never reach `/platform`. A suspended store gets the "closed" page with status 503.
 3. If the store has a primary domain, its other hostnames redirect to it.
 4. The session cookie is looked up **inside that store**, so a cookie from one store is worthless in another.
-5. `/admin` needs the role `staff` or `owner`. Check in `handle` by `event.route.id`, not by path, and again in each service that changes data.
+5. `/admin` needs the role `staff` or `owner`. Check in `handle` by `event.route.id`, not by path, and again in each module function that changes data.
 
 The hostname lookup is cached in memory for 60 seconds.
 
@@ -137,15 +157,21 @@ Caches and file storage must also be split: cache keys and image keys start with
 | Kind | Covers |
 | --- | --- |
 | Unit | Everything in `domain/` |
-| Integration, on a real PostgreSQL as `fm_app` | Services, and that store A cannot read, change or point to store B's rows |
+| Integration, on a real PostgreSQL as `fm_app` | Modules, and that store A cannot read, change or point to store B's rows |
 | Browser | Browse and order as guest; register and order; pack, deliver and take payment; two stores side by side |
 
-Every pull request runs lint, type check, all tests and a build.
+Every pull request runs `npm run verify` and a build. `verify` is lint, type check, architecture checks and all tests. The architecture checks are lint rules for:
+
+- importing a module only through its `index.ts`, and no import loops
+- `domain/` and logic tests importing no `.svelte` file, `ui/` or `templates/`
+- no fixed colours outside `theme.css`
+
+Each check is proven once by breaking its rule on purpose.
 
 ## Coding rules
 
 - Name things after the business: `placeOrder`, `cancelOrder`.
-- Keep the design's class names and tokens. Move the CSS from `design/assets/theme.js` into `src/app.css`.
+- Keep the design's class names and tokens. Move the CSS from `design/assets/theme.js` into `src/lib/ui/theme.css`.
 - Forms work without JavaScript, then get `use:enhance`.
 - Every text a person reads comes from the message files.
 - Change the schema only through generated, committed migrations. A released migration is never edited.
