@@ -3,7 +3,7 @@
 This is the overview: all tasks, in build order, one pull request each. When a task is next, its brief becomes a GitHub issue, and progress is tracked there ([workflow](agents/WORKFLOW.md)). A task is done when its "Done when" is true, the tests cover it and CI is green.
 
 ## Milestone 0: Foundation
-- **0.1 Project.** SvelteKit 3, TypeScript, Tailwind 4, ESLint, Prettier, folder structure, `#lib` imports, commit hook.
+- **0.1 Project.** SvelteKit 3, TypeScript, Tailwind 4, ESLint, Prettier, folder structure, `#lib` imports, commit hook, translations with Paraglide (`sv`, `en`).
   Done when: the app starts, builds and type-checks; the README says how. Confirm that Drizzle Kit and Paraglide work with TypeScript 7 and SvelteKit 3; if not, use TypeScript 6 and record it.
 - **0.2 Database.** Docker Compose with PostgreSQL 18, Drizzle, migrations, the three database roles.
   Done when: one command creates a working database from nothing.
@@ -29,26 +29,34 @@ This is the overview: all tasks, in build order, one pull request each. When a t
   Done when: the two sample stores run side by side and look different with no change in code, and nothing flashes in the wrong colour on load.
 - **2.4 Home, category and search pages,** with filters in the address and suggestions. Left for later: the first-order block (4.2), sorting by popularity (4.3; sort by name until then) and "Order again" (4.6).
   Done when: they work without JavaScript, except suggestions.
-- **2.5 Product page,** with allergens, structured data and share image.
+- **2.5 Product page,** with allergens, structured data and share image. (CAT-4 to CAT-6)
+  Done when: every fact in CAT-4 is shown, an unavailable product cannot be added, an unknown address gives the store's 404, and a structured-data test passes.
 
 ## Milestone 3: Accounts
 - **3.1 Outbox.** `notifications`, worker, email sender, and `/dev/messages`, which shows messages in development instead of sending them.
   Done when: a failing provider leads to retries, and a rolled-back transaction sends nothing.
 - **3.2 Sign-in.** Accounts, sessions, register, confirm, sign in, sign out, rate limits. (ACC-1, TEN-4)
   Done when: a cookie from store A gives no access in store B, and answers do not reveal whether an email exists.
-- **3.3 Forgotten password.** (ACC-2) Done when: a link works once, for 1 hour, and ends other sessions.
+- **3.3 Forgotten password.** (ACC-2)
+  Done when: a link works once, for 1 hour, and ends other sessions.
 - **3.4 Profile and addresses.** (ACC-3, ACC-4)
+  Done when: there is always exactly one default address while any exist, a new password ends other sessions, deleting needs the password, and staff cannot delete themselves.
 
 ## Milestone 4: Ordering
 - **4.1 Cart.** Guest and account carts, merging, cart page and drawer. (CRT-1, CRT-2)
+  Done when: a guest cart survives a closed browser, signing in adds it to the account's cart without going over 99, and an unavailable product is marked and blocks checkout.
 - **4.2 Promo codes,** and the first-order block on the home page. (CRT-3)
+  Done when: each refusal has its own message (unknown, expired, sign in first, not a first order). The check for earlier orders is a function that 4.3 completes.
 - **4.3 Placing an order.** Service with checks, saved copies, numbering, idempotency. Also sorting by popularity, and keeping orders when an account is deleted. (ORD-1 to ORD-5, ACC-4)
-  Done when: tests cover a changed price, a product that ran out, a postcode outside the area, a double click, and two orders at the same moment.
+  Done when: tests cover a changed price, a product that ran out, a postcode outside the area, a double click, two orders at the same moment, and a first-order code used after an earlier guest order with the same email.
 - **4.4 Checkout and confirmation pages,** and the private order link. (PAY-1, ORD-6)
+  Done when: a guest can order in a browser test with and without JavaScript, a changed price must be confirmed again, and a wrong or expired link shows nothing about the order.
 - **4.5 SMS.** Swappable sender with `preview`, `none` and `mac`, phone numbers to `+46`, limits. (ORD-6)
   Done when: an order's text shows on `/dev/messages`; `mac` sends only to `SMS_TEST_RECIPIENTS` and is refused in production. The owner tries `mac` once by hand.
 - **4.6 My orders.** List, details, cancel (also from the private link), order again, also on the home page. (ORD-7 to ORD-9)
   Done when: a cancel and a "packed" at the same moment give one winner and a clear message.
+- **4.7 Clean-up job.** (QUA-6)
+  Done when: tests with a set clock prove each period in the data model, and running it twice changes nothing more.
 
 ## Milestone 5: Handling orders
 - **5.1 Admin layout and access.** The seed adds an owner and a staff member to each store, because invites come in 6.5 and 7.2.
@@ -56,35 +64,49 @@ This is the overview: all tasks, in build order, one pull request each. When a t
 - **5.2 Orders and packing.** (ADM-1, ADM-2)
   Done when: lowering a quantity can never raise the total.
 - **5.3 Deliveries and payment.** (ADM-3, PAY-2 to PAY-5)
-  Done when: the browser test goes from a guest order to delivered and paid on a phone-sized screen.
+  Done when: the browser test goes from a guest order to delivered and paid on a phone-sized screen, and an order placed before a VAT change and delivered after it gets the new rate with the same total.
 
 **First demo:** after milestone 5 a full order works from start to end.
 
 ## Milestone 6: Running a store
 - **6.1 Products, prices and pictures.** (ADM-4)
-  Done when: each price change writes correct price history.
+  Done when: price history is right after a new price, a planned offer, an edited offer, an offer ended early and one that is removed before it starts; two people saving at once leave no overlap; a product without allergen data cannot be published.
 - **6.2 Categories and promo codes.** (ADM-4, ADM-5)
+  Done when: a category with products cannot be deleted, a used code can only be turned off, and changes show in the shop at once.
 - **6.3 CSV import.** (ADM-4)
+  Done when: the preview saves nothing, faulty rows are named and skipped, importing the same file twice changes nothing, å, ä and ö survive, and price changes write price history.
 - **6.4 Settings: brand, delivery, store.** (ADM-5, BRA-1, BRA-3)
+  Done when: each setting shows in the shop after saving, unreadable colours are refused, and an SVG or a file that is not an image is rejected.
 - **6.5 Staff.** (ADM-6)
+  Done when: a removed person loses access at once, their name stays in the order history, they can be invited again, and the last owner cannot be removed.
 - **6.6 Editing content pages.** (ADM-7)
+  Done when: HTML and scripts in the text are shown as text, and a page missing in one language falls back to the store's language.
 
 ## Milestone 7: Platform admin
 - **7.1 Sign-in and store list,** command for the first admin.
+  Done when: a store owner's account gives no access here, and sign-in is rate limited.
 - **7.2 New store and invite.** (TEN-1)
   Done when: a new store can be filled and take an order without touching the database.
 - **7.3 Domains and suspension.** (TEN-2, TEN-7)
+  Done when: an unchecked domain gets no certificate approval, a domain cannot belong to two stores, and a suspended store shows only the closed page, its admin included.
 
 ## Milestone 8: Shopping lists
 - **8.1 Lists and saved products.** (LST-1, LST-2)
+  Done when: a whole list goes into the cart without products that are unavailable, which are named, and archived products disappear from lists without errors.
 
 ## Milestone 9: Launch
 - **9.1 Swedish.** All texts, emails and SMS. (QUA-5)
+  Done when: a check finds no text missing in either language, and a Swedish speaker has read everything.
 - **9.2 Hosting.** After ADR 7 is decided: containers, Caddy, on-demand certificates, email provider, error tracking, uptime check.
+  Done when: a release and a rollback have been done by the written steps, a new domain gets HTTPS by itself, and a stopped app raises an alarm.
 - **9.3 SMS at launch.** Paid provider with the store's name as sender, or `none`. (ORD-6, open question 5)
-- **9.4 Backups.** (QUA-4) Done when: a restore on an empty server has worked and is written down.
+  Done when: a real order sends one text with the store's name, or checkout no longer mentions SMS.
+- **9.4 Backups.** (QUA-4)
+  Done when: a restore on an empty server has worked and is written down.
 - **9.5 Quality check.** Accessibility, speed, security review. (QUA-1 to QUA-3)
-- **9.6 Legal.** The points marked † in the requirements are answered.
+  Done when: the main flows work with keyboard and screen reader, automated accessibility checks pass, QUA-3 is measured, and no serious security finding is open.
+- **9.6 Legal.**
+  Done when: every point marked † in the requirements and data model is answered in writing, and the documents and code follow the answers.
 
 ## Review checklist
 

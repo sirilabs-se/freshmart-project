@@ -28,7 +28,7 @@ Versions are the latest on 23 December 2026. Pin exact versions in the lock file
 | Database | PostgreSQL 18, Drizzle ORM 0.45 |
 | Validation | Zod 4 |
 | Passwords | Argon2id, `@node-rs/argon2` |
-| Images | `sharp`, S3-compatible storage |
+| Images | `sharp`, S3-compatible storage; a local folder in development |
 | Translations | Paraglide 3 |
 | Tests | Vitest 5, Playwright 1.66 |
 
@@ -60,7 +60,8 @@ src/
         ordering/
           index.ts          the only file other code may import
       notifications/        outbox, worker, email and SMS senders
-      storage/              image upload
+      storage/              image upload: `local` (a git-ignored folder) or `s3`, chosen by a setting
+      jobs/                 nightly clean-up and popularity
     templates/classic/      layout and page parts of the first shop template
     ui/                     theme.css, and shared parts: Button, Field, Dialog …
   routes/
@@ -144,8 +145,8 @@ Caches and file storage must also be split: cache keys and image keys start with
 ## Security
 
 - **Passwords:** Argon2id. The rules in the design apply. Sign-in, registration and reset give the same answer whether or not the account exists.
-- **Sessions:** 30 days for customers, 12 hours for staff and platform admins. Cookies are `HttpOnly`, `Secure`, `SameSite=Lax` and have no `Domain`, so they stay on one host. A password change ends all other sessions.
-- **Rate limits**, per store: sign-in and reset per account and IP; checkout per IP and phone. SMS is sent only to Swedish numbers. This guards against SMS costs from abuse.
+- **Sessions:** 30 days for customers, 12 hours for staff, owners and platform admins. Staff who shop in their own store use the same account and so the same 12 hours; this is intended. Cookies are `HttpOnly`, `Secure`, `SameSite=Lax` and have no `Domain`, so they stay on one host. A password change ends all other sessions.
+- **Rate limits**, counted in the `rate_limits` table so that a restart does not reset them. Per store: sign-in and reset per account and IP; checkout per IP and phone. SMS is sent only to Swedish numbers. This guards against SMS costs from abuse.
 - **Uploads:** JPEG, PNG and WebP up to 10 MB, re-encoded with `sharp`. No SVG uploads.
 - **Store input in pages:** colours must match `#rrggbb` before they reach CSS. Markdown is rendered with raw HTML turned off.
 - **Headers:** Content Security Policy through SvelteKit, HSTS, `frame-ancestors 'none'`.
