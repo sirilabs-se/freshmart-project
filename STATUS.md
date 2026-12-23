@@ -2,7 +2,9 @@
 
 Updated in the last pull request of each milestone, or when a decision is made. Task progress is in GitHub Issues.
 
-**Now:** milestone 0, Foundation. Next task: 0.1.
+**Done:** milestone 0, Foundation (0.1 to 0.4): the project, the local database and its roles, tests and CI, and the design system with `/dev/components`.
+
+**Now:** milestone 1, Stores. Next task: 1.1 Tenant tables.
 
 **Waiting for a decision**
 

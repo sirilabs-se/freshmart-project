@@ -14,7 +14,7 @@ You need Node 26 (see `.nvmrc`; with nvm, run `nvm use`) and Docker with Compose
 npm install        # also turns on the commit hook
 cp .env.example .env
 npm run db:setup   # starts PostgreSQL, creates the roles and the database, runs the migrations
-npm run dev        # http://localhost:5173
+npm run dev        # http://localhost:5173; the components are at /dev/components
 ```
 
 `npm run db:reset` deletes the local database and sets it up again.
