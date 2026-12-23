@@ -13,6 +13,10 @@ PostgreSQL 18. This describes the tables; the Drizzle schema in the code is the 
 - Emails are stored trimmed and in lower case. Phones are stored as `+46…`.
 - Tokens (sessions, email links, order links) are random 32-byte values. Only their SHA-256 hash is stored.
 
+## Language
+
+Products, categories and other catalogue texts have one language: the store's `default_locale`, normally Swedish, because food information must be in Swedish. They are not translated when the customer uses the interface in English. Pages mark these texts with the right `lang`, for screen readers. Content pages do have a version per language; if one is missing, the store's language is shown.
+
 ## Tables
 
 ```mermaid
@@ -46,8 +50,9 @@ erDiagram
 | `platform_admins` | `email` unique, `password_hash` |
 | `platform_sessions` | `admin_id`, `token_hash`, `expires_at` |
 | `vat_rates` | `vat_class` (`food`, `standard`), `percent`, `valid_from`, `valid_to` |
+| `rate_limits` | `key_hash`, `window_start`, `count`. An unlogged table. The key is a hash of store, action and IP, account or phone |
 
-The app role may only read `tenants`, `tenant_domains` and `vat_rates`, and has no access to the two admin tables. Anything private about a store goes in `tenant_settings`.
+The app role may only read `tenants`, `tenant_domains` and `vat_rates`, may read and write `rate_limits`, and has no access to the two admin tables. Anything private about a store goes in `tenant_settings`.
 
 ### Store
 
@@ -62,7 +67,7 @@ The app role may only read `tenants`, `tenant_domains` and `vat_rates`, and has 
 
 | Table (all **T**) | Main columns |
 | --- | --- |
-| `accounts` | `email`, `password_hash` (null until an invite is accepted), `role` (`customer`, `staff`, `owner`), names, `phone`, `email_verified_at`. Unique `(tenant_id, email)` |
+| `accounts` | `email`, `password_hash` (null until an invite is accepted), `role` (`customer`, `staff`, `owner`), names, `phone`, `email_verified_at`, `deactivated_at`. Unique `(tenant_id, email)` |
 | `sessions` | `account_id`, `token_hash`, `expires_at` |
 | `account_tokens` | `account_id`, `purpose` (`verify_email`, `reset_password`, `invite`), `token_hash`, `expires_at`, `used_at` |
 | `addresses` | `account_id`, `label`, `street`, `details`, `postcode`, `city`, `is_default` (one per account) |
@@ -86,11 +91,13 @@ The app role may only read `tenants`, `tenant_domains` and `vat_rates`, and has 
 | `carts` | `branch_id`, `account_id` or `token_hash`, `promo_code_id`, `updated_at`. One cart per account and branch |
 | `cart_items` | `cart_id`, `product_id`, `quantity` (1–99) |
 | `orders` | `branch_id`, `account_id` (null for guests), `number` unique per store, `idempotency_key` unique per store, `link_token_hash`, `status`, `payment_status` (`unpaid`, `paid`), `payment_method` (`cash`, `card`), `collected_ore`, `paid_at`, `collected_by`, contact and address copy, `note`, `delivery_text`, `promo_code`, `promo_percent`, `subtotal_ore`, `discount_ore`, `delivery_fee_ore`, `total_ore`, `vat_lines` (jsonb), `locale`, `cancel_reason` |
-| `order_items` | `order_id`, `product_id`, `name`, `size_text`, `unit_price_ore`, `vat_percent`, `quantity_ordered`, `quantity` |
-| `order_events` | `order_id`, `type`, `actor_account_id` (null for guest or system), `data` (jsonb), `created_at`. Never changed or deleted |
+| `order_items` | `order_id`, `product_id`, `name`, `size_text`, `unit_price_ore`, `vat_class`, `vat_percent`, `quantity_ordered`, `quantity` |
+| `order_events` | `order_id`, `type`, `actor_account_id` (null for guest or system), `actor_name` (a copy, for staff only), `data` (jsonb), `created_at`. Never changed; deleted only together with the order |
 | `notifications` | `channel` (`email`, `sms`), `template`, `recipient`, `payload`, `status` (`pending`, `sent`, `failed`), `attempts`, `next_attempt_at`, `last_error` |
 
 `products` are never deleted while orders point to them: archive a product instead. Deleting an account empties `orders.account_id` through the foreign key: `on delete set null (account_id)`.
+
+**Removing staff** sets `deactivated_at` and deletes the sessions. The account stays, so `collected_by` and the order history keep working. A deactivated account cannot sign in or reset its password. Inviting the same email again turns it back on. Only customers can delete their own account; staff and owners must be removed by an owner.
 
 ## Calculations
 
@@ -100,7 +107,14 @@ All of these are pure functions with unit tests, used by the cart, the checkout,
 
 **Price before the offer.** The lowest price in `price_history` during the 30 days before the offer began. If that is not higher than the offer price, show no offer.
 
-`price_history` is complete only if every price change writes it. Saving a price or an offer therefore writes the future rows for the offer's start and end in the same transaction.
+`price_history` is complete only if every price change writes it. Saving a price or an offer therefore also writes the future rows for the offer's start and end. When a price or offer is changed or ended early, one transaction does all of this:
+
+1. Lock the `branch_products` row.
+2. Delete the rows that have not started yet.
+3. End the row that applies now, and start a new one if the price changes now.
+4. Write the new future rows.
+
+Rows for the past are never changed. Periods for one product must not overlap; an exclusion constraint enforces it (it needs the `btree_gist` extension).
 
 **Comparison price.** `price / net_quantity`, shown per kg, litre or piece.
 
@@ -114,6 +128,28 @@ When staff remove products, steps 1, 2 and 4 run again with the order's saved pe
 
 **VAT.** Split the discount over the VAT rates in proportion to their subtotals, giving the rounding remainder to the largest. For each rate, VAT = `round(amount × percent / (100 + percent))`. The delivery fee uses `standard` until the accountant has answered.
 
+The rate that counts is the one on the day of delivery †. VAT is worked out when the order is placed, and again when it is marked as delivered. Prices include VAT, so the customer pays the same; only the VAT part changes. The final receipt shows the rates that were used.
+
 **Cash.** Round `total` to the nearest 100 öre.
 
+**First order.** A "first order only" code is refused if the store has an order that was not cancelled, placed either by this account or by a guest with the same email. It is checked when the code is added and again when the order is placed.
+
 **Order number.** In the order's transaction: `update tenant_settings set next_order_number = next_order_number + 1 … returning`. The number is the prefix plus six digits, such as `FM001236`.
+
+## Keeping and deleting data
+
+A nightly job, run as `fm_platform`, deletes what is no longer needed. The periods are our proposal †, kept in one settings file.
+
+| Data | Kept |
+| --- | --- |
+| Guest carts | 30 days after the last change |
+| Carts of signed-in customers | 12 months after the last change |
+| Sessions, email links, rate limits | 1 day after they expire |
+| Accounts that never confirmed their email | 30 days |
+| Messages in `notifications` | Recipient and content are emptied 30 days after sending; the row stays for counting |
+| Private order link | 90 days |
+| Orders: phone, email, door code, note | Emptied 12 months after delivery or cancellation |
+| Orders: name, address, products, amounts, VAT, payment | Through the seventh year after the calendar year in which the store's financial year ended, as the [Accounting Act](https://lagen.nu/1999:1078) requires for bookkeeping records. Then the order is deleted |
+| Backups and logs | 30 days |
+
+Because backups last 30 days, deleted data is fully gone 30 days after the job has run. When a store closes, its data is handed over and deleted as its agreement says †.

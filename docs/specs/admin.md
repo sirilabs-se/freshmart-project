@@ -60,7 +60,7 @@ Code, percentage, dates, first order only, active. The list shows how many order
 - **Delivery:** fee, free-delivery limit, delivery text, postcodes (one per line, such as `111` for all that start with 111) with a "test a postcode" field.
 - **Store:** contact details, opening hours, social links, language, order prefix.
 - **Pages:** Markdown editor with preview for the five content pages.
-- **Staff:** invite by email, change role, remove. The last owner cannot be removed. Removing someone signs them out at once.
+- **Staff:** invite by email, change role, remove. The last owner cannot be removed. Removing someone signs them out at once and turns off their account; their name stays in the order history. Removed people are listed below and can be invited again.
 
 ### Payment correction (owner)
 On a delivered order, "Correct payment" changes the method, with a required comment. It is added to the history.

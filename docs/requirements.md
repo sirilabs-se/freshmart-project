@@ -75,7 +75,7 @@ Market: Sweden. Currency: SEK. Payment: on delivery only.
 - **ADM-3** A delivery page for phones: address, map link, call button, note, amount to collect.
 - **ADM-4** Manage products, categories, images, prices, offers and availability. Import products from CSV.
 - **ADM-5** Manage promo codes, delivery fee, free-delivery limit, postcodes, delivery text, opening hours and contact details.
-- **ADM-6** Invite and remove staff.
+- **ADM-6** Invite and remove staff. Removing someone turns off their access and keeps the history of what they did.
 - **ADM-7** Edit the texts of the terms, privacy, delivery, returns and contact pages.
 
 ### Shopping lists
@@ -87,7 +87,8 @@ Market: Sweden. Currency: SEK. Payment: on delivery only.
 - **QUA-2** Works on phones from 360 px wide. Browsing works without JavaScript.
 - **QUA-3** Product and category pages load their main content within 2.5 s on 4G (LCP, 75th percentile).
 - **QUA-4** Daily backups, with a restore that has been tested.
-- **QUA-5** Interface texts are in message files, in Swedish and English.
+- **QUA-5** Interface texts are in message files, in Swedish and English. Products and categories have one language, the store's own.
+- **QUA-6** Personal data is deleted automatically when it is no longer needed.
 
 ## After the MVP
 
@@ -99,10 +100,11 @@ This is a summary for building, not legal advice. Confirm the points marked † 
 
 - **Food information in Swedish.** Contents, weight and allergens must be shown before purchase, clearly and in Swedish. [Konsumentverket](https://web-prod.konsumentverket.se/en/articles/purchasing-food-online/)
 - **Prices.** Show the total price with VAT, the comparison price, and the lowest 30-day price for reductions. [Konsumentverket](https://konsumentverket.se/en/articles/the-price-information-act)
-- **VAT.** Food has 6% from 1 April 2026 to 31 December 2027, and 12% otherwise. [Riksdagen](https://www.riksdagen.se/en/news/articles/2026/feb/25/temporarily-reduced-vat-on-food_cmsd274f5ec-c794-4c1f-8eaf-7811a27dfcb5en/) † Which products count as food, and the VAT on the delivery fee.
+- **VAT.** Food has 6% from 1 April 2026 to 31 December 2027, and 12% otherwise. [Riksdagen](https://www.riksdagen.se/en/news/articles/2026/feb/25/temporarily-reduced-vat-on-food_cmsd274f5ec-c794-4c1f-8eaf-7811a27dfcb5en/) The rate follows [the day of delivery, not the day of payment](https://data.riksdagen.se/dokument/HD0355.html), so an order placed in December 2027 and delivered in January 2028 gets the new rate. † That this is right for our orders, which products count as food, and the VAT on the delivery fee.
 - **Cash register.** Distance and home sales are listed as exempt. [Skatteverket](https://skatteverket.se/foretag/drivaforetag/kassaregister/undantagfrankravpakassaregister.4.6efe6285127ab4f1d2580005105.html) † That this covers payment at the door.
 - **Withdrawal.** Perishable food cannot be returned, but other goods usually have a 14-day right. The returns page must say so.
 - **GDPR.** † Each store is expected to be the controller and the platform its processor, which needs an agreement with every store.
+- **Keeping data.** Bookkeeping records are kept for seven years; other personal data only as long as it is needed. The periods are in the [data model](data-model.md#keeping-and-deleting-data). † The periods, and which order details count as bookkeeping records.
 
 ## Open questions
 
