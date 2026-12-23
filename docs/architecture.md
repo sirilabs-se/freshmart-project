@@ -18,8 +18,6 @@ flowchart LR
 
 Versions are the latest on 23 December 2026. Pin exact versions in the lock file.
 
-**Why TypeScript 6, not 7:** `typescript-eslint` 8.77, the latest, supports only TypeScript below 6.1, so `npm install` fails with TypeScript 7. Drizzle Kit and Paraglide work with either. Move to 7 when `typescript-eslint` supports it.
-
 | Part | Choice |
 | --- | --- |
 | Runtime | Node 26 LTS |
@@ -33,6 +31,8 @@ Versions are the latest on 23 December 2026. Pin exact versions in the lock file
 | Images | `sharp`, S3-compatible storage; a local folder in development |
 | Translations | Paraglide 3 |
 | Tests | Vitest 5, Playwright 1.66 |
+
+**Why TypeScript 6, not 7:** `typescript-eslint` 8.77, the latest, supports only TypeScript below 6.1, so `npm install` fails with TypeScript 7. Drizzle Kit and Paraglide work with either. Move to 7 when `typescript-eslint` supports it.
 
 ### SvelteKit 3 differs from older examples
 
