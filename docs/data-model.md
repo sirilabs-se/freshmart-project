@@ -67,7 +67,7 @@ The app role may only read `tenants`, `tenant_domains` and `vat_rates`, may read
 
 | Table (all **T**) | Main columns |
 | --- | --- |
-| `accounts` | `email`, `password_hash` (null until an invite is accepted), `role` (`customer`, `staff`, `owner`), names, `phone`, `email_verified_at`, `last_active_at` (updated at most once a day). Unique `(tenant_id, email)` |
+| `accounts` | `email`, `password_hash` (null until an invite is accepted), `role` (`customer`, `staff`, `owner`), names, `phone`, `email_verified_at`, `last_active_at` (updated by any signed-in visit, at most once a day). Unique `(tenant_id, email)` |
 | `sessions` | `account_id`, `token_hash`, `expires_at` |
 | `account_tokens` | `account_id`, `purpose` (`verify_email`, `reset_password`, `invite`), `invite_role`, `token_hash`, `expires_at`, `used_at` |
 | `addresses` | `account_id`, `label`, `street`, `details`, `postcode`, `city`, `is_default` (one per account) |
@@ -92,7 +92,7 @@ The app role may only read `tenants`, `tenant_domains` and `vat_rates`, may read
 | `cart_items` | `cart_id`, `product_id`, `quantity` (1–99) |
 | `orders` | `branch_id`, `account_id` (null for guests), `number` unique per store, `idempotency_key` unique per store, `link_token_hash`, `status`, `payment_status` (`unpaid`, `paid`), `payment_method` (`cash`, `card`), `collected_ore`, `paid_at`, `collected_by`, contact and address copy, `note`, `delivery_text`, `promo_code`, `promo_percent`, `subtotal_ore`, `discount_ore`, `delivery_fee_ore`, `total_ore`, `vat_lines` (jsonb), `locale`, `cancel_reason` |
 | `order_items` | `order_id`, `product_id`, `name`, `size_text`, `unit_price_ore`, `vat_class`, `vat_percent`, `quantity_ordered`, `quantity` |
-| `order_events` | `order_id`, `type`, `actor_account_id` (null for guest or system), `actor_name` (a copy, for staff only), `data` (jsonb), `created_at`. Never changed; deleted only together with the order |
+| `order_events` | `order_id`, `type`, `actor_account_id` (null for guest or system), `actor_name` (a copy, for staff only), `data` (jsonb), `created_at`. Never changed, except that `actor_account_id` is emptied when the account is deleted. Deleted only together with the order |
 | `notifications` | `channel` (`email`, `sms`), `template`, `recipient`, `payload`, `status` (`pending`, `sent`, `failed`), `attempts`, `next_attempt_at`, `last_error` |
 
 `products` are never deleted while orders point to them: archive a product instead. Deleting an account empties `orders.account_id` through the foreign key: `on delete set null (account_id)`.
@@ -155,7 +155,7 @@ A nightly job deletes what is no longer needed. It goes through the stores one b
 | Carts of signed-in customers | 12 months after the last change |
 | Sessions, email links, rate limits | 1 day after they expire |
 | Accounts that never confirmed their email, including invites never accepted | 30 days |
-| Customer accounts, with addresses, lists and saved products | 24 months after they were last used. An email warns 30 days before; signing in keeps the account |
+| Customer accounts, with addresses, lists and saved products | 24 months after they were last used. Any signed-in visit counts as use, so active customers are never warned. An email warns 30 days before; visiting while signed in keeps the account |
 | Staff and owner accounts | As long as they have the role. After removal they are customer accounts, so the 24 months apply |
 | Staff names in the order history | As long as the order |
 | Messages in `notifications` | Recipient and content are emptied 30 days after sending; the row stays for counting |
