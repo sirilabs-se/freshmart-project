@@ -31,7 +31,7 @@ Tasks are done in order, one pull request each. Read [architecture.md](architect
 - [ ] **2.5 Product page,** with allergens, structured data and share image.
 
 ## Milestone 3: Accounts
-- [ ] **3.1 Outbox.** `notifications`, worker, email sender, log sender for development.
+- [ ] **3.1 Outbox.** `notifications`, worker, email sender, and `/dev/messages`, which shows messages in development instead of sending them.
   Done when: a failing provider leads to retries, and a rolled-back transaction sends nothing.
 - [ ] **3.2 Sign-in.** Accounts, sessions, register, confirm, sign in, sign out, rate limits. (ACC-1, TEN-4)
   Done when: a cookie from store A gives no access in store B, and answers do not reveal whether an email exists.
@@ -44,8 +44,8 @@ Tasks are done in order, one pull request each. Read [architecture.md](architect
 - [ ] **4.3 Placing an order.** Service with checks, saved copies, numbering, idempotency. (ORD-1 to ORD-5)
   Done when: tests cover a changed price, a product that ran out, a postcode outside the area, a double click, and two orders at the same moment.
 - [ ] **4.4 Checkout and confirmation pages,** and the private order link. (PAY-1, ORD-6)
-- [ ] **4.5 SMS.** Swappable sender with `log`, `none` and `android`, phone numbers to `+46`, limits. (ORD-6)
-  Done when: an order sends a real text through the test phone, numbers outside `SMS_TEST_RECIPIENTS` get nothing, and `android` is refused in production.
+- [ ] **4.5 SMS.** Swappable sender with `preview`, `none` and `mac`, phone numbers to `+46`, limits. (ORD-6)
+  Done when: an order's text shows on `/dev/messages`; `mac` sends only to `SMS_TEST_RECIPIENTS` and is refused in production. The owner tries `mac` once by hand.
 - [ ] **4.6 My orders.** List, details, cancel, order again. (ORD-7 to ORD-9)
   Done when: a cancel and a "packed" at the same moment give one winner and a clear message.
 

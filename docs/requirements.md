@@ -112,4 +112,4 @@ This is a summary for building, not legal advice. Confirm the points marked † 
 | 2 | Is Swedish needed at launch? | Yes, because food information must be in Swedish. Build in English, translate before launch |
 | 3 | Own server or managed hosting? | One EU server, see [ADR 7](adr/0007-hosting.md) |
 | 4 | What is the platform's own domain? | `PLATFORM_DOMAIN` setting; must be neutral, because store subdomains use it |
-| 5 | Paid SMS or email only at launch? | Open. Testing uses the owner's Android phone; the sender can be swapped, see [ADR 6](adr/0006-notifications.md) |
+| 5 | Paid SMS or email only at launch? | Open. Testing shows texts on a page, or sends them through the owner's Mac and iPhone; the sender can be swapped, see [ADR 6](adr/0006-notifications.md) |
