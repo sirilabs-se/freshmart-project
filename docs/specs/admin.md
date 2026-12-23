@@ -1,0 +1,79 @@
+# Admin pages
+
+There are no designs for these. Reuse the shop's tokens and components (`btn`, `field`, `card`, `choice`, `modal`), with a plain layout: menu on the left, content on the right. On phones the menu becomes a bar at the bottom.
+
+The admin always uses the default green theme, not the store's colours. Interface language: Swedish or English, chosen per person.
+
+## Store admin, `/admin`
+
+Staff see Orders and Deliveries. Owners see everything.
+
+### Orders, `/admin/orders`
+- Tabs with counts: New, Packed, Out for delivery, Delivered, Cancelled. New is first, oldest on top.
+- A row shows number, time, name, postcode, number of items, total and a note mark.
+- Search by order number, name or phone.
+- The list checks for new orders every 30 seconds and says "2 new orders" without moving the list.
+
+### Order, `/admin/orders/[number]`
+- Items as a packing list with a checkbox each. Ticks are only a help and are not saved.
+- Each item has a stepper that can only go down. Zero means missing. Saving shows the old and new total and asks for confirmation.
+- One main button, by status: "Mark as packed", "Send out", "Deliver and take payment".
+- "Cancel order" asks for a reason: customer asked, not home, refused, out of stock, other.
+- A history of who did what and when.
+- "Print" gives a packing slip.
+- If someone else changed the order meanwhile, nothing is overwritten: "This order was changed by Anna. Reload to continue."
+
+### Deliveries, `/admin/deliveries`
+Made for a phone in one hand.
+- Orders that are out, grouped by postcode.
+- Each card: name, address with door code, note, amount, and large "Map" and "Call" buttons.
+- "Deliver" opens a sheet with two buttons:
+
+  > **Order FM001236**
+  > [ Card: 244.60 SEK ]
+  > [ Cash: 245.00 SEK ]
+
+- One tap picks the method, a second tap on "Confirm paid" saves. "Could not deliver" is below, and asks for a reason.
+- Without a connection, show an error and keep the choice, so that staff can try again. There is no offline mode.
+
+### Products, `/admin/products` (owner)
+- Table with picture, name, category, price, offer and an availability switch that saves at once. Staff may use this switch too.
+- Search, and filters for category and status.
+- The form has four parts: basics; contents (quantity, unit, ingredients, allergens, origin, storage); price (price, offer price, offer dates); picture.
+- The comparison price and the "was" price are shown while typing and cannot be edited. If the offer is not below the lowest 30-day price, explain why it will not be shown as an offer.
+- To publish, a product needs a price, quantity, category, picture, ingredients and an allergen choice. Fresh single-ingredient goods can tick "Single ingredient".
+- "Archive" replaces deletion.
+
+### Import, `/admin/products/import` (owner)
+- Upload a CSV made from the template that can be downloaded there. UTF-8, comma or semicolon, up to 5,000 rows.
+- First a preview: new, changed and faulty rows, each fault with its row number. Nothing is saved until the owner confirms. Faulty rows are skipped.
+- Products are matched by `slug`. New products become drafts.
+
+### Categories, `/admin/categories` (owner)
+Name, intro, picture and order. A category with products cannot be deleted.
+
+### Promo codes, `/admin/promo-codes` (owner)
+Code, percentage, dates, first order only, active. The list shows how many orders used each code. A used code can be turned off but not deleted.
+
+### Settings, `/admin/settings` (owner)
+- **Brand:** name, tagline, logo, favicon, two colours, live preview, contrast warning that blocks saving.
+- **Delivery:** fee, free-delivery limit, delivery text, postcodes (one per line, such as `111` for all that start with 111) with a "test a postcode" field.
+- **Store:** contact details, opening hours, social links, language, order prefix.
+- **Pages:** Markdown editor with preview for the five content pages.
+- **Staff:** invite by email, change role, remove. The last owner cannot be removed. Removing someone signs them out at once.
+
+### Payment correction (owner)
+On a delivered order, "Correct payment" changes the method, with a required comment. It is added to the history.
+
+## Platform admin, `admin.PLATFORM_DOMAIN`
+
+- **Stores:** name, address, status, orders in the last 30 days.
+- **New store:** name, slug, owner's email. Creates the store, its settings, one default branch, the starting categories and draft content pages, then emails the owner an invite that works for 7 days. The invite can be sent again.
+- **Store:** suspend and reopen (type the store's name to confirm); domains.
+- **Domains:** add a hostname, see the DNS record to create, press "Check", choose the main one. A hostname gets a certificate only after the check succeeds.
+- The platform admin cannot open a store's customers or orders from here.
+- The first platform admin is created with a command, not through a page.
+
+## States every page needs
+
+Loading, empty, error, no permission, and saved. Actions that cannot be undone ask first.
