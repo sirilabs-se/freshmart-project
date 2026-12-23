@@ -29,5 +29,9 @@ A platform where grocers each run their own branded online store. Customers pay 
 | `npm run lint` | Prettier check and ESLint |
 | `npm run format` | Formats the code |
 | `npm run verify` | Runs every check: `check`, then `lint` |
+| `npm run db:setup` | Starts the local database, creates the roles and the database, runs the migrations. Safe to run again |
+| `npm run db:generate` | Generates a migration from the schema in `src/lib/server/db/` |
+| `npm run db:migrate` | Runs the migrations as `fm_owner` |
+| `npm run db:reset` | Deletes the local database and runs `db:setup`. Refuses any host other than `localhost` or `127.0.0.1` |
 
-Node 26 is required (`.nvmrc`).
+Node 26 is required (`.nvmrc`). The database commands need Docker with Compose and a `.env` copied from `.env.example`.
