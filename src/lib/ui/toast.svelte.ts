@@ -31,6 +31,11 @@ export function setToasts(): Toasts {
 	return setContext(key, new Toasts());
 }
 
+/** The toasts, or undefined outside a layout that set them up. */
+export function findToasts(): Toasts | undefined {
+	return getContext<Toasts | undefined>(key);
+}
+
 /** Shows messages from any component below the root layout. */
 export function getToasts(): Toasts {
 	const toasts = getContext<Toasts | undefined>(key);

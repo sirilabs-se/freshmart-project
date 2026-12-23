@@ -139,7 +139,7 @@
 		<Dialog bind:open={dialogOpen} title="New list">
 			<form method="dialog" class="space-y-5" novalidate>
 				<Field label="List name" name="list-name" />
-				<Button variant="soft" onclick={() => toasts.show('Shown above the dialog')}>
+				<Button variant="soft" onclick={() => toasts.show('Apples added to cart')}>
 					Show a message
 				</Button>
 				<Button type="submit" class="w-full">Create list</Button>
