@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in | FreshMart</title>
+  <meta name="description" content="Sign in to FreshMart.">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <script src="assets/theme.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.5"></script>
+</head>
+<body class="flex min-h-dvh flex-col">
+  <auth-header href="register.html" action="Create account"></auth-header>
+
+  <main id="main" tabindex="-1" class="shell grid grow place-items-center py-4">
+    <div class="card grid w-full max-w-md overflow-hidden shadow-card md:max-w-4xl md:grid-cols-2">
+      <auth-aside heading="Welcome back!" text="Sign in to pick up where you left off." points="Order your usual items again|Use your saved shopping lists|Follow your deliveries" action-text="New to FreshMart?" action="Create new account" href="register.html"></auth-aside>
+      <div class="self-center p-5 sm:p-8">
+<div class="mx-auto max-w-sm">
+<div class="text-center">
+  <h1 class="text-2xl font-bold tracking-tight">Sign in</h1>
+  <p class="mt-1 text-sm text-muted">Enter your details to open your account</p>
+</div>
+<p id="login-error" role="alert" tabindex="-1" class="mt-4 rounded-control border border-danger p-4 font-medium text-danger" hidden>The email or password is not correct. Try again, or reset your password.</p>
+<form id="login-form" data-form novalidate class="mt-4 space-y-3.5">
+<div>
+  <label for="email" class="label flex items-center gap-2 text-sm"><svg viewBox="0 0 24 24" class="size-4 shrink-0 text-brand-800" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16a1 1 0 011 1v12a1 1 0 01-1 1H4a1 1 0 01-1-1V6a1 1 0 011-1zM3.500 6.500L12 13l8.500-6.500"/></svg>Email address</label>
+  <input id="email" name="email" type="email" autocomplete="email" required data-rule="email" data-empty="Enter your email address" placeholder="Enter your email address" aria-describedby="email-error" class="field">
+  <p id="email-error" class="error" hidden></p>
+</div>
+<div>
+  <label for="password" class="label flex items-center gap-2 text-sm"><svg viewBox="0 0 24 24" class="size-4 shrink-0 text-brand-800" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h12a1 1 0 011 1v8a1 1 0 01-1 1H6a1 1 0 01-1-1v-8a1 1 0 011-1zM8 11V7.500a4 4 0 018 0V11"/></svg>Password</label>
+  <div class="relative">
+    <input id="password" name="password" type="password" autocomplete="current-password" required data-empty="Enter your password" placeholder="Enter your password" aria-describedby="password-error" class="field pr-12">
+    <button type="button" data-show-password="password" aria-label="Show password" class="absolute inset-y-0 right-0 grid w-12 place-items-center rounded-control text-muted transition-colors hover:text-brand-800"></button>
+  </div>
+  <p id="password-error" class="error" hidden></p>
+</div>
+<div class="flex flex-wrap items-center justify-between gap-x-4 text-sm">
+  <label class="flex min-h-11 items-center gap-3"><input id="remember" name="remember" type="checkbox" value="yes" class="size-5 shrink-0"><span>Remember me</span></label>
+  <a href="forgot-password.html" class="link inline-flex min-h-11 items-center">Forgot password?</a>
+</div>
+<button class="btn btn-primary w-full">Sign in</button>
+</form>
+<div class="my-4 flex items-center gap-4 text-sm text-muted before:h-px before:grow before:bg-line after:h-px after:grow after:bg-line">Or continue with</div>
+<button type="button" id="google" class="btn btn-secondary w-full">Continue with Google</button>
+<p class="mt-4 text-center md:hidden">New to FreshMart? <a href="register.html" class="link">Create an account</a></p>
+</div>
+      </div>
+    </div>
+  </main>
+
+  <toast-message></toast-message>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/illustrations.js"></script>
+  <script src="assets/store.js"></script>
+  <script src="assets/components.js"></script>
+  <script src="assets/validation.js"></script>
+  <script src="assets/forms.js"></script>
+  <script src="assets/account.js"></script>
+</body>
+</html>

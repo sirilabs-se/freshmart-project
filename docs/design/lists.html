@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shopping lists | FreshMart</title>
+  <meta name="description" content="Your shopping lists and saved products.">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <script src="assets/theme.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.5"></script>
+</head>
+<body>
+  <site-header></site-header>
+
+  <main id="main" tabindex="-1" class="shell pt-6 lg:pt-8">
+    <div class="grid gap-6 lg:grid-cols-[14rem_1fr] lg:gap-10">
+      <account-nav></account-nav>
+      <div class="min-w-0">
+<div class="flex flex-wrap items-center justify-between gap-4">
+  <h1 id="title" tabindex="-1" class="text-3xl font-bold tracking-tight sm:text-4xl">Shopping lists</h1>
+  <button type="button" id="new-list" class="btn btn-primary" aria-haspopup="dialog">New list</button>
+</div>
+<ul id="lists" class="mt-6 grid items-start gap-4 xl:grid-cols-2"></ul>
+<div id="lists-empty" class="card mt-6" hidden></div>
+<section class="mt-12" aria-labelledby="saved-title">
+  <h2 id="saved-title" class="text-2xl font-bold tracking-tight">Saved products</h2>
+  <p id="saved-empty" class="mt-2 text-muted" hidden>Select the heart on a product to save it here.</p>
+  <ul id="saved" class="mt-5 grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 xl:grid-cols-4"></ul>
+</section>
+      </div>
+    </div>
+  </main>
+
+  <dialog id="list-dialog" class="modal" aria-labelledby="list-title">
+    <div class="mb-4 flex items-start justify-between gap-4"><h2 id="list-title" class="text-xl font-bold">New list</h2><button type="button" class="icon-btn -mr-2 -mt-1" data-close aria-label="Close"><svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <form id="list-form" data-form novalidate class="space-y-5">
+<div>
+  <label for="list-name" class="label">Name</label>
+  <input id="list-name" name="name" type="text" required data-empty="Give the list a name" autocomplete="off" maxlength="60" autofocus aria-describedby="list-name-error" class="field">
+  <p id="list-name-error" class="error" hidden></p>
+</div>
+      <button class="btn btn-primary w-full">Create list</button>
+    </form>
+  </dialog>
+
+  <site-footer></site-footer>
+  <cart-drawer></cart-drawer>
+  <toast-message></toast-message>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/illustrations.js"></script>
+  <script src="assets/store.js"></script>
+  <script>if (!session.user) session.signIn(SAMPLE_USER); // This page needs a signed-in customer.</script>
+  <script src="assets/components.js"></script>
+  <script src="assets/search-box.js"></script>
+  <script src="assets/delivery-address.js"></script>
+  <script src="assets/validation.js"></script>
+  <script src="assets/forms.js"></script>
+  <script src="assets/lists.js"></script>
+</body>
+</html>

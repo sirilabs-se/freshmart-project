@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Profile | FreshMart</title>
+  <meta name="description" content="Your details, password and preferences.">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <script src="assets/theme.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.5"></script>
+</head>
+<body>
+  <site-header></site-header>
+
+  <main id="main" tabindex="-1" class="shell pt-6 lg:pt-8">
+    <div class="grid gap-6 lg:grid-cols-[14rem_1fr] lg:gap-10">
+      <account-nav></account-nav>
+      <div class="min-w-0">
+<h1 class="text-3xl font-bold tracking-tight sm:text-4xl">Profile</h1>
+<div class="mt-6 max-w-2xl space-y-5">
+<section class="card p-5 sm:p-6" aria-labelledby="details-title">
+  <h2 id="details-title" class="mb-4 text-xl font-bold">Your details</h2>
+<form id="profile-form" data-form novalidate class="grid gap-5 sm:grid-cols-2">
+<div>
+  <label for="firstName" class="label">First name</label>
+  <input id="firstName" name="firstName" type="text" autocomplete="given-name" required data-empty="Enter your first name" aria-describedby="firstName-error" class="field">
+  <p id="firstName-error" class="error" hidden></p>
+</div>
+<div>
+  <label for="lastName" class="label">Last name</label>
+  <input id="lastName" name="lastName" type="text" autocomplete="family-name" required data-empty="Enter your last name" aria-describedby="lastName-error" class="field">
+  <p id="lastName-error" class="error" hidden></p>
+</div>
+<div>
+  <label for="email" class="label">Email</label>
+  <input id="email" name="email" type="email" autocomplete="email" required data-rule="email" data-empty="Enter your email address" aria-describedby="email-error" class="field">
+  <p id="email-error" class="error" hidden></p>
+</div>
+<div>
+  <label for="phone" class="label">Phone</label>
+  <input id="phone" name="phone" type="tel" autocomplete="tel" required data-rule="phone" data-empty="Enter your phone number" aria-describedby="phone-error" class="field">
+  <p id="phone-error" class="error" hidden></p>
+</div>
+<div class="sm:col-span-2"><button class="btn btn-primary">Save details</button></div>
+</form>
+</section>
+<section class="card p-5 sm:p-6" aria-labelledby="password-title">
+  <h2 id="password-title" class="mb-4 text-xl font-bold">Change password</h2>
+<form id="password-form" data-form novalidate class="max-w-md space-y-5">
+<div>
+  <div class="flex items-baseline justify-between gap-3"><label for="current" class="label">Current password</label></div>
+  <div class="relative">
+    <input id="current" name="current" type="password" autocomplete="current-password" required data-empty="Enter your current password" aria-describedby="current-error" class="field pr-12">
+    <button type="button" data-show-password="current" aria-label="Show password" class="absolute inset-y-0 right-0 grid w-12 place-items-center rounded-control text-muted transition-colors hover:text-brand-800"></button>
+  </div>
+  <p id="current-error" class="error" hidden></p>
+</div>
+<div>
+  <div class="flex items-baseline justify-between gap-3"><label for="password" class="label">New password</label></div>
+  <div class="relative">
+    <input id="password" name="password" type="password" autocomplete="new-password" required data-rule="password" data-empty="Choose a new password" aria-describedby="password-error password-rules" class="field pr-12">
+    <button type="button" data-show-password="password" aria-label="Show password" class="absolute inset-y-0 right-0 grid w-12 place-items-center rounded-control text-muted transition-colors hover:text-brand-800"></button>
+  </div>
+  <p id="password-error" class="error" hidden></p>
+  <ul id="password-rules" data-password-rules="password" class="mt-3 space-y-1.5 text-sm"></ul>
+</div>
+<button class="btn btn-primary">Change password</button>
+</form>
+</section>
+<section class="card p-5 sm:p-6" aria-labelledby="preferences-title">
+  <h2 id="preferences-title" class="mb-4 text-xl font-bold">Messages from us</h2>
+<form id="preferences">
+<div>
+  <label class="flex min-h-11 items-center gap-3"><input id="deals" name="deals" type="checkbox" value="yes" checked class="size-5 shrink-0"><span>Weekly deals by email</span></label>
+</div>
+<div>
+  <label class="flex min-h-11 items-center gap-3"><input id="sms" name="sms" type="checkbox" value="yes" checked class="size-5 shrink-0"><span>A text message when the driver is close</span></label>
+</div>
+<div>
+  <label class="flex min-h-11 items-center gap-3"><input id="tips" name="tips" type="checkbox" value="yes" class="size-5 shrink-0"><span>Recipes and tips by email</span></label>
+</div>
+</form>
+</section>
+</div>
+      </div>
+    </div>
+  </main>
+
+  <site-footer></site-footer>
+  <cart-drawer></cart-drawer>
+  <toast-message></toast-message>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/illustrations.js"></script>
+  <script src="assets/store.js"></script>
+  <script>if (!session.user) session.signIn(SAMPLE_USER); // This page needs a signed-in customer.</script>
+  <script src="assets/components.js"></script>
+  <script src="assets/search-box.js"></script>
+  <script src="assets/delivery-address.js"></script>
+  <script src="assets/validation.js"></script>
+  <script src="assets/forms.js"></script>
+  <script src="assets/account.js"></script>
+</body>
+</html>

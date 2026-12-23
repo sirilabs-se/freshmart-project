@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Page not found | FreshMart</title>
+  <meta name="description" content="This page does not exist.">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <script src="assets/theme.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.5"></script>
+</head>
+<body>
+  <site-header></site-header>
+
+  <main id="main" tabindex="-1" class="shell grid justify-items-center py-16 text-center lg:py-24">
+    <div class="flex items-end justify-center" aria-hidden="true">
+      <product-image product="carrots" class="-mr-4 block size-28 -rotate-12"></product-image>
+      <product-image product="avocados" class="block size-40"></product-image>
+      <product-image product="lemons" class="-ml-4 block size-28 rotate-12"></product-image>
+    </div>
+    <h1 class="mt-6 text-3xl font-bold tracking-tight sm:text-4xl">We can’t find that page</h1>
+    <p class="mt-3 max-w-prose text-muted">The link may be old, or the address may be misspelled. Try a search, or start from one of these.</p>
+    <div class="mt-8 flex flex-wrap justify-center gap-3">
+      <a href="products.html" class="btn btn-primary">Shop fresh produce</a>
+      <a href="products.html?category=deals" class="btn btn-secondary">See weekly deals</a>
+    </div>
+  </main>
+
+  <site-footer></site-footer>
+  <cart-drawer></cart-drawer>
+  <toast-message></toast-message>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/illustrations.js"></script>
+  <script src="assets/store.js"></script>
+  <script src="assets/components.js"></script>
+  <script src="assets/search-box.js"></script>
+  <script src="assets/delivery-address.js"></script>
+  <script src="assets/validation.js"></script>
+  <script src="assets/forms.js"></script>
+</body>
+</html>

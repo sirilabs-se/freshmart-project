@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Order details | FreshMart</title>
+  <meta name="description" content="Follow your order.">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <script src="assets/theme.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.5"></script>
+</head>
+<body>
+  <site-header></site-header>
+
+  <main id="main" tabindex="-1" class="shell pt-6 lg:pt-8">
+    <div class="grid gap-6 lg:grid-cols-[14rem_1fr] lg:gap-10">
+      <account-nav></account-nav>
+      <div class="min-w-0">
+    <nav aria-label="Breadcrumb" class="text-sm text-muted">
+      <ol class="flex items-center gap-2">
+        <li><a href="orders.html" class="inline-flex min-h-11 items-center underline-offset-4 hover:text-brand-800 hover:underline">Orders</a></li>
+        <li aria-hidden="true">/</li>
+        <li aria-current="page" class="truncate">Order details</li>
+      </ol>
+    </nav>
+<div class="mb-6 flex flex-wrap items-center gap-x-4 gap-y-2">
+  <h1 id="title" tabindex="-1" class="text-3xl font-bold tracking-tight sm:text-4xl">Order</h1>
+  <div id="status" class="flex"></div>
+  <p id="placed" class="w-full text-muted"></p>
+</div>
+<div id="order-details" class="space-y-5"></div>
+      </div>
+    </div>
+  </main>
+
+  <site-footer></site-footer>
+  <cart-drawer></cart-drawer>
+  <toast-message></toast-message>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/illustrations.js"></script>
+  <script src="assets/store.js"></script>
+  <script>if (!session.user) session.signIn(SAMPLE_USER); // This page needs a signed-in customer.</script>
+  <script src="assets/components.js"></script>
+  <script src="assets/search-box.js"></script>
+  <script src="assets/delivery-address.js"></script>
+  <script src="assets/validation.js"></script>
+  <script src="assets/forms.js"></script>
+  <script src="assets/orders.js"></script>
+</body>
+</html>

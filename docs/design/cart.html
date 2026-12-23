@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Your cart | FreshMart</title>
+  <meta name="description" content="Review the products in your cart.">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <script src="assets/theme.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.5"></script>
+</head>
+<body>
+  <site-header></site-header>
+
+  <main id="main" tabindex="-1" class="shell pt-6 lg:pt-8">
+    <h1 id="title" tabindex="-1" class="text-3xl font-bold tracking-tight sm:text-4xl">Your cart</h1>
+    <p id="cart-count" role="status" class="mt-1 text-muted"></p>
+
+    <div id="cart-empty" class="card mt-6" hidden></div>
+
+    <div id="cart-full">
+      <div class="mt-6 grid items-start gap-5 lg:grid-cols-[1fr_24rem] lg:gap-8">
+        <section class="card px-4 sm:px-6" aria-label="Products in your cart">
+          <div class="flex flex-wrap items-center justify-end gap-x-5 border-b border-line py-2">
+            <button type="button" id="save-list" class="link min-h-11">Save as a list</button>
+            <button type="button" id="clear-cart" class="min-h-11 font-semibold text-danger underline-offset-4 hover:underline">Clear cart</button>
+          </div>
+          <ul id="cart-lines" class="divide-y divide-line"></ul>
+        </section>
+
+        <section class="card overflow-hidden lg:sticky lg:top-36" aria-labelledby="summary-title">
+          <div id="cart-progress" class="bg-brand-100 px-5 py-4 sm:px-6"></div>
+          <div class="p-5 sm:p-6">
+            <h2 id="summary-title" class="mb-4 text-xl font-bold">Order summary</h2>
+            <div id="cart-summary"></div>
+
+            <form id="promo-form" data-form novalidate class="mt-5 border-t border-line pt-5">
+              <label for="promo" class="label">Promo code</label>
+              <div class="flex gap-2">
+                <input id="promo" name="code" type="text" required autocomplete="off" autocapitalize="characters" data-empty="Enter a promo code first" aria-describedby="promo-error" class="field min-w-0">
+                <button class="btn btn-secondary">Apply</button>
+              </div>
+              <p id="promo-error" class="error" hidden></p>
+            </form>
+            <div id="promo-applied" class="mt-5 flex items-center justify-between gap-3 rounded-control bg-offer-100 py-1 pl-4 pr-2 text-sm" hidden>
+              <span id="promo-label" class="font-semibold text-offer-800"></span>
+              <button type="button" id="promo-remove" class="min-h-11 px-2 font-semibold underline underline-offset-4">Remove<span class="sr-only"> promo code</span></button>
+            </div>
+
+            <a href="checkout.html" class="btn btn-primary mt-5 w-full">Go to checkout</a>
+            <p class="mt-3 text-center text-sm text-muted">You pay when the order arrives</p>
+          </div>
+        </section>
+      </div>
+
+      <section class="mt-14" aria-labelledby="extra-title">
+        <h2 id="extra-title" class="mb-5 text-2xl font-bold tracking-tight">Often bought together</h2>
+        <ul class="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+          <li><product-card product="eggs"></product-card></li>
+          <li><product-card product="avocados"></product-card></li>
+          <li><product-card product="bananas"></product-card></li>
+          <li><product-card product="coffee"></product-card></li>
+        </ul>
+      </section>
+    </div>
+  </main>
+
+  <site-footer></site-footer>
+  <cart-drawer></cart-drawer>
+  <toast-message></toast-message>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/illustrations.js"></script>
+  <script src="assets/store.js"></script>
+  <script src="assets/components.js"></script>
+  <script src="assets/search-box.js"></script>
+  <script src="assets/delivery-address.js"></script>
+  <script src="assets/validation.js"></script>
+  <script src="assets/forms.js"></script>
+  <script src="assets/cart.js"></script>
+</body>
+</html>

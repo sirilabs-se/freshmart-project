@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Checkout | FreshMart</title>
+  <meta name="description" content="Choose a delivery time and place your order.">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <script src="assets/theme.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.5"></script>
+</head>
+<body>
+  <site-header></site-header>
+
+  <main id="main" tabindex="-1" class="shell pt-4 lg:pt-6">
+    <nav aria-label="Breadcrumb" class="text-sm text-muted">
+      <ol class="flex items-center gap-2">
+        <li><a href="cart.html" class="inline-flex min-h-11 items-center underline-offset-4 hover:text-brand-800 hover:underline">Cart</a></li>
+        <li aria-hidden="true">/</li>
+        <li aria-current="page" class="truncate">Checkout</li>
+      </ol>
+    </nav>
+    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">Checkout</h1>
+    <div id="checkout-empty" class="card mt-6" hidden></div>
+    <div id="checkout-full" class="mt-6 grid items-start gap-5 lg:grid-cols-[1fr_24rem] lg:gap-8">
+      <form id="checkout-form" data-form novalidate class="space-y-5">
+<section class="card p-5 sm:p-6" aria-labelledby="contact-title">
+  <h2 id="contact-title" class="mb-4 text-xl font-bold">Contact</h2>
+<p id="guest-note" class="mb-4 text-muted" hidden>Already have an account? <a href="login.html" class="link">Sign in</a> to fill this in faster.</p>
+<div class="grid gap-4 sm:grid-cols-2">
+<div class="sm:col-span-2">
+  <label for="name" class="label">Full name</label>
+  <input id="name" name="name" type="text" autocomplete="name" required data-empty="Enter your full name" aria-describedby="name-error" class="field">
+  <p id="name-error" class="error" hidden></p>
+</div>
+<div>
+  <label for="email" class="label">Email</label>
+  <input id="email" name="email" type="email" autocomplete="email" required data-rule="email" data-empty="Enter your email address" aria-describedby="email-error" class="field">
+  <p id="email-error" class="error" hidden></p>
+</div>
+<div>
+  <label for="phone" class="label">Phone</label>
+  <input id="phone" name="phone" type="tel" autocomplete="tel" required data-rule="phone" data-empty="Enter your phone number" aria-describedby="phone-error" class="field">
+  <p id="phone-error" class="error" hidden></p>
+</div>
+</div>
+</section>
+<section class="card p-5 sm:p-6" aria-labelledby="address-title">
+  <h2 id="address-title" class="mb-4 text-xl font-bold">Delivery address</h2>
+<div class="grid gap-4 sm:grid-cols-2">
+<div class="sm:col-span-2">
+  <label for="street" class="label">Street and number</label>
+  <input id="street" name="street" type="text" autocomplete="address-line1" required data-empty="Enter your street and number" aria-describedby="street-error" class="field">
+  <p id="street-error" class="error" hidden></p>
+</div>
+<div class="sm:col-span-2">
+  <label for="details" class="label">Floor or door code <span class="font-normal text-muted">(optional)</span></label>
+  <input id="details" name="details" type="text" autocomplete="address-line2" aria-describedby="details-error" class="field">
+  <p id="details-error" class="error" hidden></p>
+</div>
+<div>
+  <label for="postcode" class="label">Postcode</label>
+  <input id="postcode" name="postcode" type="text" autocomplete="postal-code" required data-rule="postcode" data-empty="Enter your postcode" inputmode="numeric" aria-describedby="postcode-error" class="field">
+  <p id="postcode-error" class="error" hidden></p>
+</div>
+<div>
+  <label for="city" class="label">City</label>
+  <input id="city" name="city" type="text" autocomplete="address-level2" required data-empty="Enter your city" aria-describedby="city-error" class="field">
+  <p id="city-error" class="error" hidden></p>
+</div>
+<div class="sm:col-span-2">
+  <label for="note" class="label">Note to the driver <span class="font-normal text-muted">(optional)</span></label>
+  <textarea id="note" name="note" rows="3" class="field py-2.5"></textarea>
+</div>
+</div>
+</section>
+<section class="card p-5 sm:p-6" aria-labelledby="time-title">
+  <h2 id="time-title" class="mb-4 text-xl font-bold">Delivery time</h2>
+<fieldset>
+  <legend class="label">Day</legend>
+  <div id="days" class="grid gap-3 sm:grid-cols-3"></div>
+</fieldset>
+<fieldset class="mt-5">
+  <legend class="label">Time</legend>
+  <div id="times" class="grid gap-3 sm:grid-cols-3"></div>
+</fieldset>
+</section>
+<section class="card p-5 sm:p-6" aria-labelledby="pay-title">
+  <h2 id="pay-title" class="mb-4 text-xl font-bold">Payment</h2>
+<fieldset class="grid gap-3">
+  <legend class="sr-only">Payment method</legend>
+  <label class="choice"><input type="radio" name="payment" value="delivery" checked><span><span class="block font-semibold">Pay on delivery</span><span class="text-sm">With card or cash when the order arrives</span></span></label>
+  <label class="choice"><input type="radio" name="payment" value="card" disabled><span><span class="block font-semibold">Card</span><span class="text-sm">Coming soon</span></span></label>
+  <label class="choice"><input type="radio" name="payment" value="swish" disabled><span><span class="block font-semibold">Swish</span><span class="text-sm">Coming soon</span></span></label>
+</fieldset>
+</section>
+      </form>
+      <section class="card p-5 sm:p-6 lg:sticky lg:top-36" aria-labelledby="summary-title">
+        <div class="flex items-center justify-between"><h2 id="summary-title" class="text-xl font-bold">Order summary</h2><a href="cart.html" class="link inline-flex min-h-11 items-center">Edit cart</a></div>
+        <ul id="items" class="divide-y divide-line lg:max-h-72 lg:overflow-y-auto"></ul>
+        <div id="totals" class="border-t border-line pt-4"></div>
+        <button form="checkout-form" class="btn btn-primary mt-5 w-full">Place order</button>
+        <p id="pay-note" class="mt-3 text-center text-sm font-medium"></p>
+        <p class="mt-2 text-center text-sm text-muted">By placing your order you accept our <a href="terms.html" class="link">terms</a> and <a href="privacy.html" class="link">privacy policy</a>.</p>
+      </section>
+    </div>
+  </main>
+
+  <site-footer></site-footer>
+  <cart-drawer></cart-drawer>
+  <toast-message></toast-message>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/illustrations.js"></script>
+  <script src="assets/store.js"></script>
+  <script src="assets/components.js"></script>
+  <script src="assets/search-box.js"></script>
+  <script src="assets/delivery-address.js"></script>
+  <script src="assets/validation.js"></script>
+  <script src="assets/forms.js"></script>
+  <script src="assets/checkout.js"></script>
+</body>
+</html>

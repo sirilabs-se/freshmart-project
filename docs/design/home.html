@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Home | FreshMart</title>
+  <meta name="description" content="Your FreshMart home page: order again, see your deals and shop by category.">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <script src="assets/theme.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.5"></script>
+</head>
+<body>
+  <site-header></site-header>
+
+  <main id="main" tabindex="-1" class="shell space-y-12 pt-6 lg:space-y-16 lg:pt-8">
+    <section aria-labelledby="welcome" class="relative grid items-center overflow-hidden rounded-card bg-brand-800 text-white [&_:focus-visible]:outline-white lg:grid-cols-[3fr_2fr]">
+      <div class="p-6 sm:p-10 lg:p-12">
+        <h1 id="welcome" class="max-w-xl text-3xl font-bold tracking-tight sm:text-4xl">Welcome back, <span data-first-name>Sarah</span>! Ready for your weekly grocery run?</h1>
+        <p class="mt-3 max-w-prose text-brand-100">Your usual favourites are waiting, and there are new deals on things you buy often.</p>
+        <div class="mt-7 flex flex-wrap gap-3">
+          <a href="#order-again" class="btn bg-white text-brand-800 hover:bg-brand-100">Shop your favourites</a>
+          <a href="products.html?category=deals" class="btn border border-white text-white hover:bg-brand-700">Browse weekly deals</a>
+        </div>
+      </div>
+      <div class="hidden items-end justify-center lg:flex" aria-hidden="true">
+        <product-image product="bread" class="-mr-8 block size-44"></product-image>
+        <product-image product="milk" class="-mr-10 block size-60"></product-image>
+        <product-image product="tomatoes" class="block size-44"></product-image>
+      </div>
+    </section>
+
+    <nav aria-label="Your account">
+      <ul class="grid gap-3 sm:grid-cols-3 sm:gap-5">
+        <li>
+          <a href="orders.html" class="group flex h-full items-center gap-4 rounded-card border border-line bg-white p-4 transition duration-300 ease-soft hover:border-brand-200 hover:shadow-card active:scale-[0.98] sm:p-5">
+            <span class="grid size-12 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-800 transition-colors group-hover:bg-brand-100"><svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l1 12.500H4zM8.500 10.500V7a3.500 3.500 0 017 0v3.500"/></svg></span>
+            <span><span class="block font-bold">Orders</span><span class="text-sm text-muted">Track your orders</span></span>
+          </a>
+        </li>
+        <li>
+          <a href="lists.html" class="group flex h-full items-center gap-4 rounded-card border border-line bg-white p-4 transition duration-300 ease-soft hover:border-brand-200 hover:shadow-card active:scale-[0.98] sm:p-5">
+            <span class="grid size-12 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-800 transition-colors group-hover:bg-brand-100"><svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6.500h11M9 12h11M9 17.500h11M4.500 6.500h.01M4.500 12h.01M4.500 17.500h.01"/></svg></span>
+            <span><span class="block font-bold">Shopping lists</span><span class="text-sm text-muted" data-list-summary></span></span>
+          </a>
+        </li>
+        <li>
+          <a href="profile.html" class="group flex h-full items-center gap-4 rounded-card border border-line bg-white p-4 transition duration-300 ease-soft hover:border-brand-200 hover:shadow-card active:scale-[0.98] sm:p-5">
+            <span class="grid size-12 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-800 transition-colors group-hover:bg-brand-100"><svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4.500 20.500c1-4 4-5.500 7.500-5.500s6.500 1.500 7.500 5.500"/></svg></span>
+            <span><span class="block font-bold">Profile</span><span class="text-sm text-muted">Account settings</span></span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+
+    <section aria-labelledby="categories">
+      <h2 id="categories" class="mb-5 text-2xl font-bold tracking-tight">Shop by category</h2>
+      <category-tiles></category-tiles>
+    </section>
+
+    <section aria-labelledby="recommended">
+      <div class="mb-5 flex flex-wrap items-end justify-between gap-x-6">
+        <div>
+          <h2 id="recommended" class="text-2xl font-bold tracking-tight">Recommended for you</h2>
+          <p class="mt-1 text-muted">Based on what you have bought before</p>
+        </div>
+        <a href="products.html" class="link inline-flex min-h-11 items-center">Shop all fresh produce</a>
+      </div>
+      <ul class="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+        <li><product-card product="apples" note="You buy this every 2 weeks"></product-card></li>
+        <li><product-card product="yoghurt" note="You may be running low"></product-card></li>
+        <li><product-card product="eggs" note="Last bought 1 week ago"></product-card></li>
+        <li><product-card product="lemons" note="Goes well with salmon"></product-card></li>
+      </ul>
+    </section>
+
+    <section id="order-again" aria-labelledby="order-again-title">
+      <div class="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div>
+          <h2 id="order-again-title" class="text-2xl font-bold tracking-tight">Order again</h2>
+          <p class="mt-1 text-muted">From your order on 12 December 2026</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-x-5">
+          <a href="orders.html" class="link inline-flex min-h-11 items-center">All previous orders</a>
+          <button type="button" class="btn btn-secondary" data-add-all="milk bread salmon spinach bananas potatoes">Add all 6 to cart</button>
+        </div>
+      </div>
+      <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
+        <li><product-tile product="milk"></product-tile></li>
+        <li><product-tile product="bread"></product-tile></li>
+        <li><product-tile product="salmon"></product-tile></li>
+        <li><product-tile product="spinach"></product-tile></li>
+        <li><product-tile product="bananas"></product-tile></li>
+        <li><product-tile product="potatoes"></product-tile></li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="deals" class="rounded-card bg-offer-100 p-4 sm:p-8">
+      <div class="mb-5 flex flex-wrap items-end justify-between gap-x-6">
+        <div>
+          <h2 id="deals" class="text-2xl font-bold tracking-tight">Deals for you</h2>
+          <p class="mt-1">Lower prices this week on things you like</p>
+        </div>
+        <a href="products.html?category=deals" class="link inline-flex min-h-11 items-center">See all weekly deals</a>
+      </div>
+      <ul class="grid gap-3 md:grid-cols-2 lg:grid-cols-3 lg:gap-5">
+        <li><product-deal product="strawberries"></product-deal></li>
+        <li><product-deal product="coffee"></product-deal></li>
+        <li class="md:max-lg:col-span-2"><product-deal product="peppers"></product-deal></li>
+      </ul>
+    </section>
+  </main>
+
+  <site-footer></site-footer>
+  <cart-drawer></cart-drawer>
+  <toast-message></toast-message>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/illustrations.js"></script>
+  <script src="assets/store.js"></script>
+  <script>if (!session.user) session.signIn(SAMPLE_USER); // This page needs a signed-in customer.</script>
+  <script src="assets/components.js"></script>
+  <script src="assets/search-box.js"></script>
+  <script src="assets/delivery-address.js"></script>
+  <script src="assets/validation.js"></script>
+  <script src="assets/forms.js"></script>
+  <script>
+    document.querySelector("[data-first-name]").textContent = session.user.firstName;
+    const listItems = lists.items.reduce((sum, list) => sum + list.products.length, 0);
+    document.querySelector("[data-list-summary]").textContent = `${lists.items.length} lists, ${listItems} items`;
+  </script>
+</body>
+</html>

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Product | FreshMart</title>
+  <meta name="description" content="Product details, price and reviews.">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <script src="assets/theme.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.5"></script>
+</head>
+<body>
+  <site-header></site-header>
+
+  <main id="main" tabindex="-1" class="shell pt-4 lg:pt-6">
+    <nav aria-label="Breadcrumb" class="text-sm text-muted">
+      <ol class="flex items-center gap-2">
+        <li><a id="crumb-home" href="index.html" class="inline-flex min-h-11 items-center underline-offset-4 hover:text-brand-800 hover:underline">Home</a></li>
+        <li aria-hidden="true">/</li>
+        <li><a id="crumb-category" href="products.html" class="inline-flex min-h-11 items-center underline-offset-4 hover:text-brand-800 hover:underline">Category</a></li>
+        <li aria-hidden="true">/</li>
+        <li id="crumb" aria-current="page" class="truncate"></li>
+      </ol>
+    </nav>
+
+    <div class="mt-2 grid gap-6 lg:grid-cols-2 lg:gap-12">
+      <div class="card relative self-start">
+        <div id="picture"></div>
+        <div id="badge" class="absolute left-5 top-5"></div>
+      </div>
+
+      <div class="lg:py-4">
+        <h1 id="name" class="text-3xl font-bold tracking-tight sm:text-4xl"></h1>
+        <p id="size" class="mt-1 text-muted"></p>
+        <a href="#reviews-title" class="inline-flex min-h-11 items-center rounded-control" id="rating"></a>
+        <p id="price" class="mt-2 text-3xl font-bold tabular-nums"></p>
+        <p id="compare" class="mt-1 text-muted tabular-nums"></p>
+        <p id="description" class="mt-5 max-w-prose"></p>
+
+        <div class="mt-6 flex max-w-md flex-wrap gap-3">
+          <div id="buy" class="min-w-44 grow"></div>
+          <button type="button" id="save" aria-label="Save this product" class="icon-btn border border-control bg-white text-brand-800 aria-pressed:[&_svg]:fill-current"><svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-8-4.800-8-10.600A4.400 4.400 0 0112 7a4.400 4.400 0 018 2.400C20 15.200 12 20 12 20z"/></svg></button>
+          <button type="button" class="btn btn-secondary" data-open="list-dialog" aria-haspopup="dialog">Add to list</button>
+        </div>
+
+        <ul class="mt-6 space-y-2 border-t border-line pt-5 text-sm">
+          <li>Delivery from tomorrow, every day of the week</li>
+          <li>Free delivery from 500 SEK, otherwise 49 SEK</li>
+          <li>Pay when the order arrives</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="mt-12 grid items-start gap-5 lg:grid-cols-2">
+      <section class="card p-5 sm:p-6" aria-labelledby="facts-title">
+        <h2 id="facts-title" class="mb-2 text-xl font-bold">Product information</h2>
+        <dl id="facts" class="divide-y divide-line"></dl>
+      </section>
+      <section class="card p-5 sm:p-6" aria-labelledby="reviews-title">
+        <h2 id="reviews-title" tabindex="-1" class="mb-3 text-xl font-bold">Reviews</h2>
+        <div id="review-summary" class="mb-4 border-b border-line pb-4"></div>
+        <ul id="reviews" class="divide-y divide-line"></ul>
+      </section>
+    </div>
+
+    <section class="mt-14" aria-labelledby="related-title">
+      <h2 id="related-title" class="mb-5 text-2xl font-bold tracking-tight">You may also like</h2>
+      <ul id="related" class="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4"></ul>
+    </section>
+  </main>
+
+  <dialog id="list-dialog" class="modal" aria-labelledby="list-title">
+    <div class="mb-4 flex items-start justify-between gap-4"><h2 id="list-title" class="text-xl font-bold">Add to a shopping list</h2><button type="button" class="icon-btn -mr-2 -mt-1" data-close aria-label="Close"><svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <ul id="list-options" class="space-y-2"></ul>
+    <a href="lists.html" class="link mt-4 inline-flex min-h-11 items-center">Manage your lists</a>
+  </dialog>
+
+  <site-footer></site-footer>
+  <cart-drawer></cart-drawer>
+  <toast-message></toast-message>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/illustrations.js"></script>
+  <script src="assets/store.js"></script>
+  <script src="assets/components.js"></script>
+  <script src="assets/search-box.js"></script>
+  <script src="assets/delivery-address.js"></script>
+  <script src="assets/validation.js"></script>
+  <script src="assets/forms.js"></script>
+  <script src="assets/product.js"></script>
+</body>
+</html>
