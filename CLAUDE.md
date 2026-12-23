@@ -20,4 +20,14 @@ A platform where grocers each run their own branded online store. Customers pay 
 
 ## Commands
 
-Task 0.1 fills this in: install, `dev`, `build`, `lint`, `check`, and `verify`, which runs every check.
+| Command | Does |
+| --- | --- |
+| `npm install` | Installs packages and turns on the commit hook |
+| `npm run dev` | Starts the app on http://localhost:5173 |
+| `npm run build` | Builds the app into `build/`; start it with `node build` |
+| `npm run check` | Generates the message code, then type-checks |
+| `npm run lint` | Prettier check and ESLint |
+| `npm run format` | Formats the code |
+| `npm run verify` | Runs every check: `check`, then `lint` |
+
+Node 26 is required (`.nvmrc`).

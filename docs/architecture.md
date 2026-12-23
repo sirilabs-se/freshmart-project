@@ -18,10 +18,12 @@ flowchart LR
 
 Versions are the latest on 23 December 2026. Pin exact versions in the lock file.
 
+**Why TypeScript 6, not 7:** `typescript-eslint` 8.77, the latest, supports only TypeScript below 6.1, so `npm install` fails with TypeScript 7. Drizzle Kit and Paraglide work with either. Move to 7 when `typescript-eslint` supports it.
+
 | Part | Choice |
 | --- | --- |
 | Runtime | Node 26 LTS |
-| Language | TypeScript 7.1, `strict` |
+| Language | TypeScript 6.0, `strict` (see below) |
 | App | Svelte 5.63 (runes), SvelteKit 3.7, `adapter-node` 6 |
 | Build | Vite 8 |
 | Styles | Tailwind CSS 4.3 |
