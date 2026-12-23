@@ -3,8 +3,12 @@
 import pg from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
+import { fileURLToPath } from 'node:url';
 
-const migrationsFolder = new URL('../../src/lib/server/db/migrations', import.meta.url).pathname;
+// fileURLToPath, not .pathname, so a space in the folder path is not turned into %20.
+const migrationsFolder = fileURLToPath(
+	new URL('../../src/lib/server/db/migrations', import.meta.url)
+);
 
 /** Applies the migrations that have not run yet. Throws with the database's reason on failure. */
 export async function migrateDatabase(ownerUrl: string) {

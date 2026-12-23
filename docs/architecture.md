@@ -174,7 +174,7 @@ Caches and file storage must also be split: cache keys and image keys start with
 | Integration | `*.db.test.ts` next to the code | `npm run test:db`; builds the database `freshmart_test` from nothing and runs all migrations first. Tests connect as `fm_app` or `fm_platform` (`tests/db/connections.ts`); `fm_owner` only prepares data. `freshmart` is never touched, and any host other than `localhost` or `127.0.0.1` is refused |
 | Browser | `tests/browser/*.spec.ts` | `npm run test:browser`; Playwright with Chromium against the built app (`node build`) |
 
-Every pull request runs `npm run verify` and a build in GitHub Actions (`.github/workflows/ci.yml`). `verify` is type check, lint, architecture checks and all tests. GitHub cannot block a merge on this plan, so the owner merges only when the check is green.
+Every pull request runs `npm run verify` and a build in GitHub Actions (`.github/workflows/ci.yml`). `verify` is type check, lint, architecture checks and all tests. A branch rule on `main` requires the check `verify` to pass before a merge; the owner turns it on after task 0.3 is merged.
 
 The architecture checks (`npm run lint:architecture`) are `dependency-cruiser` rules in `.dependency-cruiser.js` and `scripts/check-colours.ts`:
 
