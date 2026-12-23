@@ -1,4 +1,8 @@
 {
 	"$schema": "https://inlang.com/schema/inlang-message-format",
-	"welcome": "Welcome"
+	"welcome": "Welcome",
+	"close": "Close",
+	"close_message": "Close message",
+	"show_password": "Show password",
+	"hide_password": "Hide password"
 }

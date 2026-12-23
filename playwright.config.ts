@@ -14,7 +14,7 @@ export default defineConfig({
 	webServer: {
 		command: 'npm run build && node build',
 		url: origin,
-		env: { PORT: String(port), ORIGIN: origin },
+		env: { PORT: String(port), ORIGIN: origin, DEV_PAGES: 'true' },
 		reuseExistingServer: false,
 		timeout: 120_000
 	}

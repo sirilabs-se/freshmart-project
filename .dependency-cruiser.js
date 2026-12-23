@@ -48,7 +48,10 @@ export default {
 			comment: 'An import that cannot be found would hide it from the other rules.',
 			severity: 'error',
 			from: {},
-			to: { couldNotResolve: true, pathNot: ['^\\$app/', '^\\$env/', '^\\$service-worker'] }
+			to: {
+				couldNotResolve: true,
+				pathNot: ['^\\$app/', '^\\$env/', '^\\$service-worker', '(^|/)\\$types$']
+			}
 		}
 	],
 	options: {

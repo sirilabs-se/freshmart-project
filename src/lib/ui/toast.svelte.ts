@@ -1,0 +1,39 @@
+// Toast messages. The state is created per component tree (in the root layout) and shared through
+// context, never as a module-level value, so it is never shared between requests on the server.
+import { getContext, setContext } from 'svelte';
+
+export type ToastKind = 'normal' | 'problem';
+type Message = { id: number; text: string; kind: ToastKind };
+
+const key = Symbol('toast');
+const visibleFor = 5000;
+
+export class Toasts {
+	/** One message at a time: a new one replaces the old one. */
+	current = $state<Message | null>(null);
+	#nextId = 1;
+	#timer: ReturnType<typeof setTimeout> | undefined;
+
+	show(text: string, kind: ToastKind = 'normal') {
+		this.current = { id: this.#nextId++, text, kind };
+		clearTimeout(this.#timer);
+		this.#timer = setTimeout(() => this.dismiss(), visibleFor);
+	}
+
+	dismiss() {
+		clearTimeout(this.#timer);
+		this.current = null;
+	}
+}
+
+/** Call once, in the root layout. */
+export function setToasts(): Toasts {
+	return setContext(key, new Toasts());
+}
+
+/** Shows messages from any component below the root layout. */
+export function getToasts(): Toasts {
+	const toasts = getContext<Toasts | undefined>(key);
+	if (!toasts) throw new Error('getToasts() needs setToasts() in the root layout.');
+	return toasts;
+}
