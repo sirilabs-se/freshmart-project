@@ -7,9 +7,13 @@
 	"include": [
 		"src",
 		"scripts",
+		"tests",
 		"vite.config.ts",
+		"vitest.config.ts",
+		"playwright.config.ts",
 		"drizzle.config.ts",
 		"prettier.config.js",
-		"eslint.config.js"
+		"eslint.config.js",
+		".dependency-cruiser.js"
 	]
 }
