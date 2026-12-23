@@ -30,7 +30,8 @@ Versions are the latest on 23 December 2026. Pin exact versions in the lock file
 | Passwords | Argon2id, `@node-rs/argon2` |
 | Images | `sharp`, S3-compatible storage; a local folder in development |
 | Translations | Paraglide 3 |
-| Tests | Vitest 5, Playwright 1.66 |
+| Tests | Vitest 5, Playwright 1.66 (Chromium) |
+| Architecture checks | `dependency-cruiser` 18 |
 
 **Why TypeScript 6, not 7:** `typescript-eslint` 8.77, the latest, supports only TypeScript below 6.1, so `npm install` fails with TypeScript 7. Drizzle Kit and Paraglide work with either. Move to 7 when `typescript-eslint` supports it.
 
@@ -167,13 +168,22 @@ Caches and file storage must also be split: cache keys and image keys start with
 | Integration, on a real PostgreSQL as `fm_app` | Modules, and that store A cannot read, change or point to store B's rows |
 | Browser | Browse and order as guest; register and order; pack, deliver and take payment; two stores side by side |
 
-Every pull request runs `npm run verify` and a build. `verify` is lint, type check, architecture checks and all tests. The architecture checks are lint rules for:
+| Kind | Files | Runs with |
+| --- | --- | --- |
+| Unit | `*.test.ts` next to the code | `npm run test:unit`; no database |
+| Integration | `*.db.test.ts` next to the code | `npm run test:db`; builds the database `freshmart_test` from nothing and runs all migrations first. Tests connect as `fm_app` or `fm_platform` (`tests/db/connections.ts`); `fm_owner` only prepares data. `freshmart` is never touched, and any host other than `localhost` or `127.0.0.1` is refused |
+| Browser | `tests/browser/*.spec.ts` | `npm run test:browser`; Playwright with Chromium against the built app (`node build`) |
+
+Every pull request runs `npm run verify` and a build in GitHub Actions (`.github/workflows/ci.yml`). `verify` is type check, lint, architecture checks and all tests. A branch rule on `main` requires the check `verify` to pass before a merge; the owner turns it on after task 0.3 is merged.
+
+The architecture checks (`npm run lint:architecture`) are `dependency-cruiser` rules in `.dependency-cruiser.js` and `scripts/check-colours.ts`:
 
 - importing a module only through its `index.ts`, and no import loops
 - `domain/` and logic tests importing no `.svelte` file, `ui/` or `templates/`
-- no fixed colours outside `theme.css`, except in `domain/brand-colours.ts` (works out a store's shades), the sample data and tests
+- `domain/` importing nothing from `server/`
+- no fixed colours (hex, `rgb()`, `hsl()`, `oklch()` and the like) in `.svelte`, `.css`, `.ts` and `.html` files under `src/`, except in `theme.css`, `domain/brand-colours.ts` (works out a store's shades), folders named `sample-data/` and tests. Named colours such as `red` and Tailwind's palette classes such as `text-red-500` are not detected
 
-Each check is proven once by breaking its rule on purpose.
+Each check is proven once by breaking its rule on purpose. `#lib/` imports and imports inside `.svelte` files are followed; the generated `src/lib/paraglide/` is left out.
 
 ## Coding rules
 

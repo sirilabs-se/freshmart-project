@@ -26,4 +26,11 @@ npm run build
 ORIGIN=http://localhost:3000 node build   # see .env.example
 ```
 
-`npm run verify` runs every check. The other commands are listed in [CLAUDE.md](CLAUDE.md#commands).
+To run every check, with the database running:
+
+```sh
+npx playwright install chromium   # once, for the browser tests
+npm run verify
+```
+
+The other commands are listed in [CLAUDE.md](CLAUDE.md#commands).
