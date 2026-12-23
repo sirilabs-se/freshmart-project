@@ -96,6 +96,10 @@ Two places where a loop is tempting: sorting by popularity uses a number that `o
 
 ### The look can be replaced
 
+`src/lib/ui/` holds `theme.css` (the tokens and classes from the designs) and the shared components: `Icon`, `Button`, `IconButton`, `Field`, `Dialog`, `Panel`, `Toast` and `EmptyState`. Their own texts, such as "Close", come from the message files; all other texts are props. Shadows and dialog backdrops are worked out from `--color-brand-900`, so they follow a store's colour. `/dev/components` shows every component in each state; it and the other pages under `/dev` exist only when the setting `DEV_PAGES` is `true` (declared in `src/env.ts`).
+
+Toasts are kept in a Svelte context set up in the root layout, never in module state, so nothing is shared between requests on the server. An open modal dialog makes the rest of the page inert, which hides the toast from screen readers; each dialog and panel therefore repeats the current message in a live region of its own. The toast stays visible above the dialog and goes by itself after 5 seconds.
+
 Swapping `lib/ui/` and `lib/templates/` must not require a change in server code, load functions, form actions or logic tests. The rules are in [RULES.md](agents/RULES.md).
 
 ## A request, step by step
@@ -181,7 +185,7 @@ The architecture checks (`npm run lint:architecture`) are `dependency-cruiser` r
 - importing a module only through its `index.ts`, and no import loops
 - `domain/` and logic tests importing no `.svelte` file, `ui/` or `templates/`
 - `domain/` importing nothing from `server/`
-- no fixed colours (hex, `rgb()`, `hsl()`, `oklch()` and the like) in `.svelte`, `.css`, `.ts` and `.html` files under `src/`, except in `theme.css`, `domain/brand-colours.ts` (works out a store's shades), folders named `sample-data/` and tests. Named colours such as `red` and Tailwind's palette classes such as `text-red-500` are not detected
+- no fixed colours (hex, `rgb()`, `hsl()`, `oklch()` and the like) in `.svelte`, `.css`, `.ts` and `.html` files under `src/`, except in `theme.css`, `domain/brand-colours.ts` (works out a store's shades), folders named `sample-data/` and tests. Named colours such as `red` are not detected. Tailwind's own palette classes such as `text-red-500` do nothing, because `theme.css` turns off Tailwind's colours (`--color-*: initial`)
 
 Each check is proven once by breaking its rule on purpose. `#lib/` imports and imports inside `.svelte` files are followed; the generated `src/lib/paraglide/` is left out.
 

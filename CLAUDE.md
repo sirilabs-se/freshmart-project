@@ -23,7 +23,7 @@ A platform where grocers each run their own branded online store. Customers pay 
 | Command | Does |
 | --- | --- |
 | `npm install` | Installs packages and turns on the commit hook |
-| `npm run dev` | Starts the app on http://localhost:5173 |
+| `npm run dev` | Starts the app on http://localhost:5173. With `DEV_PAGES=true` (as in `.env.example`), `/dev/components` shows the shared components |
 | `npm run build` | Builds the app into `build/`; start it with `node build` |
 | `npm run check` | Generates the message code, then type-checks |
 | `npm run lint` | Prettier check and ESLint |
