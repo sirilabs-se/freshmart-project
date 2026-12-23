@@ -56,7 +56,7 @@ This is the overview: all tasks, in build order, one pull request each. When a t
 - **4.6 My orders.** List, details, cancel (also from the private link), order again, also on the home page. (ORD-7 to ORD-9)
   Done when: a cancel and a "packed" at the same moment give one winner and a clear message.
 - **4.7 Clean-up job.** (QUA-6)
-  Done when: tests with a set clock prove each period in the data model, and running it twice changes nothing more.
+  Done when: tests with a set clock prove each period in the data model, staff accounts are never deleted, a warned customer who signs in is kept, and running it twice changes nothing more.
 
 ## Milestone 5: Handling orders
 - **5.1 Admin layout and access.** The seed adds an owner and a staff member to each store, because invites come in 6.5 and 7.2.
@@ -78,7 +78,7 @@ This is the overview: all tasks, in build order, one pull request each. When a t
 - **6.4 Settings: brand, delivery, store.** (ADM-5, BRA-1, BRA-3)
   Done when: each setting shows in the shop after saving, unreadable colours are refused, and an SVG or a file that is not an image is rejected.
 - **6.5 Staff.** (ADM-6)
-  Done when: a removed person loses access at once, their name stays in the order history, they can be invited again, and the last owner cannot be removed.
+  Done when: a removed person loses access at once, their name stays in the order history, they can still sign in as a customer and be invited again, and the last owner cannot be removed. Inviting an existing customer keeps their orders, gives no access before acceptance, and makes the old password stop working.
 - **6.6 Editing content pages.** (ADM-7)
   Done when: HTML and scripts in the text are shown as text, and a page missing in one language falls back to the store's language.
 

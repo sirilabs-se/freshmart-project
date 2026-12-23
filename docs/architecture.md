@@ -61,7 +61,7 @@ src/
           index.ts          the only file other code may import
       notifications/        outbox, worker, email and SMS senders
       storage/              image upload: `local` (a git-ignored folder) or `s3`, chosen by a setting
-      jobs/                 nightly clean-up and popularity
+      jobs/                 nightly: calls each module's cleanUp() and the popularity count
     templates/classic/      layout and page parts of the first shop template
     ui/                     theme.css, and shared parts: Button, Field, Dialog …
   routes/
@@ -86,6 +86,8 @@ src/
 | `lists` | Shopping lists, saved products | `catalogue`, `ordering` |
 
 `notifications/` is a shared helper: any module may add a message to the outbox.
+
+The sample data command may write to every table, because it never runs in production.
 
 Two places where a loop is tempting: sorting by popularity uses a number that `ordering` hands to `catalogue` every night, and deleting an account lets the database empty `orders.account_id`.
 
@@ -136,7 +138,7 @@ With no store set, no rows are visible.
 | --- | --- | --- |
 | `fm_owner` | Migrations only | Owns the tables |
 | `fm_app` | All `(shop)` and `/admin` requests | One store at a time |
-| `fm_platform` | `/platform`, the notification worker, clean-up jobs | All stores |
+| `fm_platform` | `/platform`, the notification worker, cleaning the tables that have no store | All stores |
 
 A test reads the database catalogue and fails if a table with `tenant_id` lacks row-level security or either policy.
 
@@ -146,7 +148,7 @@ Caches and file storage must also be split: cache keys and image keys start with
 
 - **Passwords:** Argon2id. The rules in the design apply. Sign-in, registration and reset give the same answer whether or not the account exists.
 - **Sessions:** 30 days for customers, 12 hours for staff, owners and platform admins. Staff who shop in their own store use the same account and so the same 12 hours; this is intended. Cookies are `HttpOnly`, `Secure`, `SameSite=Lax` and have no `Domain`, so they stay on one host. A password change ends all other sessions.
-- **Rate limits**, counted in the `rate_limits` table so that a restart does not reset them. Per store: sign-in and reset per account and IP; checkout per IP and phone. SMS is sent only to Swedish numbers. This guards against SMS costs from abuse.
+- **Rate limits**, counted in the `rate_limits` table so that a normal restart does not reset them. Per store: sign-in and reset per account and IP; checkout per IP and phone. SMS is sent only to Swedish numbers. This guards against SMS costs from abuse.
 - **Uploads:** JPEG, PNG and WebP up to 10 MB, re-encoded with `sharp`. No SVG uploads.
 - **Store input in pages:** colours must match `#rrggbb` before they reach CSS. Markdown is rendered with raw HTML turned off.
 - **Headers:** Content Security Policy through SvelteKit, HSTS, `frame-ancestors 'none'`.
@@ -165,7 +167,7 @@ Every pull request runs `npm run verify` and a build. `verify` is lint, type che
 
 - importing a module only through its `index.ts`, and no import loops
 - `domain/` and logic tests importing no `.svelte` file, `ui/` or `templates/`
-- no fixed colours outside `theme.css`
+- no fixed colours outside `theme.css`, except in `domain/brand-colours.ts` (works out a store's shades), the sample data and tests
 
 Each check is proven once by breaking its rule on purpose.
 

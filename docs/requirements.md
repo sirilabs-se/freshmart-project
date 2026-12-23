@@ -56,7 +56,7 @@ Market: Sweden. Currency: SEK. Payment: on delivery only.
 - **ORD-2** The postcode must be in the store's delivery area. The customer is told before filling in the rest.
 - **ORD-3** Prices, offers and availability are checked again on the server when the order is placed. If something changed, the customer sees the change and confirms again.
 - **ORD-4** Pressing "Place order" twice creates one order.
-- **ORD-5** An order keeps its own copy of names, prices, VAT, address and delivery text.
+- **ORD-5** An order keeps its own copy of names, prices, VAT, address and delivery text. The VAT is final when the order is delivered.
 - **ORD-6** The order is confirmed by email and by SMS, both with a private link to the order. SMS can be turned off for the whole platform (open question 5).
 - **ORD-7** Status: placed, packed, out for delivery, delivered, or cancelled.
 - **ORD-8** The customer can cancel until the order is packed.
@@ -75,7 +75,7 @@ Market: Sweden. Currency: SEK. Payment: on delivery only.
 - **ADM-3** A delivery page for phones: address, map link, call button, note, amount to collect.
 - **ADM-4** Manage products, categories, images, prices, offers and availability. Import products from CSV.
 - **ADM-5** Manage promo codes, delivery fee, free-delivery limit, postcodes, delivery text, opening hours and contact details.
-- **ADM-6** Invite and remove staff. Removing someone turns off their access and keeps the history of what they did.
+- **ADM-6** Invite and remove staff. Removing someone ends their admin access and keeps the history of what they did. They can still shop as a customer.
 - **ADM-7** Edit the texts of the terms, privacy, delivery, returns and contact pages.
 
 ### Shopping lists
@@ -100,7 +100,7 @@ This is a summary for building, not legal advice. Confirm the points marked † 
 
 - **Food information in Swedish.** Contents, weight and allergens must be shown before purchase, clearly and in Swedish. [Konsumentverket](https://web-prod.konsumentverket.se/en/articles/purchasing-food-online/)
 - **Prices.** Show the total price with VAT, the comparison price, and the lowest 30-day price for reductions. [Konsumentverket](https://konsumentverket.se/en/articles/the-price-information-act)
-- **VAT.** Food has 6% from 1 April 2026 to 31 December 2027, and 12% otherwise. [Riksdagen](https://www.riksdagen.se/en/news/articles/2026/feb/25/temporarily-reduced-vat-on-food_cmsd274f5ec-c794-4c1f-8eaf-7811a27dfcb5en/) The rate follows [the day of delivery, not the day of payment](https://data.riksdagen.se/dokument/HD0355.html), so an order placed in December 2027 and delivered in January 2028 gets the new rate. † That this is right for our orders, which products count as food, and the VAT on the delivery fee.
+- **VAT.** Food has 6% from 1 April 2026 to 31 December 2027, and 12% otherwise. [Riksdagen](https://www.riksdagen.se/en/news/articles/2026/feb/25/temporarily-reduced-vat-on-food_cmsd274f5ec-c794-4c1f-8eaf-7811a27dfcb5en/) The rate follows [the day of delivery, not the day of payment](https://data.riksdagen.se/dokument/sfs-2023-200.text) (VAT Act, chapter 7, section 4), so an order placed in December 2027 and delivered in January 2028 gets the new rate. † That this is right for our orders, which products count as food, and the VAT on the delivery fee.
 - **Cash register.** Distance and home sales are listed as exempt. [Skatteverket](https://skatteverket.se/foretag/drivaforetag/kassaregister/undantagfrankravpakassaregister.4.6efe6285127ab4f1d2580005105.html) † That this covers payment at the door.
 - **Withdrawal.** Perishable food cannot be returned, but other goods usually have a 14-day right. The returns page must say so.
 - **GDPR.** † Each store is expected to be the controller and the platform its processor, which needs an agreement with every store.

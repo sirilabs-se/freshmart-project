@@ -50,7 +50,7 @@ erDiagram
 | `platform_admins` | `email` unique, `password_hash` |
 | `platform_sessions` | `admin_id`, `token_hash`, `expires_at` |
 | `vat_rates` | `vat_class` (`food`, `standard`), `percent`, `valid_from`, `valid_to` |
-| `rate_limits` | `key_hash`, `window_start`, `count`. An unlogged table. The key is a hash of store, action and IP, account or phone |
+| `rate_limits` | `key_hash`, `window_start`, `count`. An unlogged table: it survives a normal restart, but PostgreSQL empties it after a crash, which is acceptable. The key is a hash of store, action and IP, account or phone |
 
 The app role may only read `tenants`, `tenant_domains` and `vat_rates`, may read and write `rate_limits`, and has no access to the two admin tables. Anything private about a store goes in `tenant_settings`.
 
@@ -67,9 +67,9 @@ The app role may only read `tenants`, `tenant_domains` and `vat_rates`, may read
 
 | Table (all **T**) | Main columns |
 | --- | --- |
-| `accounts` | `email`, `password_hash` (null until an invite is accepted), `role` (`customer`, `staff`, `owner`), names, `phone`, `email_verified_at`, `deactivated_at`. Unique `(tenant_id, email)` |
+| `accounts` | `email`, `password_hash` (null until an invite is accepted), `role` (`customer`, `staff`, `owner`), names, `phone`, `email_verified_at`, `last_active_at` (updated at most once a day). Unique `(tenant_id, email)` |
 | `sessions` | `account_id`, `token_hash`, `expires_at` |
-| `account_tokens` | `account_id`, `purpose` (`verify_email`, `reset_password`, `invite`), `token_hash`, `expires_at`, `used_at` |
+| `account_tokens` | `account_id`, `purpose` (`verify_email`, `reset_password`, `invite`), `invite_role`, `token_hash`, `expires_at`, `used_at` |
 | `addresses` | `account_id`, `label`, `street`, `details`, `postcode`, `city`, `is_default` (one per account) |
 | `lists`, `list_items` | `account_id`, `name`; `product_id` unique per list |
 | `saved_products` | `account_id`, `product_id` |
@@ -97,7 +97,16 @@ The app role may only read `tenants`, `tenant_domains` and `vat_rates`, may read
 
 `products` are never deleted while orders point to them: archive a product instead. Deleting an account empties `orders.account_id` through the foreign key: `on delete set null (account_id)`.
 
-**Removing staff** sets `deactivated_at` and deletes the sessions. The account stays, so `collected_by` and the order history keep working. A deactivated account cannot sign in or reset its password. Inviting the same email again turns it back on. Only customers can delete their own account; staff and owners must be removed by an owner.
+The same applies to `orders.collected_by` and `order_events.actor_account_id`; the staff member's name stays in `actor_name`.
+
+### Staff and customers share one account
+
+One email has one account per store. `role` decides what it may do, and staff can also shop with it.
+
+- **Invite.** The invite holds the new role; nothing changes until it is accepted. An unknown email gets a new account without a password. If the email already belongs to a customer, that account is used, and its orders, lists and addresses stay.
+- **Accept.** The person always chooses a new password. That sets the role and `email_verified_at`, and ends all other sessions. So nobody can prepare an account with someone else's email and later become staff with it.
+- **Remove.** The role goes back to `customer` and all sessions end. The person loses `/admin` at once, can still shop with the same email, and can be invited again. The history of what they did stays.
+- **Delete.** Staff and owners cannot delete their own account; an owner removes them first. The last owner cannot be removed.
 
 ## Calculations
 
@@ -128,24 +137,27 @@ When staff remove products, steps 1, 2 and 4 run again with the order's saved pe
 
 **VAT.** Split the discount over the VAT rates in proportion to their subtotals, giving the rounding remainder to the largest. For each rate, VAT = `round(amount × percent / (100 + percent))`. The delivery fee uses `standard` until the accountant has answered.
 
-The rate that counts is the one on the day of delivery †. VAT is worked out when the order is placed, and again when it is marked as delivered. Prices include VAT, so the customer pays the same; only the VAT part changes. The final receipt shows the rates that were used.
+The rate that counts is the one on the day of delivery ([VAT Act](https://data.riksdagen.se/dokument/sfs-2023-200.text), chapter 7, section 4) †. VAT is worked out when the order is placed, and again when it is marked as delivered. Prices include VAT, so the customer pays the same; only the VAT part changes. `order_items.vat_percent` and `orders.vat_lines` are therefore final only when the order is delivered. The final receipt shows them. Online payment later changes this: for payment in advance, the day of payment counts (section 7).
 
 **Cash.** Round `total` to the nearest 100 öre.
 
-**First order.** A "first order only" code is refused if the store has an order that was not cancelled, placed either by this account or by a guest with the same email. It is checked when the code is added and again when the order is placed.
+**First order.** A "first order only" code is refused if the store has an order that was not cancelled, placed either by this account or by a guest with the same email. It is checked when the code is added and again when the order is placed. Order emails are emptied after 12 months, so after that an earlier guest order no longer counts. This is accepted.
 
-**Order number.** In the order's transaction: `update tenant_settings set next_order_number = next_order_number + 1 … returning`. The number is the prefix plus six digits, such as `FM001236`.
+**Order number.** `ordering` calls `nextOrderNumber(tx)` in `tenancy`, inside the order's transaction. It runs `update tenant_settings set next_order_number = next_order_number + 1 … returning`. The number is the prefix plus six digits, such as `FM001236`.
 
 ## Keeping and deleting data
 
-A nightly job, run as `fm_platform`, deletes what is no longer needed. The periods are our proposal †, kept in one settings file.
+A nightly job deletes what is no longer needed. It goes through the stores one by one with `withTenant()`, and calls the `cleanUp(tx, now)` function of each module and of `notifications/`. No module's tables are touched from outside. Only `rate_limits` and the platform sessions are cleaned directly. The periods are our proposal †, kept in one settings file.
 
 | Data | Kept |
 | --- | --- |
 | Guest carts | 30 days after the last change |
 | Carts of signed-in customers | 12 months after the last change |
 | Sessions, email links, rate limits | 1 day after they expire |
-| Accounts that never confirmed their email | 30 days |
+| Accounts that never confirmed their email, including invites never accepted | 30 days |
+| Customer accounts, with addresses, lists and saved products | 24 months after they were last used. An email warns 30 days before; signing in keeps the account |
+| Staff and owner accounts | As long as they have the role. After removal they are customer accounts, so the 24 months apply |
+| Staff names in the order history | As long as the order |
 | Messages in `notifications` | Recipient and content are emptied 30 days after sending; the row stays for counting |
 | Private order link | 90 days |
 | Orders: phone, email, door code, note | Emptied 12 months after delivery or cancellation |
