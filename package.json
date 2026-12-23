@@ -22,7 +22,7 @@
 		"messages": "paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide --silent",
 		"db:setup": "docker compose up -d --wait && node --env-file-if-exists=.env scripts/db/setup.ts && npm run db:migrate",
 		"db:generate": "drizzle-kit generate",
-		"db:migrate": "drizzle-kit migrate",
+		"db:migrate": "node --env-file-if-exists=.env scripts/db/migrate.ts",
 		"db:reset": "node --env-file-if-exists=.env scripts/db/check-local.ts && docker compose down --volumes && npm run db:setup"
 	},
 	"devDependencies": {

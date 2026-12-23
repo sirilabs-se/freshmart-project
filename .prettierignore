@@ -12,3 +12,6 @@ bun.lockb
 /docs/
 /.claude/
 *.md
+
+# Written by Drizzle Kit in its own format
+/src/lib/server/db/migrations/meta/

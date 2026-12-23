@@ -35,7 +35,9 @@ async function connect(): Promise<pg.Client> {
 			return client;
 		} catch (error) {
 			await client.end().catch(() => {});
-			if (attempt === 30) throw error;
+			// A wrong password will not fix itself, so stop at once (28P01: invalid_password).
+			const wrongPassword = (error as { code?: string }).code === '28P01';
+			if (wrongPassword || attempt === 30) throw error;
 			await new Promise((resolve) => setTimeout(resolve, 1000));
 		}
 	}
