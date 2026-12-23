@@ -87,6 +87,8 @@ The design marks an order that is out as two finished steps; use the table above
 | --- | --- | --- |
 | Registered | Confirm your address | |
 | Forgot password | Reset link | |
+| Invited as staff | Link to choose a password and accept | |
+| Account not used for 23 months | Will be deleted in 30 days; sign in to keep it | |
 | Order placed | Full order with VAT and link | Store, order number, total, link |
 | Products removed while packing | New total | |
 | Out for delivery | Amount to pay | |
