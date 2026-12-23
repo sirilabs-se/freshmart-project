@@ -48,6 +48,21 @@ test.describe('Dialog and Panel', () => {
 		await page.mouse.click(5, 5);
 		await expect(dialog).toBeHidden();
 	});
+
+	test('selecting text and letting go outside does not close the dialog', async ({ page }) => {
+		await page.goto(page_);
+		await page.getByRole('button', { name: 'Open dialog', exact: true }).click();
+		const dialog = page.getByRole('dialog', { name: 'New list' });
+		const field = dialog.getByLabel('List name');
+		await field.fill('Weekly basics');
+
+		const box = (await field.boundingBox())!;
+		await page.mouse.move(box.x + 10, box.y + box.height / 2);
+		await page.mouse.down();
+		await page.mouse.move(5, 5, { steps: 5 });
+		await page.mouse.up();
+		await expect(dialog).toBeVisible();
+	});
 });
 
 test('a field with an error is marked invalid and described by the error', async ({ page }) => {
@@ -105,6 +120,41 @@ test('a toast shows above an open dialog and is read out', async ({ page }) => {
 	// It goes by itself after 5 seconds.
 	await expect(toast).toBeHidden({ timeout: 7000 });
 	await expect(dialog.getByRole('status')).toHaveText('');
+});
+
+test('the same message twice is read out twice', async ({ page }) => {
+	await page.goto(page_);
+	const show = page.getByRole('button', { name: 'Show a message', exact: true });
+	const status = page.getByRole('status');
+
+	await show.click();
+	await expect(status).toHaveText('Apples added to cart');
+	const first = await status.locator('span').elementHandle();
+
+	// The live region gets a new element, which screen readers announce, even with the same text.
+	await show.click();
+	await expect(status).toHaveText('Apples added to cart');
+	expect(await first!.evaluate((element) => element.isConnected)).toBe(false);
+});
+
+test('a toast that is showing stays above a dialog opened after it', async ({ page }) => {
+	await page.goto(page_);
+	const close = page.getByRole('button', { name: 'Stäng meddelandet' });
+	const toast = close.locator('xpath=..');
+	const inside = async () => {
+		const box = (await toast.boundingBox())!;
+		const clip = { x: box.x + 12, y: box.y + 12, width: box.width - 24, height: box.height - 24 };
+		return page.screenshot({ clip });
+	};
+
+	await page.getByRole('button', { name: 'Show a message', exact: true }).click();
+	await page.waitForTimeout(500); // the slide-in animation
+	const alone = await inside();
+
+	await page.getByRole('button', { name: 'Open dialog', exact: true }).click();
+	await expect(page.getByRole('dialog', { name: 'New list' })).toBeVisible();
+	await page.waitForTimeout(500); // the dialog's fade-in
+	expect((await inside()).equals(alone)).toBe(true);
 });
 
 test('the built-in texts change with the language', async ({ page, context, baseURL }) => {
