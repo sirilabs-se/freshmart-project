@@ -24,6 +24,8 @@
 		if (open && !dialog.open) {
 			returnFocusTo = document.activeElement as HTMLElement | null;
 			dialog.showModal();
+			// A toast already showing would now be under the backdrop: bring it back on top.
+			toasts?.raise();
 		} else if (!open && dialog.open) {
 			dialog.close();
 		}
@@ -35,15 +37,28 @@
 		returnFocusTo = null;
 	}
 
-	function clickedOutside(event: MouseEvent) {
-		if (event.target !== dialog) return;
+	function isOutside(event: MouseEvent | PointerEvent): boolean {
+		if (event.target !== dialog) return false;
 		const box = dialog.getBoundingClientRect();
-		const outside =
+		return (
 			event.clientX < box.left ||
 			event.clientX > box.right ||
 			event.clientY < box.top ||
-			event.clientY > box.bottom;
-		if (outside) dialog.close();
+			event.clientY > box.bottom
+		);
+	}
+
+	// Close only when the press started outside too, so that selecting text in a field and
+	// letting go outside the dialog does not close it.
+	let pressedOutside = false;
+
+	function pressed(event: PointerEvent) {
+		pressedOutside = isOutside(event);
+	}
+
+	function clickedOutside(event: MouseEvent) {
+		if (pressedOutside && isOutside(event)) dialog.close();
+		pressedOutside = false;
 	}
 </script>
 
@@ -56,11 +71,15 @@
 		class={className}
 		aria-labelledby={titleId}
 		onclose={closed}
+		onpointerdown={pressed}
 		onclick={clickedOutside}
 	>
 		{@render children()}
 		{#if toasts}
-			<p role="status" class="sr-only">{toasts.current?.text ?? ''}</p>
+			<!-- A new element for each message, so the same text twice is read out twice. -->
+			<p role="status" class="sr-only">
+				{#key toasts.current?.id}<span>{toasts.current?.text ?? ''}</span>{/key}
+			</p>
 		{/if}
 	</dialog>
 </div>

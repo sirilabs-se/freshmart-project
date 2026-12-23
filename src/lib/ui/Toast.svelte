@@ -10,6 +10,7 @@
 	const problem = $derived(toasts.current?.kind === 'problem');
 
 	$effect(() => {
+		void toasts.raised; // also run when a dialog opens over the toast
 		if (!toasts.current) {
 			if (popover.matches(':popover-open')) popover.hidePopover();
 			return;
@@ -20,7 +21,10 @@
 	});
 </script>
 
-<p role="status" class="sr-only">{toasts.current?.text ?? ''}</p>
+<!-- A new element for each message, so the same text twice is read out twice. -->
+<p role="status" class="sr-only">
+	{#key toasts.current?.id}<span>{toasts.current?.text ?? ''}</span>{/key}
+</p>
 
 <div
 	bind:this={popover}

@@ -11,6 +11,8 @@ const visibleFor = 5000;
 export class Toasts {
 	/** One message at a time: a new one replaces the old one. */
 	current = $state<Message | null>(null);
+	/** Counts how often a dialog opened; the toast then moves back on top of it. */
+	raised = $state(0);
 	#nextId = 1;
 	#timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -18,6 +20,11 @@ export class Toasts {
 		this.current = { id: this.#nextId++, text, kind };
 		clearTimeout(this.#timer);
 		this.#timer = setTimeout(() => this.dismiss(), visibleFor);
+	}
+
+	/** Called when a dialog opens, so that a toast already showing stays above it. */
+	raise() {
+		if (this.current) this.raised++;
 	}
 
 	dismiss() {

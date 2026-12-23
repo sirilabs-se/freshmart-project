@@ -125,7 +125,7 @@
 	}
 
 	.btn {
-		@apply inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-5 font-semibold
+		@apply inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-5 py-2 font-semibold
       transition duration-200 ease-soft active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50;
 	}
 	.btn-primary {
@@ -140,12 +140,13 @@
 
 	.icon-btn {
 		@apply relative inline-grid size-11 shrink-0 place-items-center rounded-control text-ink
-      transition duration-200 ease-soft hover:bg-brand-50 active:scale-95;
+      transition duration-200 ease-soft hover:bg-brand-50 active:scale-95 disabled:pointer-events-none disabled:opacity-50;
 	}
 
 	.field {
 		@apply min-h-11 w-full rounded-control border border-control bg-white px-3.5 text-base text-ink
-      transition-colors duration-200 placeholder:text-muted hover:border-brand-800;
+      transition-colors duration-200 placeholder:text-muted hover:border-brand-800
+      disabled:cursor-not-allowed disabled:border-line disabled:bg-tile disabled:text-muted;
 	}
 	/* On focus the border itself gets thicker, instead of a second line around it. */
 	.field:focus-visible {
