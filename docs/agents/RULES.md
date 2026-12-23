@@ -18,7 +18,7 @@ The brackets say what catches a mistake. `npm run verify` runs all the automated
 ## Modules
 - Code outside a module MUST import only its `index.ts`. [lint]
 - Modules MUST NOT import each other in a loop. [lint]
-- A module MUST NOT write to another module's tables. It SHOULD call the other module to read, too; a join for a list is fine. [review]
+- A module MUST NOT write to another module's tables. It SHOULD call the other module to read, too; a join for a list is fine. The sample data command is an exception, because it never runs in production. [review]
 
 ## Replaceable design
 - Business rules, validation, permissions and database access MUST NOT be in `.svelte` files. [review]
