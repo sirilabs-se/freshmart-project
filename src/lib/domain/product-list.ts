@@ -1,9 +1,7 @@
 // The filters and sorting of a list of products, and how they are written in the address,
-// such as `?type=Fruit&organic=1&max=50&sort=price`.
-import { z } from 'zod';
-
+// such as `?type=Fruit&organic=1&max=50&sort=price`. The browser gets this file, so reading the
+// address, which needs Zod, is in server/list-query.ts.
 export const pageSize = 24;
-const mostShown = pageSize * 100;
 
 export const sortOrders = ['name', 'price', 'price-desc'] as const;
 export type SortOrder = (typeof sortOrders)[number];
@@ -43,41 +41,6 @@ export function listOptions(products: readonly ListedProduct[], locale: string) 
 }
 
 export type ListOptions = ReturnType<typeof listOptions>;
-
-/** Filters that a collection's own page leaves out, because every product there has them. */
-export type Without = { organic?: boolean; offer?: boolean };
-
-const flag = z
-	.literal('1')
-	.transform(() => true)
-	.catch(false);
-const wholeNumber = z
-	.string()
-	.regex(/^\d{1,7}$/)
-	.transform(Number);
-
-/** Reads the address. A value that is wrong or unknown is ignored, never an error. */
-export function parseListQuery(
-	params: URLSearchParams,
-	options: ListOptions,
-	without: Without = {}
-): ListQuery {
-	const max = wholeNumber.safeParse(params.get('max') ?? undefined);
-	const show = wholeNumber.safeParse(params.get('show') ?? undefined);
-	return {
-		types: options.types.filter((type) => params.getAll('type').includes(type)),
-		organic: !without.organic && flag.parse(params.get('organic')),
-		swedish: flag.parse(params.get('swedish')),
-		offer: !without.offer && flag.parse(params.get('offer')),
-		// From the top of the slider up, nothing is left out, so it is no filter.
-		max: max.success && max.data < options.maxLimit ? max.data : null,
-		sort: z.enum(sortOrders).catch('name').parse(params.get('sort')),
-		show:
-			show.success && show.data > pageSize
-				? Math.min(Math.ceil(show.data / pageSize) * pageSize, mostShown)
-				: pageSize
-	};
-}
 
 /** The query part of the address, `?` included, or nothing. Defaults are left out. */
 export function listSearch(query: ListQuery): string {

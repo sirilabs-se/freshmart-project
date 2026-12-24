@@ -1,5 +1,6 @@
 // The home and category pages: products, filters in the address, sorting and "show more".
 import { expect, test, type Page } from '@playwright/test';
+import { readdirSync, readFileSync } from 'node:fs';
 import type pg from 'pg';
 import { addCategory, addProduct } from '../db/catalogue-data.ts';
 import { platformPool } from '../db/connections.ts';
@@ -181,6 +182,49 @@ test('filters, chips and "show more" work with the keyboard and keep the focus',
 
 	expect(await page.evaluate(() => 'samePage' in window)).toBe(true);
 	expect(problems).toEqual([]);
+});
+
+test('slider changes in a row are one step back', async ({ page }) => {
+	await page.goto(at(host, '/c/fruit'));
+	await page.waitForLoadState('networkidle');
+	await page.getByRole('checkbox', { name: 'Från Sverige' }).check();
+	await expect(page).toHaveURL(at(host, '/c/fruit?swedish=1'));
+	const steps = () => page.evaluate(() => history.length);
+	const before = await steps();
+
+	const slider = page.getByRole('slider', { name: 'Högsta pris' });
+	await slider.focus();
+	for (let max = 89; max >= 82; max--) {
+		await page.keyboard.press('ArrowLeft');
+		await expect(page).toHaveURL(at(host, `/c/fruit?swedish=1&max=${max}`));
+	}
+	expect(await steps()).toBe(before + 1);
+	await expect(slider).toBeFocused();
+
+	await page.goBack();
+	await expect(page).toHaveURL(at(host, '/c/fruit?swedish=1'));
+	await expect(slider).toHaveValue('90');
+
+	// Another filter in between: the slider then makes a step of its own.
+	await slider.focus();
+	await page.keyboard.press('ArrowLeft');
+	await expect(page).toHaveURL(at(host, '/c/fruit?swedish=1&max=89'));
+	await page.getByRole('checkbox', { name: 'Ekologiskt' }).check();
+	await expect(page).toHaveURL(at(host, '/c/fruit?organic=1&swedish=1&max=89'));
+	await slider.focus();
+	await page.keyboard.press('ArrowLeft');
+	await expect(page).toHaveURL(at(host, '/c/fruit?organic=1&swedish=1&max=88'));
+	await page.goBack();
+	await expect(page).toHaveURL(at(host, '/c/fruit?organic=1&swedish=1&max=89'));
+});
+
+test('no file that is sent to the browser contains Zod', () => {
+	const files = readdirSync('build/client', { recursive: true, encoding: 'utf8' }).filter((file) =>
+		file.endsWith('.js')
+	);
+	expect(files.length).toBeGreaterThan(0);
+	for (const file of files)
+		expect(readFileSync(`build/client/${file}`, 'utf8').includes('_zod'), file).toBe(false);
 });
 
 test.describe('without JavaScript', () => {

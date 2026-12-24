@@ -1,5 +1,6 @@
 import { error } from '@sveltejs/kit';
-import { filterAndSort, listOptions, parseListQuery } from '#lib/domain/product-list.ts';
+import { filterAndSort, listOptions } from '#lib/domain/product-list.ts';
+import { parseListQuery } from '#lib/server/list-query.ts';
 import { withTenant } from '#lib/server/db/index.ts';
 import {
 	listCategories,

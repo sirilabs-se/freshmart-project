@@ -11,7 +11,8 @@
 		id: string;
 		list: ProductList;
 		storeLang?: string;
-		onchange: (form: HTMLFormElement) => void;
+		/** `slider` says that the price slider made the change. */
+		onchange: (form: HTMLFormElement, slider: boolean) => void;
 	};
 
 	let { id, list, storeLang, onchange }: Props = $props();
@@ -38,10 +39,11 @@
 	method="GET"
 	action={list.path}
 	class="space-y-7"
-	onchange={(event) => onchange(event.currentTarget)}
+	onchange={(event) =>
+		onchange(event.currentTarget, (event.target as HTMLInputElement).type === 'range')}
 	onsubmit={(event) => {
 		event.preventDefault();
-		onchange(event.currentTarget);
+		onchange(event.currentTarget, false);
 	}}
 >
 	{#if list.options.types.length}

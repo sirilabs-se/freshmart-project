@@ -2,6 +2,7 @@
 	import { tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { formatAmount } from '#lib/domain/format-amount.ts';
 	import { listSearch, pageSize, sortOrders, type ListQuery } from '#lib/domain/product-list.ts';
 	import { m } from '#lib/paraglide/messages.js';
@@ -49,24 +50,30 @@
 		resolve('/(shop)/c/[category]', { category: list.slug }) + listSearch(query);
 
 	/** Shows the list for `query` without moving the page or the focus. */
-	async function show(query: ListQuery) {
+	async function show(query: ListQuery, slider = false) {
+		// Slider changes in a row share one step of the history, or the back button would go back
+		// one krona at a time.
+		const replace = slider && !!page.state.priceSlider;
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- address() resolves
-		await goto(address(query), { reset: false });
+		await goto(address(query), { reset: false, replace, state: { priceSlider: slider } });
 		await tick();
 	}
 
-	function filtered(form: HTMLFormElement) {
+	function filtered(form: HTMLFormElement, slider: boolean) {
 		const data = new FormData(form);
 		const max = Number(data.get('max') || NaN);
-		void show({
-			types: data.getAll('type').map(String),
-			organic: data.has('organic'),
-			swedish: data.has('swedish'),
-			offer: data.has('offer'),
-			max: max < list.options.maxLimit ? max : null,
-			sort: list.query.sort,
-			show: pageSize
-		});
+		void show(
+			{
+				types: data.getAll('type').map(String),
+				organic: data.has('organic'),
+				swedish: data.has('swedish'),
+				offer: data.has('offer'),
+				max: max < list.options.maxLimit ? max : null,
+				sort: list.query.sort,
+				show: pageSize
+			},
+			slider
+		);
 	}
 
 	const cleared = $derived<ListQuery>({
