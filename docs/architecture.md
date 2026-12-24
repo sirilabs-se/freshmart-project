@@ -104,16 +104,23 @@ Swapping `lib/ui/` and `lib/templates/` must not require a change in server code
 
 ## A request, step by step
 
-1. `handle` reads the hostname.
-   - `admin.PLATFORM_DOMAIN` serves only `/platform`.
-   - `<slug>.PLATFORM_DOMAIN` or a verified row in `tenant_domains` gives the store.
-   - Anything else gets a plain 404.
-2. A store hostname can never reach `/platform`. A suspended store gets the "closed" page with status 503.
-3. If the store has a primary domain, its other hostnames redirect to it.
-4. The session cookie is looked up **inside that store**, so a cookie from one store is worthless in another.
-5. `/admin` needs the role `staff` or `owner`. Check in `handle` by `event.route.id`, not by path, and again in each module function that changes data.
+1. `handle` in `src/hooks.server.ts` reads the hostname, ignoring upper case and a dot at the end, before the language step. In this order:
+   1. `admin.PLATFORM_DOMAIN` serves only `/platform`; `/` redirects there, and everything else is a plain 404.
+   2. `<slug>.PLATFORM_DOMAIN`, with exactly one label before the domain, or a verified row in `tenant_domains` gives the store (`findStore()` in `tenancy`). Anything else, `PLATFORM_DOMAIN` itself included, gets a plain 404.
+   3. A suspended store gets the closed page with status 503, on every address.
+   4. If the store has a primary domain, its other hostnames redirect there with 308, keeping path and query. Browsers may keep the redirect for an hour (`Cache-Control: max-age=3600`).
+   5. A store hostname can never reach `/platform`: a plain 404, decided by `event.route.id`.
+   6. `event.locals.store` gets the store's id, slug, name and default language.
+2. The session cookie is looked up **inside that store**, so a cookie from one store is worthless in another.
+3. `/admin` needs the role `staff` or `owner`. Check in `handle` by `event.route.id`, not by path, and again in each module function that changes data.
 
-The hostname lookup is cached in memory for 60 seconds.
+The hostname lookup is kept in memory for 60 seconds, "not found" included, for at most 1000 hostnames. A database error is never kept. So a store that is opened again, or a new domain, works within a minute.
+
+The plain 404 and the closed page share one small template, `src/plain-page.html`, which `handle` fills in and sends itself, because `error()` in `handle` drops headers. They name no store and not the platform, have no logo or favicon, take their texts from the message files with the right `lang`, and are sent with `Cache-Control: no-store`. `src/error.html`, which SvelteKit shows when everything else fails (for example with the database down), names nobody either. A 404 inside a store uses `+error.svelte`, with the store's name.
+
+Pages under `/dev` work on every hostname when `DEV_PAGES` is on.
+
+**Settings.** `PLATFORM_DOMAIN` and `DATABASE_APP_URL` are declared in `src/env.ts`. The app refuses to start without them and names the one missing; the build passes without them (`building` from `$app/env`). `ORIGIN` is never set, because it would give every request the same hostname. The app reads the protocol from `X-Forwarded-Proto` (`PROTOCOL_HEADER`), sent by the proxy; SvelteKit's own check then refuses a form posted from another hostname, another store's included.
 
 ## Keeping stores apart
 
@@ -141,7 +148,7 @@ create policy platform_access on products to fm_platform
 
 With no store set, no rows are visible.
 
-`withTenant()` and the `TenantTx` type are in `src/lib/server/db/`. It uses a pool as `fm_app`, from the setting `DATABASE_APP_URL` (declared in `src/env.ts`; the build does not need it). `TenantTx` is its own type: neither the pool nor a plain Drizzle transaction fits it. The pool is not exported, and only `src/lib/server/db/` may import `pg` or `drizzle-orm/node-postgres` (tests excepted).
+`withTenant()` and the `TenantTx` type are in `src/lib/server/db/`. It uses a pool as `fm_app`, from the setting `DATABASE_APP_URL`. The same pool serves the one other way in, `readPlatform()`: a read-only transaction with no store set, for the platform tables before the store is known. Its type, `PlatformReadTx`, does not fit `TenantTx`, nor the other way round. `TenantTx` is its own type: neither the pool nor a plain Drizzle transaction fits it. The pool is not exported, and only `src/lib/server/db/` may import `pg` or `drizzle-orm/node-postgres` (tests excepted).
 
 The schema is in `src/lib/server/db/schema/`, one file per module. `tenantPolicies()` adds both policies to a **T** table, so nobody writes them by hand. Drizzle Kit generates the policies but not the rest, so **each migration with a new T table gets these lines by hand**: `force row level security` on the table, and its rights (`fm_app`: select, insert, update and delete; `fm_platform`: the same). Platform tables get their rights by hand too. The first such migration also took `connect` and `temporary` on the database away from `public`, and gave `connect` to `fm_app` and `fm_platform`.
 
@@ -180,7 +187,7 @@ Caches and file storage must also be split: cache keys and image keys start with
 | --- | --- | --- |
 | Unit | `*.test.ts` next to the code | `npm run test:unit`; no database |
 | Integration | `*.db.test.ts` next to the code | `npm run test:db`; builds the database `freshmart_test` from nothing and runs all migrations first. Tests connect as `fm_app` or `fm_platform` (`tests/db/connections.ts`) and prepare data as `fm_platform`: with forced row-level security, `fm_owner` cannot write store data. `freshmart` is never touched, and any host other than `localhost` or `127.0.0.1` is refused |
-| Browser | `tests/browser/*.spec.ts` | `npm run test:browser`; Playwright with Chromium against the built app (`node build`) |
+| Browser | `tests/browser/*.spec.ts` | `npm run test:browser`; Playwright with Chromium against the built app (`node build`), on `freshmart_test` built from nothing first. Each file adds its own stores as `fm_platform`. Store hostnames are `<slug>.localhost`; own domains are reached by a plain HTTP request with a `Host` header (`tests/browser/http.ts`) |
 
 Every pull request runs `npm run verify` and a build in GitHub Actions (`.github/workflows/ci.yml`). `verify` is type check, lint, architecture checks and all tests. A branch rule on `main` requires the check `verify` to pass before a merge.
 
