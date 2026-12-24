@@ -2,7 +2,7 @@ import { and, eq, gt, sql } from 'drizzle-orm';
 import type { Role } from '#lib/domain/account.ts';
 import type { TenantTx } from '#lib/server/db/index.ts';
 import { accounts, sessions } from '#lib/server/db/schema/index.ts';
-import { hashToken, newToken } from './tokens.ts';
+import { hashToken, newToken } from '#lib/server/tokens.ts';
 
 const hour = 60 * 60_000;
 const day = 24 * hour;

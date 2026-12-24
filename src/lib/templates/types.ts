@@ -32,6 +32,57 @@ export type Shop = {
 	pages: ContentSlug[];
 };
 
+export type CartLine = {
+	productId: string;
+	/** The store's own text. */
+	name: string;
+	/** Null when the product has no page any more. */
+	slug: string | null;
+	image: string | null;
+	netQuantity: number | null;
+	netUnit: NetUnit | null;
+	quantity: number;
+	/** Both null when the product cannot be bought: the line is not counted. */
+	unitPriceOre: number | null;
+	lineTotalOre: number | null;
+};
+
+export type CartView = {
+	/** When it was read: an older one never replaces a newer one. */
+	readAt: number;
+	lines: CartLine[];
+	count: number;
+	subtotalOre: number;
+	deliveryOre: number;
+	totalOre: number;
+	/** Null: delivery is never free. */
+	untilFreeDeliveryOre: number | null;
+	freeDeliveryFromOre: number | null;
+	/** A line must be removed before the checkout. */
+	blocked: boolean;
+};
+
+export type CartChange = 'add' | 'less' | 'remove' | 'clear';
+
+export type CartOutcome =
+	| 'added'
+	| 'changed'
+	| 'removed'
+	| 'cleared'
+	| 'at-max'
+	| 'full'
+	| 'unavailable'
+	| 'gone'
+	| 'too-many';
+
+/** What a change of the cart answers. */
+export type CartAnswer = {
+	outcome?: CartOutcome;
+	name?: string | null;
+	quantity?: number;
+	cart: CartView;
+};
+
 /** Who is signed in. The name is null until the profile has one. */
 export type Account = { email: string; name: string | null };
 
@@ -98,6 +149,7 @@ export type ResetPasswordView = { view: 'password'; token: string } | { view: 'b
 
 /** A product as a list shows it. */
 export type ProductSummary = {
+	id: string;
 	slug: string;
 	name: string;
 	/** The picture's address, or null for the placeholder. */
@@ -186,7 +238,15 @@ export type Template = {
 	/** One product, with what a customer needs to know before buying. */
 	Product: Component<{ shop: Shop; product: ProductDetails; related: ProductSummary[] }>;
 	/** Header, menu and footer around a page. */
-	Layout: Component<{ shop: Shop; account: Account | null; children: Snippet }>;
+	Layout: Component<{
+		shop: Shop;
+		account: Account | null;
+		/** Why a change sent without JavaScript was not made. */
+		cartNote: CartOutcome | null;
+		children: Snippet;
+	}>;
+	/** The cart's own page. `confirmClear`: it asks before the cart is cleared. */
+	Cart: Component<{ shop: Shop; confirmClear: boolean }>;
 	SignIn: Component<{ shop: Shop; form: AccountForm | null; next: string }>;
 	Register: Component<{ shop: Shop; form: AccountForm | null }>;
 	/** Check your email, enter the password, or ask for a new link. */

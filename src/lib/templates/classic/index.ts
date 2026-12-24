@@ -1,4 +1,5 @@
 export { default as Addresses } from './Addresses.svelte';
+export { default as Cart } from './Cart.svelte';
 export { default as ContentPage } from './ContentPage.svelte';
 export { default as ForgotPassword } from './ForgotPassword.svelte';
 export { default as Home } from './Home.svelte';

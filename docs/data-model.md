@@ -101,8 +101,8 @@ The `catalogue` module returns only active products with a price in the branch, 
 
 | Table (all **T**) | Main columns |
 | --- | --- |
-| `carts` | `branch_id`, `account_id` or `token_hash`, `promo_code_id`, `updated_at`. One cart per account and branch |
-| `cart_items` | `cart_id`, `product_id`, `quantity` (1–99) |
+| `carts` | `branch_id`, `account_id` or `token_hash`, never both, `updated_at`. One cart per account and branch; deleted with its account. `promo_code_id` comes in 4.2. No prices are stored |
+| `cart_items` | `cart_id`, `product_id` unique per cart, `quantity` (1–99). At most 100 per cart |
 | `orders` | `branch_id`, `account_id` (null for guests), `number` unique per store, `idempotency_key` unique per store, `link_token_hash`, `status`, `payment_status` (`unpaid`, `paid`), `payment_method` (`cash`, `card`), `collected_ore`, `paid_at`, `collected_by`, contact and address copy, `note`, `delivery_text`, `promo_code`, `promo_percent`, `subtotal_ore`, `discount_ore`, `delivery_fee_ore`, `total_ore`, `vat_lines` (jsonb), `locale`, `cancel_reason` |
 | `order_items` | `order_id`, `product_id`, `name`, `size_text`, `unit_price_ore`, `vat_class`, `vat_percent`, `quantity_ordered`, `quantity` |
 | `order_events` | `order_id`, `type`, `actor_account_id` (null for guest or system), `actor_name` (a copy, for staff only), `data` (jsonb), `created_at`. Never changed, except that `actor_account_id` is emptied when the account is deleted. Deleted only together with the order |

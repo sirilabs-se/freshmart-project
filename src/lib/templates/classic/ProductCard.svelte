@@ -7,6 +7,7 @@
 	import OutOfStock from './OutOfStock.svelte';
 	import Picture from './Picture.svelte';
 	import Price from './Price.svelte';
+	import QuantityControl from './QuantityControl.svelte';
 
 	type Props = {
 		product: ProductSummary;
@@ -42,7 +43,10 @@
 	</h3>
 	<p class="mt-0.5 text-sm text-muted">{facts}</p>
 	<Price {product} />
-	{#if !product.isAvailable}
+	{#if product.isAvailable}
+		<!-- Above the link that covers the card. -->
+		<div class="relative z-10 mt-auto pt-3"><QuantityControl {product} /></div>
+	{:else}
 		<p class="mt-auto pt-3"><OutOfStock /></p>
 	{/if}
 {/snippet}

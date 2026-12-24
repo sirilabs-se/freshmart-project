@@ -56,7 +56,9 @@ Filters and sorting are kept in the address, so a filtered page can be shared.
 
 **Out of stock.** The Add button is replaced by a grey "Out of stock" label. In the cart, such a line is marked and must be removed before checkout.
 
-**Cart.** Promo errors: unknown code, expired, only for a first order, sign in to use it.
+**Cart.** A visitor gets a cart with the first product added. "Add" becomes one less and one more; one less at 1 removes the product. At 99 of a product, or 100 products, it says so. A product that has become unavailable or archived stays as a marked line, is not counted, can only be removed, and blocks the checkout. The header's button shows the number of items and, on wider screens, the subtotal; it opens the drawer, or without JavaScript the cart page. "Clear cart" asks first. The button to the checkout comes with the checkout.
+
+Promo errors: unknown code, expired, only for a first order, sign in to use it.
 
 **Checkout.**
 1. Address first, because the postcode decides whether delivery is possible. Outside the area: "We do not deliver to 123 45 yet", and the order button is off.
@@ -92,7 +94,7 @@ The design marks an order that is out as two finished steps; use the table above
 
 **Account menu.** The name, or the email until there is one; Profile, Addresses and "Sign out". Other links are added as their pages are built. The account navigation shows the same pages.
 
-**Profile.** First name, last name and a Swedish phone number, stored as `+46…`. In these and in the address fields, control characters (line breaks included) are refused, and a text with nothing visible in it counts as empty. The email is shown but cannot be changed in the MVP, because a new address would have to be confirmed. "Forgot password?" is next to the current password, and `/forgot-password` works for someone who is signed in. Add "Delete account", confirmed with the password; staff and owners do not see it.
+**Profile.** First name, last name and a Swedish phone number, stored as `+46…`. In these and in the address fields, control characters (line breaks included) and the characters that force the direction of text (U+202A to U+202E, U+2066 to U+2069) are refused, and a text with nothing visible in it counts as empty. The email is shown but cannot be changed in the MVP, because a new address would have to be confirmed. "Forgot password?" is next to the current password, and `/forgot-password` works for someone who is signed in. Add "Delete account", confirmed with the password; staff and owners do not see it.
 
 **Addresses.** At most 20. "Deliver to" in the header comes with the checkout.
 

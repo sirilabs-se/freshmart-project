@@ -1,3 +1,4 @@
+import { clearCartCookie } from '#lib/server/cart-cookie.ts';
 import { fail, redirect } from '@sveltejs/kit';
 import {
 	changePasswordProblems,
@@ -90,6 +91,7 @@ export const actions: Actions = {
 			return fail(400, { section, problems: { deletePassword: result.status } });
 		}
 		clearSessionCookie(event.cookies, event.url);
+		clearCartCookie(event.cookies, event.url);
 		redirect(303, '/?deleted');
 	}
 };

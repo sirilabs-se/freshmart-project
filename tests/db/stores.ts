@@ -8,6 +8,8 @@ import {
 	addresses,
 	branches,
 	branchProducts,
+	cartItems,
+	carts,
 	categories,
 	contentPages,
 	deliveryAreas,
@@ -30,11 +32,12 @@ export type TestStore = {
 	productId: string;
 	branchProductId: string;
 	accountId: string;
+	cartId: string;
 };
 
 /**
  * Adds a store with settings, an unverified domain `<slug>.example.se`, a default branch and one
- * delivery area, a category with one draft product, its price and one past price, and an account with a session, a link and an address. The slug is the label with a random ending, so each test file has its own stores.
+ * delivery area, a category with one draft product, its price and one past price, and an account with a session, a link, an address and a cart with the product. The slug is the label with a random ending, so each test file has its own stores.
  */
 export async function addStore(platform: pg.Pool, label: string): Promise<TestStore> {
 	const db = drizzle(platform);
@@ -106,6 +109,18 @@ export async function addStore(platform: pg.Pool, label: string): Promise<TestSt
 			city: 'Town',
 			isDefault: true
 		});
+		const [cart] = await tx
+			.insert(carts)
+			.values({
+				tenantId: tenant.id,
+				branchId: branch.id,
+				accountId: account.id,
+				updatedAt: new Date()
+			})
+			.returning();
+		await tx
+			.insert(cartItems)
+			.values({ tenantId: tenant.id, cartId: cart.id, productId: product.id, quantity: 1 });
 		// A message that is already sent, so that no worker takes it.
 		await tx.insert(notifications).values({
 			tenantId: tenant.id,
@@ -119,6 +134,7 @@ export async function addStore(platform: pg.Pool, label: string): Promise<TestSt
 		});
 		return {
 			accountId: account.id,
+			cartId: cart.id,
 			categoryId: category.id,
 			productId: product.id,
 			branchProductId: branchProduct.id,

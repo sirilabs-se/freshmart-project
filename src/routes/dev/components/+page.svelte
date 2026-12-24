@@ -158,6 +158,9 @@
 				href="#dialogs"
 				action="Shop fresh produce"
 			/>
+			{#snippet footer()}
+				<p>A footer that stays while the rest scrolls.</p>
+			{/snippet}
 		</Panel>
 	</section>
 

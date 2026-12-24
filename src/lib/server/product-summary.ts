@@ -4,9 +4,10 @@ import type { Product } from '#lib/server/modules/catalogue/index.ts';
 import { imageUrl } from './storage/image-url.ts';
 
 export function productSummary(product: Product) {
-	const { slug, name, netQuantity, netUnit, originCountry, isOrganic, isAvailable } = product;
+	const { id, slug, name, netQuantity, netUnit, originCountry, isOrganic, isAvailable } = product;
 	const { priceOre, comparisonPrice, offer } = product;
 	return {
+		id,
 		slug,
 		name,
 		image: imageUrl(product.imageKey),

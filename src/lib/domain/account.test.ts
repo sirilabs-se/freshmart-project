@@ -151,18 +151,25 @@ describe('the texts of the profile and addresses', () => {
 		city: 'Town'
 	};
 
-	it.each(['A\u0000', 'A\r\nBcc: x', 'A\tB', 'A\u007f', 'A\u2028B'])(
-		'refuses the control characters in %j',
-		(text) => {
-			expect(detailsProblems({ ...details, firstName: text, lastName: text })).toEqual({
-				firstName: 'invalid',
-				lastName: 'invalid'
-			});
-			expect(
-				addressProblems({ ...address, label: text, street: text, details: text, city: text })
-			).toEqual({ label: 'invalid', street: 'invalid', details: 'invalid', city: 'invalid' });
-		}
-	);
+	it.each([
+		'A\u0000',
+		'A\r\nBcc: x',
+		'A\tB',
+		'A\u007f',
+		'A\u2028B',
+		'A\u202a',
+		'A\u202eB',
+		'A\u2066B',
+		'\u2069A'
+	])('refuses the control characters in %j', (text) => {
+		expect(detailsProblems({ ...details, firstName: text, lastName: text })).toEqual({
+			firstName: 'invalid',
+			lastName: 'invalid'
+		});
+		expect(
+			addressProblems({ ...address, label: text, street: text, details: text, city: text })
+		).toEqual({ label: 'invalid', street: 'invalid', details: 'invalid', city: 'invalid' });
+	});
 
 	it.each(['\u200b', '\u200b \u2060', '\u3164', '\u2800', '\u00ad'])(
 		'counts %j as empty',

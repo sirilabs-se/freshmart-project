@@ -105,6 +105,45 @@ export async function productBySlug(tx: TenantTx, slug: string, at: At): Promise
 	return product ?? null;
 }
 
+export type CartProduct = {
+	id: string;
+	name: string;
+	/** Null when the product has no page any more. */
+	slug: string | null;
+	imageKey: string | null;
+	netQuantity: number | null;
+	netUnit: NetUnit | null;
+	/** What one costs now, or null if it cannot be bought. */
+	priceOre: number | null;
+};
+
+/**
+ * The products of a cart, by id: those on sale with their price, and those that no longer are.
+ * At most three queries.
+ */
+export async function cartProducts(
+	tx: TenantTx,
+	ids: string[],
+	at: At
+): Promise<Map<string, CartProduct>> {
+	const found = new Map<string, CartProduct>();
+	if (!ids.length) return found;
+	for (const product of await read(tx, at, inArray(products.id, ids))) {
+		const { id, name, slug, imageKey, netQuantity, netUnit, isAvailable, priceOre } = product;
+		const price = isAvailable ? priceOre : null;
+		found.set(id, { id, name, slug, imageKey, netQuantity, netUnit, priceOre: price });
+	}
+	const rest = ids.filter((id) => !found.has(id));
+	if (rest.length) {
+		for (const row of await tx.select().from(products).where(inArray(products.id, rest))) {
+			const { id, name, imageKey, netQuantity } = row;
+			const netUnit = row.netUnit as NetUnit | null;
+			found.set(id, { id, name, slug: null, imageKey, netQuantity, netUnit, priceOre: null });
+		}
+	}
+	return found;
+}
+
 /** How slugs are written. Anything else in an address is no product. */
 const slugs = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 

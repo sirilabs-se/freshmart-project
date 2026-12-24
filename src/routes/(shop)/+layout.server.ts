@@ -1,4 +1,6 @@
 import { error } from '@sveltejs/kit';
+import { takeCartNote } from '#lib/server/cart-cookie.ts';
+import { currentCart } from '#lib/server/cart.ts';
 import { getLocale } from '#lib/paraglide/runtime.js';
 import { withTenant } from '#lib/server/db/index.ts';
 import { listCategories } from '#lib/server/modules/catalogue/index.ts';
@@ -10,8 +12,13 @@ import {
 } from '#lib/server/modules/tenancy/index.ts';
 import type { LayoutServerLoad } from './$types';
 
+const cartNotes = ['at-max', 'full', 'unavailable', 'gone', 'too-many'] as const;
+/** Only what this app writes there. */
+const cartNoteOf = (note: string | null) => cartNotes.find((known) => known === note) ?? null;
+
 /** What the header, menu and footer show. */
-export const load: LayoutServerLoad = async ({ locals }) => {
+export const load: LayoutServerLoad = async (event) => {
+	const { locals, cookies, url } = event;
 	const store = locals.store;
 	if (!store) error(404);
 
@@ -34,6 +41,8 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 	return {
 		templateName: settings?.template ?? 'classic',
 		account,
+		cart: await currentCart(event),
+		cartNote: cartNoteOf(takeCartNote(cookies, url)),
 		shop: {
 			name: store.name,
 			defaultLocale: store.defaultLocale,

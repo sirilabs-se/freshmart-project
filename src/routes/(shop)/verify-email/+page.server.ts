@@ -2,6 +2,7 @@ import { fail, redirect } from '@sveltejs/kit';
 import { emailProblem, givenPasswordProblem } from '#lib/domain/account.ts';
 import { confirmForm, emailForm, normalizedEmail } from '#lib/server/account-input.ts';
 import { confirm, linkWorks, newLink } from '#lib/server/modules/accounts/index.ts';
+import { mergeAfterSignIn } from '#lib/server/cart.ts';
 import { forgetSentTo, rememberSentTo, sentTo } from '#lib/server/sent-to.ts';
 import { sessionToken, setSessionCookie } from '#lib/server/session-cookie.ts';
 import { minutesUntil, visitOf } from '#lib/server/visit.ts';
@@ -42,6 +43,7 @@ export const actions: Actions = {
 
 		const { token, cookieMaxAge } = result.session;
 		setSessionCookie(event.cookies, event.url, token, cookieMaxAge);
+		await mergeAfterSignIn(event, result.accountId);
 		forgetSentTo(event.cookies, event.url, '/verify-email');
 		redirect(303, '/');
 	},

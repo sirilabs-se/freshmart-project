@@ -1,6 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { signInProblems } from '#lib/domain/account.ts';
 import { normalizedEmail, signInForm, withEmailCheck } from '#lib/server/account-input.ts';
+import { mergeAfterSignIn } from '#lib/server/cart.ts';
 import { sameSitePath } from '#lib/server/same-site-path.ts';
 import { signIn } from '#lib/server/modules/accounts/index.ts';
 import { sessionToken, setSessionCookie } from '#lib/server/session-cookie.ts';
@@ -35,6 +36,7 @@ export const actions: Actions = {
 
 		const { token, cookieMaxAge } = result.session;
 		setSessionCookie(event.cookies, event.url, token, cookieMaxAge);
+		await mergeAfterSignIn(event, result.accountId);
 		redirect(303, sameSitePath(input.next || '/', event.url));
 	}
 };
