@@ -15,6 +15,13 @@
       "when": 1798070546219,
       "tag": "0001_tenant-tables",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798075610942,
+      "tag": "0002_vat-rates",
+      "breakpoints": true
     }
   ]
 }

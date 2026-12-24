@@ -1,0 +1,26 @@
+// Platform tables that belong to no single store. See docs/data-model.md, Platform.
+import { sql } from 'drizzle-orm';
+import { check, date, integer, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+
+/**
+ * VAT rates by class, from one day to another, both included; an empty end means until further
+ * notice. Changed through migrations only. The exclusion constraint that stops two rates for the
+ * same class and day is added by hand to the migration, because Drizzle cannot express it.
+ */
+export const vatRates = pgTable(
+	'vat_rates',
+	{
+		id: uuid('id')
+			.primaryKey()
+			.default(sql`uuidv7()`),
+		vatClass: text('vat_class').notNull(),
+		percent: integer('percent').notNull(),
+		validFrom: date('valid_from').notNull(),
+		validTo: date('valid_to')
+	},
+	(t) => [
+		check('vat_rates_vat_class_check', sql`${t.vatClass} in ('food', 'standard')`),
+		check('vat_rates_percent_check', sql`${t.percent} between 0 and 100`),
+		check('vat_rates_period_check', sql`${t.validTo} >= ${t.validFrom}`)
+	]
+);
