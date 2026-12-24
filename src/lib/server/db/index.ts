@@ -12,7 +12,11 @@ export const withTenant: WithTenant = (tenantId, work) => {
 	if (!cached) {
 		if (!DATABASE_APP_URL)
 			throw new Error('DATABASE_APP_URL is not set. Copy .env.example to .env.');
-		const pool = new pg.Pool({ connectionString: DATABASE_APP_URL });
+		const pool = new pg.Pool({
+			connectionString: DATABASE_APP_URL,
+			// Fail after 5 seconds, rather than wait forever, when every connection is busy.
+			connectionTimeoutMillis: 5000
+		});
 		// An idle connection that breaks must not stop the app. Logs hold no personal data.
 		pool.on('error', (error) => console.error(`Database pool: ${error.message}`));
 		cached = createWithTenant(pool);

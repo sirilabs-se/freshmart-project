@@ -153,7 +153,7 @@ The schema is in `src/lib/server/db/schema/`, one file per module. `tenantPolici
 
 The roles and the database are created by `scripts/db/setup.ts`, with names and passwords taken from the `DATABASE_*_URL` addresses. No role is a superuser, has `BYPASSRLS`, or may create roles or databases. `fm_app` and `fm_platform` may use the schema `public` but not create in it; each migration grants them access table by table, with no default privileges. Drizzle keeps its migration table in the schema `drizzle`, which only `fm_owner` can read.
 
-A test reads the database catalogue and names every table with `tenant_id` that lacks forced row-level security, either policy with the exact condition, or `tenant_id` first in its unique rules (the primary key `id` excepted) and in its foreign keys to other **T** tables. The only exception is `tenant_domains`.
+A test reads the database catalogue. The platform tables are listed in it by name; it names every other table that has no `tenant_id` or lets it be empty, and every table with `tenant_id` that lacks forced row-level security, either policy with the exact condition, or `tenant_id` first in its unique rules (the primary key `id` excepted) and in its foreign keys to other **T** tables. The only exception is `tenant_domains`.
 
 Caches and file storage must also be split: cache keys and image keys start with the tenant id, and responses that depend on the hostname are never shared between hosts.
 
@@ -182,7 +182,7 @@ Caches and file storage must also be split: cache keys and image keys start with
 | Integration | `*.db.test.ts` next to the code | `npm run test:db`; builds the database `freshmart_test` from nothing and runs all migrations first. Tests connect as `fm_app` or `fm_platform` (`tests/db/connections.ts`) and prepare data as `fm_platform`: with forced row-level security, `fm_owner` cannot write store data. `freshmart` is never touched, and any host other than `localhost` or `127.0.0.1` is refused |
 | Browser | `tests/browser/*.spec.ts` | `npm run test:browser`; Playwright with Chromium against the built app (`node build`) |
 
-Every pull request runs `npm run verify` and a build in GitHub Actions (`.github/workflows/ci.yml`). `verify` is type check, lint, architecture checks and all tests. A branch rule on `main` requires the check `verify` to pass before a merge; the owner turns it on after task 0.3 is merged.
+Every pull request runs `npm run verify` and a build in GitHub Actions (`.github/workflows/ci.yml`). `verify` is type check, lint, architecture checks and all tests. A branch rule on `main` requires the check `verify` to pass before a merge.
 
 The architecture checks (`npm run lint:architecture`) are `dependency-cruiser` rules in `.dependency-cruiser.js` and `scripts/check-colours.ts`:
 

@@ -10,6 +10,7 @@ import {
 	failure,
 	platformPool
 } from '../../../../tests/db/connections.ts';
+import { tenantTablesIn } from '../../../../tests/db/catalogue.ts';
 import { addStore, type TestStore } from '../../../../tests/db/stores.ts';
 import { createWithTenant, type WithTenant } from './tenant.ts';
 
@@ -23,8 +24,7 @@ type TenantTable = {
 	change: SQL;
 };
 
-// Every T table. The catalogue test finds a T table that is missing here only if it lacks
-// row-level security, so add each new T table to this list.
+// Every T table. A test below fails with the name of any T table missing here.
 const tenantTables: TenantTable[] = [
 	{
 		name: 'tenant_settings',
@@ -69,6 +69,12 @@ async function rowsOf(table: string, store: TestStore) {
 	);
 	return rows;
 }
+
+it('covers every T table', async () => {
+	const inCatalogue = await tenantTablesIn(platform, 'public');
+	const missing = inCatalogue.filter((name) => !tenantTables.some((t) => t.name === name));
+	expect(missing, 'T tables missing from the list in this file').toEqual([]);
+});
 
 describe.each(tenantTables)('$name, as store A', ({ name, newRow, change }) => {
 	const table = sql.identifier(name);

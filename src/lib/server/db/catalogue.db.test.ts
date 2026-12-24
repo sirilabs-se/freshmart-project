@@ -1,12 +1,9 @@
-// Reads PostgreSQL's own catalogue, so a T table that misses a safeguard is named even if
+// Reads PostgreSQL's own catalogue, so a table that misses a safeguard is named even if
 // nobody wrote an isolation test for it. Rules: docs/data-model.md, Conventions.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type pg from 'pg';
+import { platformTables, tablesIn } from '../../../../tests/db/catalogue.ts';
 import { connectOwner } from '../../../../tests/db/connections.ts';
-
-// tenant_domains has tenant_id but no row-level security: the hostname is looked up before
-// the store is known (docs/agents/RULES.md).
-const notTenantTables = ['tenant_domains'];
 
 // The condition as PostgreSQL prints it back.
 const currentTenant =
@@ -16,22 +13,20 @@ const expectedPolicies: Record<string, string> = {
 	platform_access: 'PERMISSIVE ALL to fm_platform using true with check true'
 };
 
-/** Every problem with the T tables in a schema, as "table: problem". Empty when all is well. */
+/** Every problem with the tables in a schema, as "table: problem". Empty when all is well. */
 async function tenantTableProblems(db: pg.Client, schema: string): Promise<string[]> {
 	const problems: string[] = [];
 
-	const { rows: tables } = await db.query<{ table: string; rls: boolean; forced: boolean }>(
-		`select c.relname as table, c.relrowsecurity as rls, c.relforcerowsecurity as forced
-		from pg_class c join pg_namespace n on n.oid = c.relnamespace
-		where n.nspname = $1 and c.relkind in ('r', 'p') and not (c.relname = any($2))
-			and exists (select 1 from pg_attribute a
-				where a.attrelid = c.oid and a.attname = 'tenant_id' and not a.attisdropped)
-		order by c.relname`,
-		[schema, notTenantTables]
-	);
-	const tenantTables = new Set(tables.map((t) => t.table));
+	// Every table that is not a platform table must be a T table.
+	const tables = (await tablesIn(db, schema)).filter((t) => !platformTables.includes(t.table));
+	for (const { table, hasTenantId, tenantIdNotNull } of tables) {
+		if (!hasTenantId) problems.push(`${table}: has no tenant_id and is not a platform table`);
+		else if (!tenantIdNotNull) problems.push(`${table}: tenant_id may be empty`);
+	}
 
-	for (const { table, rls, forced } of tables) {
+	const withTenantId = tables.filter((t) => t.hasTenantId);
+	const tenantTables = new Set(withTenantId.map((t) => t.table));
+	for (const { table, rls, forced } of withTenantId) {
 		if (!rls) problems.push(`${table}: row-level security is off`);
 		if (!forced) problems.push(`${table}: row-level security is not forced`);
 	}
@@ -162,6 +157,13 @@ describe('the catalogue check', () => {
 				${tenantTable('unique_without_tenant', ', unique (name)')}
 				${bothPolicies('unique_without_tenant')}
 
+				create table ${schema}.without_tenant (id uuid primary key, branch_id uuid, note text);
+
+				create table ${schema}.tenant_id_may_be_empty (id uuid primary key, tenant_id uuid);
+				alter table ${schema}.tenant_id_may_be_empty enable row level security;
+				alter table ${schema}.tenant_id_may_be_empty force row level security;
+				${bothPolicies('tenant_id_may_be_empty')}
+
 				${tenantTable('foreign_key_without_tenant', `, foreign key (parent_id) references ${schema}.complete (id)`)}
 				${bothPolicies('foreign_key_without_tenant')}
 			`);
@@ -172,6 +174,8 @@ describe('the catalogue check', () => {
 
 		it('names each table and what it lacks', async () => {
 			expect(await tenantTableProblems(owner, schema)).toEqual([
+				'tenant_id_may_be_empty: tenant_id may be empty',
+				'without_tenant: has no tenant_id and is not a platform table',
 				'without_force: row-level security is not forced',
 				'one_policy: no policy platform_access',
 				'without_policies: no policy tenant_isolation',
