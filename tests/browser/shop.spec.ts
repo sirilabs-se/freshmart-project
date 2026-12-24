@@ -6,6 +6,7 @@ import { platformPool } from '../db/connections.ts';
 import { testEnv } from '../db/env.ts';
 import { addStore, type TestStore } from '../db/stores.ts';
 import { at, request } from './http.ts';
+import { ready } from './ready.ts';
 
 let platform: pg.Pool;
 /** A store with nothing filled in. */
@@ -213,6 +214,7 @@ test.describe('at 360 px', () => {
 
 	test('the menu works with the keyboard', async ({ page }) => {
 		await page.goto(at(akes));
+		await ready(page);
 		const open = page.getByRole('button', { name: 'Öppna menyn' });
 		await open.focus();
 		await page.keyboard.press('Enter');

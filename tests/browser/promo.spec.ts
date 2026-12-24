@@ -7,6 +7,7 @@ import { addCategory, addProduct } from '../db/catalogue-data.ts';
 import { platformPool } from '../db/connections.ts';
 import { addStore, type TestStore } from '../db/stores.ts';
 import { at, request } from './http.ts';
+import { ready } from './ready.ts';
 
 const password = 'Abcdef1!';
 
@@ -109,12 +110,6 @@ const button = (page: Page | Locator, name: string) =>
 const summary = (page: Page) => page.getByRole('region', { name: 'Order summary' });
 const headerCart = (page: Page) => page.getByRole('banner').getByRole('link', { name: /^Cart, / });
 const offer = (page: Page) => page.getByRole('region', { name: '20% off your first order' });
-
-/** Waits until the page's script has taken over. */
-const ready = (page: Page, javaScriptEnabled: boolean) =>
-	javaScriptEnabled
-		? expect(headerCart(page)).toHaveAttribute('aria-haspopup', 'dialog')
-		: Promise.resolve();
 
 /** Types a code and sends it with the keyboard. */
 async function send(page: Page, code: string) {
@@ -236,14 +231,17 @@ for (const javaScriptEnabled of [true, false]) {
 // There are no orders yet (task 4.3), so the built app cannot refuse a later order. The page is
 // given that answer, to see that it has its message.
 test('a code that is only for a first order says so', async ({ page }) => {
-	await withApples(page);
+	const cookie = await withApples(page);
 	await page.goto(at(host, '/cart'));
-	await ready(page, true);
-	await page.route('**/cart/data', async (route) => {
-		const reply = await route.fetch();
-		const answer = (await reply.json()) as object;
-		await route.fulfill({ json: { ...answer, outcome: 'code-not-first' } });
+	await ready(page);
+	// The real cart, asked for by the test itself: what the browser resolves, the test may not.
+	const current = await request(host, '/cart/data', {
+		headers: { cookie, accept: 'application/json', 'x-forwarded-for': ip }
 	});
+	const answer = JSON.parse(current.body) as object;
+	await page.route('**/cart/data', (route) =>
+		route.fulfill({ json: { ...answer, outcome: 'code-not-first' } })
+	);
 	await send(page, 'NOPE');
 	await refused(page, 'NOPE', 'This code is only for a first order.');
 
