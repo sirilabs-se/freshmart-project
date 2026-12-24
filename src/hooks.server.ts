@@ -1,5 +1,10 @@
 import type { RequestEvent } from '@sveltejs/kit';
-import { sequence, type Handle, type ServerInit } from '@sveltejs/kit/hooks';
+import {
+	sequence,
+	type Handle,
+	type HandleServerError,
+	type ServerInit
+} from '@sveltejs/kit/hooks';
 import { building } from '$app/env';
 import {
 	DATABASE_PLATFORM_URL,
@@ -18,6 +23,10 @@ import {
 	type Locale
 } from '#lib/paraglide/runtime.js';
 import { paraglideMiddleware } from '#lib/paraglide/server.js';
+import { findSession } from '#lib/server/modules/accounts/index.ts';
+import { withTenant } from '#lib/server/db/index.ts';
+import { clearSessionCookie, sessionToken, setSessionCookie } from '#lib/server/session-cookie.ts';
+import { describeError } from '#lib/server/error-log.ts';
 import { withoutEndSlash } from '#lib/server/same-site-path.ts';
 import { startOutbox } from '#lib/server/notifications/index.ts';
 import { findStore, hostPlace, normalizeHostname } from '#lib/server/modules/tenancy/index.ts';
@@ -92,7 +101,24 @@ const handleStore: Handle = async ({ event, resolve }) => {
 	if (address) return new Response(null, { status: 308, headers: { location: address } });
 
 	const { id, slug, name, defaultLocale } = store;
-	event.locals.store = { id, slug, name, defaultLocale };
+	// Links in emails use this name, whatever the request came with.
+	const mainHostname = store.primaryHostname ?? `${slug}.${normalizeHostname(PLATFORM_DOMAIN)}`;
+	event.locals.store = { id, slug, name, defaultLocale, mainHostname };
+	return resolve(event);
+};
+
+/** Looks up the session of the cookie inside the request's store. */
+const handleSession: Handle = async ({ event, resolve }) => {
+	const store = event.locals.store;
+	const token = sessionToken(event.cookies);
+	if (!store || !token) return resolve(event);
+
+	const session = await withTenant(store.id, (tx) => findSession(tx, token, new Date()));
+	if (!session) clearSessionCookie(event.cookies, event.url);
+	else {
+		event.locals.account = { id: session.accountId, role: session.role };
+		if (session.renewedFor) setSessionCookie(event.cookies, event.url, token, session.renewedFor);
+	}
 	return resolve(event);
 };
 
@@ -114,7 +140,19 @@ const handleParaglide: Handle = async ({ event, resolve }) => {
 	return response;
 };
 
-export const handle = sequence(handleStore, handleParaglide);
+export const handle = sequence(handleStore, handleSession, handleParaglide);
+
+/**
+ * Without this hook SvelteKit writes the whole error, which can hold emails, hashes and tokens.
+ * The route is named, never the address: its query can hold a token.
+ */
+export const handleError: HandleServerError = ({ kind, error, event }) => {
+	// Anything else, such as a page that is not there, is part of serving the shop.
+	if (kind !== 'unknown') return;
+	console.error(
+		`${event.request.method} ${event.route.id ?? '(no route)'}: ${describeError(error)}`
+	);
+};
 
 /** Starts the notification worker with the app, never during the build. */
 export const init: ServerInit = () => {

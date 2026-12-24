@@ -29,6 +29,6 @@
 	{/if}
 </svelte:head>
 
-<Layout shop={data.shop}>
+<Layout shop={data.shop} account={data.account}>
 	{@render children()}
 </Layout>

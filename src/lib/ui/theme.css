@@ -279,3 +279,8 @@
 		transition-duration: 1ms !important;
 	}
 }
+
+/* Below the button that opens it, lined up with its right edge. */
+.account-menu {
+	position-area: bottom span-left;
+}

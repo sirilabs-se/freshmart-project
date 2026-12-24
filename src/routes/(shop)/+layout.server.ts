@@ -2,6 +2,7 @@ import { error } from '@sveltejs/kit';
 import { getLocale } from '#lib/paraglide/runtime.js';
 import { withTenant } from '#lib/server/db/index.ts';
 import { listCategories } from '#lib/server/modules/catalogue/index.ts';
+import { accountEmail } from '#lib/server/modules/accounts/index.ts';
 import {
 	contentPageList,
 	defaultBranch,
@@ -15,11 +16,12 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 	if (!store) error(404);
 
 	const locale = getLocale();
-	const { settings, branch, categories, texts } = await withTenant(store.id, async (tx) => ({
+	const { settings, branch, categories, texts, email } = await withTenant(store.id, async (tx) => ({
 		settings: await storeSettings(tx),
 		branch: await defaultBranch(tx),
 		categories: await listCategories(tx),
-		texts: await contentPageList(tx, locale)
+		texts: await contentPageList(tx, locale),
+		email: locals.account ? await accountEmail(tx, locals.account.id) : null
 	}));
 	// The contact page also works without a text, from the contact details.
 	const pages = new Set(texts.map(({ slug }) => slug));
@@ -28,6 +30,7 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 
 	return {
 		templateName: settings?.template ?? 'classic',
+		account: email ? { email } : null,
 		shop: {
 			name: store.name,
 			defaultLocale: store.defaultLocale,

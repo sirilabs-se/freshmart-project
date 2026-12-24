@@ -14,7 +14,7 @@ export default defineConfig({
 		baseURL: origin,
 		trace: 'retain-on-failure',
 		// The built app reads the protocol from this header, as behind a proxy (README).
-		extraHTTPHeaders: { 'x-forwarded-proto': 'http' }
+		extraHTTPHeaders: { 'x-forwarded-proto': 'http', 'x-forwarded-for': '192.0.2.1' }
 	},
 	projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
 	// The tests run against the built app, as it runs in production, on the test database.
@@ -28,6 +28,8 @@ export default defineConfig({
 			DEV_PAGES: 'true',
 			PLATFORM_DOMAIN: 'localhost',
 			PROTOCOL_HEADER: 'x-forwarded-proto',
+			// As behind a proxy: the limits count the address in this header.
+			ADDRESS_HEADER: 'x-forwarded-for',
 			DATABASE_APP_URL: testEnv.DATABASE_APP_URL ?? '',
 			DATABASE_PLATFORM_URL: testEnv.DATABASE_PLATFORM_URL ?? '',
 			// Never a real provider in a test.

@@ -43,6 +43,13 @@
       "when": 1798129608214,
       "tag": "0005_outbox",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798135697293,
+      "tag": "0006_sign-in",
+      "breakpoints": true
     }
   ]
 }

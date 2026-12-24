@@ -34,6 +34,14 @@ export const templates = {
 			m.email_confirm_ignore({}, { locale })
 		],
 		link: { label: m.email_confirm_link({}, { locale }), url: link }
+	})),
+	'already-registered': template(z.strictObject({ link: webLink }), ({ link }, store, locale) => ({
+		subject: m.email_registered_subject({ store }, { locale }),
+		paragraphs: [
+			m.email_registered_text({ store }, { locale }),
+			m.email_registered_ignore({}, { locale })
+		],
+		link: { label: m.sign_in({}, { locale }), url: link }
 	}))
 };
 

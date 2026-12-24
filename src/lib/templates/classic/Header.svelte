@@ -8,12 +8,13 @@
 	import Icon from '#lib/ui/Icon.svelte';
 	import IconButton from '#lib/ui/IconButton.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
-	import type { Shop } from '../types.ts';
+	import type { Account, Shop } from '../types.ts';
+	import AccountMenu from './AccountMenu.svelte';
 	import { freeDelivery } from './free-delivery.ts';
 	import Logo from './Logo.svelte';
 	import SearchBox from './SearchBox.svelte';
 
-	let { shop }: { shop: Shop } = $props();
+	let { shop, account }: { shop: Shop; account: Account | null } = $props();
 
 	let menuOpen = $state(false);
 	afterNavigate(() => {
@@ -100,8 +101,11 @@
 		/>
 		<Logo name={shop.name} tagline={shop.tagline} taglineLang={storeLang} />
 		<!-- In a row of its own on small screens. -->
-		<div class="w-full pt-2.5 lg:w-auto lg:min-w-0 lg:grow lg:pt-0">
+		<div class="order-last w-full pt-2.5 lg:order-none lg:w-auto lg:min-w-0 lg:grow lg:pt-0">
 			<SearchBox {storeLang} />
+		</div>
+		<div class="ml-auto">
+			<AccountMenu {account} />
 		</div>
 	</div>
 	<noscript>

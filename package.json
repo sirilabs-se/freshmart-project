@@ -59,6 +59,7 @@
 		"vitest": "^5.1.2"
 	},
 	"dependencies": {
+		"@node-rs/argon2": "^2.2.2",
 		"drizzle-orm": "^0.45.4",
 		"markdown-it": "^15.2.1",
 		"nodemailer": "^11.1.0",

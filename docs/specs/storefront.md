@@ -82,7 +82,13 @@ The design marks an order that is out as two finished steps; use the table above
 
 **Guest order link.** Shows the order and the cancel button while it is allowed. It works for 90 days. It never shows other orders.
 
-**Register.** If the email already has an account, show the normal "check your email" page and send an email that says so.
+**Register.** If the email already has an account, show the normal "check your email" page and send an email that says so. The side of the card shows the store's delivery terms. The 20% offer and its code come with task 4.2.
+
+**Confirm.** The link opens a page that asks for the password; with it the address is confirmed and the customer is signed in. This replaces "Your email is confirmed". A wrong, used or old link says so and offers a new one, without telling whether an account exists. The page sends `noindex` and `Referrer-Policy: strict-origin`.
+
+**Sign in.** One message for an unknown email and a wrong password. "Forgot password?" comes with task 3.3. After signing in the customer is back where they were.
+
+**Account menu.** The email and "Sign out"; links are added as their pages are built.
 
 **Profile.** Add "Delete account", confirmed with the password.
 

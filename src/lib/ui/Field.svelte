@@ -3,9 +3,12 @@
 	import type { HTMLInputAttributes } from 'svelte/elements';
 	import { m } from '#lib/paraglide/messages.js';
 	import Icon from './Icon.svelte';
+	import type { IconName } from './icons.ts';
 
 	type Props = {
 		label: string;
+		/** A small drawing before the label. */
+		icon?: IconName;
 		name: string;
 		/** Defaults to the name. */
 		id?: string;
@@ -19,6 +22,7 @@
 
 	let {
 		label,
+		icon,
 		name,
 		id = name,
 		hint,
@@ -45,7 +49,9 @@
 </script>
 
 <div class={className}>
-	<label for={id} class="label">{label}</label>
+	<label for={id} class="label {icon ? 'flex items-center gap-2' : ''}">
+		{#if icon}<Icon name={icon} class="size-4 shrink-0 text-brand-800" />{/if}{label}
+	</label>
 	<div class={isPassword ? 'relative' : undefined}>
 		<input
 			{id}

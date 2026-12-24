@@ -1,5 +1,6 @@
 // What every template receives. A new design gets the same data, so it needs no server work.
 import type { Component, Snippet } from 'svelte';
+import type { Problems } from '#lib/domain/account.ts';
 import type { AllergenCode } from '#lib/domain/allergens.ts';
 import type { ContentSlug } from '#lib/domain/content-pages.ts';
 import type { NetUnit } from '#lib/domain/prices.ts';
@@ -30,6 +31,27 @@ export type Shop = {
 	/** The content pages this store has, in the page's language or the store's. */
 	pages: ContentSlug[];
 };
+
+/** Who is signed in. */
+export type Account = { email: string };
+
+/** What a sign-in form sends back after it was not accepted. */
+export type AccountForm = {
+	email?: string;
+	remember?: boolean;
+	terms?: boolean;
+	problems?: Problems;
+	problem?: 'wrong' | 'unconfirmed' | 'too-many' | 'bad-link';
+	/** With `too-many`: how long to wait. */
+	minutes?: number;
+	/** The email was sent once more. */
+	resent?: boolean;
+};
+
+export type VerifyEmailView =
+	| { view: 'password'; token: string }
+	| { view: 'sent'; email: string }
+	| { view: 'bad-link' | 'new-link' };
 
 /** A product as a list shows it. */
 export type ProductSummary = {
@@ -107,7 +129,11 @@ export type Template = {
 	/** One product, with what a customer needs to know before buying. */
 	Product: Component<{ shop: Shop; product: ProductDetails; related: ProductSummary[] }>;
 	/** Header, menu and footer around a page. */
-	Layout: Component<{ shop: Shop; children: Snippet }>;
+	Layout: Component<{ shop: Shop; account: Account | null; children: Snippet }>;
+	SignIn: Component<{ shop: Shop; form: AccountForm | null; next: string }>;
+	Register: Component<{ shop: Shop; form: AccountForm | null }>;
+	/** Check your email, enter the password, or ask for a new link. */
+	VerifyEmail: Component<{ shop: Shop; form: AccountForm | null; page: VerifyEmailView }>;
 	/** A page with the store's own text: terms, privacy and so on. */
 	ContentPage: Component<{
 		shop: Shop;

@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import type pg from 'pg';
 import {
+	accounts,
+	accountTokens,
 	branches,
 	branchProducts,
 	categories,
@@ -11,6 +13,7 @@ import {
 	notifications,
 	priceHistory,
 	products,
+	sessions,
 	tenantDomains,
 	tenantSettings,
 	tenants
@@ -25,11 +28,12 @@ export type TestStore = {
 	categoryId: string;
 	productId: string;
 	branchProductId: string;
+	accountId: string;
 };
 
 /**
  * Adds a store with settings, an unverified domain `<slug>.example.se`, a default branch and one
- * delivery area, and a category with one draft product, its price and one past price. The slug is the label with a random ending, so each test file has its own stores.
+ * delivery area, a category with one draft product, its price and one past price, and an account with a session and a link. The slug is the label with a random ending, so each test file has its own stores.
  */
 export async function addStore(platform: pg.Pool, label: string): Promise<TestStore> {
 	const db = drizzle(platform);
@@ -77,6 +81,21 @@ export async function addStore(platform: pg.Pool, label: string): Promise<TestSt
 			validFrom: new Date('2025-01-01T00:00:00Z'),
 			validTo: new Date('2025-02-01T00:00:00Z')
 		});
+		const [account] = await tx
+			.insert(accounts)
+			.values({ tenantId: tenant.id, email: 'someone@example.com' })
+			.returning();
+		const later = new Date('2100-01-01T00:00:00Z');
+		await tx
+			.insert(sessions)
+			.values({ tenantId: tenant.id, accountId: account.id, tokenHash: slug, expiresAt: later });
+		await tx.insert(accountTokens).values({
+			tenantId: tenant.id,
+			accountId: account.id,
+			purpose: 'verify_email',
+			tokenHash: slug,
+			expiresAt: later
+		});
 		// A message that is already sent, so that no worker takes it.
 		await tx.insert(notifications).values({
 			tenantId: tenant.id,
@@ -89,6 +108,7 @@ export async function addStore(platform: pg.Pool, label: string): Promise<TestSt
 			sentAt: new Date()
 		});
 		return {
+			accountId: account.id,
 			categoryId: category.id,
 			productId: product.id,
 			branchProductId: branchProduct.id,

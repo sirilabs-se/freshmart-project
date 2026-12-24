@@ -3,7 +3,15 @@
 // (08-465 004 00 to 08-465 004 99), and the organisation number is plainly made up.
 // Amounts are in öre.
 
+/**
+ * A confirmed customer of each sample store: the same email, another password in each. They are
+ * for this machine only, and README.md shows them.
+ */
+export const sampleCustomerEmail = 'customer@example.com';
+
 export type SampleStore = {
+	/** The password of the store's sample customer. */
+	customerPassword: string;
 	slug: string;
 	name: string;
 	settings: {
@@ -34,6 +42,7 @@ export type SampleStore = {
 export const sampleStores: SampleStore[] = [
 	{
 		slug: 'freshmart',
+		customerPassword: 'FreshMart-1!',
 		name: 'FreshMart',
 		settings: {
 			tagline: 'Fresh • Organic • Local',
@@ -63,6 +72,7 @@ export const sampleStores: SampleStore[] = [
 	},
 	{
 		slug: 'akes-livs',
+		customerPassword: 'AkesLivs-2?',
 		name: 'Åkes Livs',
 		settings: {
 			tagline: 'Mat från gårdar nära dig',

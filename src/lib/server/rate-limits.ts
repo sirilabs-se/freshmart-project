@@ -1,0 +1,89 @@
+// Every limit on how often something may be tried, and the counting of it (rate_limits). Each
+// count is a transaction of its own, so it stays whatever happens to the request afterwards.
+import { createHash } from 'node:crypto';
+import { eq, sql } from 'drizzle-orm';
+import type { WithTenant } from '#lib/server/db/tenant.ts';
+import { rateLimits } from '#lib/server/db/schema/index.ts';
+
+const minute = 60_000;
+
+export const limits = {
+	/** Wrong passwords and links for one account from one IP. */
+	passwordByAccount: { max: 10, windowMs: 15 * minute },
+	passwordByIp: { max: 100, windowMs: 15 * minute },
+	/** Emails that a visitor can make the store send. */
+	emailByAddress: { max: 3, windowMs: 60 * minute },
+	emailByIp: { max: 10, windowMs: 60 * minute }
+} as const;
+
+export type LimitName = keyof typeof limits;
+
+/** One thing to count: the limit, and who or what it is counted for. */
+export type Hit = { limit: LimitName; who: string[] };
+
+/** Only a hash is stored, so the table holds no email or IP. */
+const keyOf = (storeId: string, { limit, who }: Hit) =>
+	createHash('sha256')
+		.update(JSON.stringify([storeId, limit, ...who]))
+		.digest('hex');
+
+/** Thrown to roll the counting back. */
+class OverLimit extends Error {
+	constructor(readonly retryAt: Date) {
+		super('Over a limit');
+	}
+}
+
+/**
+ * Counts one try against every limit, or none of them. Returns null if it may go ahead, else when
+ * it may be tried again. Counting happens before the work, so requests at the same moment cannot
+ * all slip under a limit; `refund` takes back the count of a try that turned out right.
+ *
+ * Callers name the limit for one account or address before the limit for an IP, so that two
+ * requests cannot wait for each other.
+ */
+export async function take(
+	withTenant: WithTenant,
+	storeId: string,
+	hits: Hit[],
+	now: Date
+): Promise<Date | null> {
+	try {
+		await withTenant(storeId, async (tx) => {
+			for (const hit of hits) {
+				const { max, windowMs } = limits[hit.limit];
+				const at = now.toISOString();
+				const over = new Date(now.getTime() - windowMs).toISOString();
+				const ended = sql`${rateLimits.windowStart} <= ${over}::timestamptz`;
+				const [row] = await tx
+					.insert(rateLimits)
+					.values({ keyHash: keyOf(storeId, hit), windowStart: now, count: 1 })
+					.onConflictDoUpdate({
+						target: rateLimits.keyHash,
+						set: {
+							count: sql`case when ${ended} then 1 else ${rateLimits.count} + 1 end`,
+							windowStart: sql`case when ${ended} then ${at}::timestamptz else ${rateLimits.windowStart} end`
+						}
+					})
+					.returning();
+				if (row.count > max) throw new OverLimit(new Date(row.windowStart.getTime() + windowMs));
+			}
+		});
+		return null;
+	} catch (error) {
+		if (error instanceof OverLimit) return error.retryAt;
+		throw error;
+	}
+}
+
+/** Takes back one try from each of these limits. */
+export async function refund(withTenant: WithTenant, storeId: string, hits: Hit[]): Promise<void> {
+	await withTenant(storeId, async (tx) => {
+		for (const hit of hits) {
+			await tx
+				.update(rateLimits)
+				.set({ count: sql`greatest(${rateLimits.count} - 1, 0)` })
+				.where(eq(rateLimits.keyHash, keyOf(storeId, hit)));
+		}
+	});
+}
