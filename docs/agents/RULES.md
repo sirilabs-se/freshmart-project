@@ -12,7 +12,7 @@ The brackets say what catches a mistake. `npm run verify` runs all the automated
 ## Keeping stores apart
 - Store data MUST be reached only through `withTenant()`, and module functions MUST take a `TenantTx`. [type check]
 - The store MUST come from the hostname, through `event.locals`, never from a form or address parameter. [review]
-- Every table with `tenant_id` MUST have row-level security, both policies, and the tenant in its keys. [test]
+- Every table with `tenant_id` MUST have row-level security, both policies, and the tenant in its keys. The only exception is `tenant_domains`, because the hostname is looked up before the store is known. [test]
 - Every feature that stores data MUST have a test showing that one store cannot read or change another's. [test]
 
 ## Modules

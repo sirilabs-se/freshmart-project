@@ -5,7 +5,8 @@ PostgreSQL 18. This describes the tables; the Drizzle schema in the code is the 
 ## Conventions
 
 - Primary keys are `uuid` with the default `uuidv7()`.
-- Every table marked **T** has `tenant_id uuid not null`, row-level security, and `unique (tenant_id, id)`.
+- Every table marked **T** has `tenant_id uuid not null`, forced row-level security, both policies, and `unique (tenant_id, id)`. `tenant_settings` has `tenant_id` as its key instead. `tenant_domains` also has `tenant_id`, but is not a **T** table: the hostname is looked up before the store is known.
+- The database checks the rules in the tables below itself, with constraints.
 - Foreign keys between **T** tables include the tenant: `foreign key (tenant_id, product_id) references products (tenant_id, id)`. A row can then never point into another store.
 - Unique rules and indexes on **T** tables start with `tenant_id`.
 - Money is an integer in öre, in columns ending `_ore`. Prices include VAT.
@@ -45,12 +46,14 @@ erDiagram
 
 | Table | Main columns |
 | --- | --- |
-| `tenants` | `slug` unique, `name`, `status` (`active`, `suspended`) |
-| `tenant_domains` | `tenant_id`, `hostname` unique, `is_primary`, `verified_at` |
+| `tenants` | `slug` unique, in lower case, valid as one hostname label, and not `admin` or `www`; `name`, `status` (`active`, `suspended`) |
+| `tenant_domains` | `tenant_id`, `hostname` unique and in lower case, `is_primary` (at most one per store, and only once `verified_at` is set), `verified_at` |
 | `platform_admins` | `email` unique, `password_hash` |
 | `platform_sessions` | `admin_id`, `token_hash`, `expires_at` |
 | `vat_rates` | `vat_class` (`food`, `standard`), `percent`, `valid_from`, `valid_to` |
 | `rate_limits` | `key_hash`, `window_start`, `count`. An unlogged table: it survives a normal restart, but PostgreSQL empties it after a crash, which is acceptable. The key is a hash of store, action and IP, account or phone |
+
+Task 1.1 makes `tenants` and `tenant_domains`; `vat_rates` comes in 2.1, `rate_limits` in 3.2, and `platform_admins` and `platform_sessions` in 7.1.
 
 The app role may only read `tenants`, `tenant_domains` and `vat_rates`, may read and write `rate_limits`, and has no access to the two admin tables. Anything private about a store goes in `tenant_settings`.
 
@@ -58,10 +61,10 @@ The app role may only read `tenants`, `tenant_domains` and `vat_rates`, may read
 
 | Table (all **T**) | Main columns |
 | --- | --- |
-| `tenant_settings` | One row per store. `template`, `tagline`, `logo_key`, `favicon_key`, `brand_color`, `accent_color`, `default_locale`, `order_prefix`, `next_order_number`, contact details, social links |
+| `tenant_settings` | One row per store, with `tenant_id` as its key. `template` (default `classic`), `tagline`, `logo_key`, `favicon_key`, `brand_color` and `accent_color` (`#rrggbb` in lower case; empty means the template's colours), `default_locale` (`sv` or `en`), `order_prefix` (1 to 5 capital letters), `next_order_number` (from 1). Contact details: `legal_name`, `org_number`, `contact_email`, `contact_phone`, `contact_address`. Social links: `facebook_url`, `instagram_url`, `x_url`. Contact details and social links may be empty. `legal_name` and `org_number` are there because a web shop must show who runs it † |
 | `content_pages` | `slug` (`terms`, `privacy`, `delivery`, `returns`, `contact`), `locale`, `body` (Markdown) |
-| `branches` | `name`, `is_default` (one per store), `delivery_fee_ore`, `free_delivery_from_ore`, `delivery_text`, `opening_hours` |
-| `delivery_areas` | `branch_id`, `postcode_prefix` (2 to 5 digits) |
+| `branches` | `name`, `is_default` (at most one per store), `delivery_fee_ore` (0 or more), `free_delivery_from_ore` (0 or more; empty means delivery is never free), `delivery_text`, `opening_hours` (plain text) |
+| `delivery_areas` | `branch_id`, `postcode_prefix` (2 to 5 digits, unique per branch) |
 
 ### Accounts
 
