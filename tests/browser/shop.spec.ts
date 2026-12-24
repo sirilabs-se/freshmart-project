@@ -367,6 +367,15 @@ for (const javaScriptEnabled of [true, false]) {
 				await context.addCookies([{ name: 'PARAGLIDE_LOCALE', value: locale, url: at(host) }]);
 				await page.goto(at(host));
 				await expect(page.getByRole('heading', { name: heading })).toBeVisible();
+				await page.getByRole('banner').getByRole('search').getByRole('button').click();
+				await expect(page).toHaveURL(at(host));
+				expect(await page.getByRole('article').count()).toBeGreaterThan(0);
+
+				const field = page.getByRole('search').locator('input[name="q"]');
+				await field.fill(host === freshmart ? 'a' : 'ä');
+				await field.press('Enter');
+				await expect(page).toHaveURL(at(host, `/search?q=${host === freshmart ? 'a' : '%C3%A4'}`));
+				await expect(field).toHaveValue(host === freshmart ? 'a' : 'ä');
 				expect(await page.getByRole('article').count()).toBeGreaterThan(0);
 
 				const response = await page.goto(at(host, `/c/${category}`));

@@ -5,7 +5,9 @@ export {
 	organicProducts,
 	productBySlug,
 	productsInCategory,
+	searchProducts,
 	weeklyDeals,
 	type At,
 	type Product
 } from './products.ts';
+export { cleanSearchText } from './search-text.ts';

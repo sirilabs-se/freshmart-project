@@ -11,6 +11,7 @@ import {
 	organicProducts,
 	productBySlug,
 	productsInCategory,
+	searchProducts,
 	weeklyDeals,
 	type Product
 } from './index.ts';
@@ -94,7 +95,9 @@ describe('two stores with the same slugs', () => {
 				fruit: await productsInCategory(tx, 'fruit', at(store)),
 				organic: await organicProducts(tx, at(store)),
 				deals: await weeklyDeals(tx, at(store)),
-				apples: await productBySlug(tx, 'apples', at(store))
+				apples: await productBySlug(tx, 'apples', at(store)),
+				found: await searchProducts(tx, 'fruit', at(store)),
+				all: await searchProducts(tx, '', at(store))
 			}));
 			expect(seen.categories.map((category) => category.name)).toEqual([
 				`Fruit of ${store.slug}`,
@@ -106,6 +109,8 @@ describe('two stores with the same slugs', () => {
 			expect(slugs(seen.fruit)).toEqual([`apples`, 'pears', 'plums']);
 			expect(seen.fruit[0].name).toBe(`Apples of ${store.slug}`);
 			expect(seen.organic).toEqual(seen.fruit);
+			expect(seen.found).toEqual(seen.fruit);
+			expect(seen.all).toEqual(seen.fruit);
 			expect(slugs(seen.deals)).toEqual(['apples']);
 			expect(seen.apples).toEqual(seen.fruit[0]);
 		}
@@ -125,7 +130,10 @@ describe('which products are returned', () => {
 				...(await productsInCategory(tx, 'fruit', at(a))),
 				...(await organicProducts(tx, at(a))),
 				...(await weeklyDeals(tx, at(a))),
-				...Object.values(await homeProducts(tx, at(a))).flat()
+				...Object.values(await homeProducts(tx, at(a))).flat(),
+				...(await searchProducts(tx, '', at(a))),
+				...(await searchProducts(tx, 'draft', at(a))),
+				...(await searchProducts(tx, 'archived', at(a)))
 			];
 			expect(slugs(all)).not.toContain('draft');
 			expect(slugs(all)).not.toContain('archived');
@@ -163,6 +171,47 @@ describe('a product on offer', () => {
 	});
 });
 
+describe('searching', () => {
+	let store: TestStore;
+
+	beforeAll(async () => {
+		store = await addStore(platform, 'search');
+		const green = await addCategory(platform, store, { slug: 'green', name: 'Grönt och Ört' });
+		const add = (slug: string, name: string, type: string | null = null) =>
+			addProduct(platform, store, { categoryId: green, slug, name, type });
+		await add('asparagus', 'Grön SPARRIS', 'Grönsak');
+		await add('apples', 'Äpplen Åkerö', 'Frukt');
+		await add('eel', 'Al');
+		await add('percent', '100% juice');
+		await add('underscore', 'a_b');
+		await add('backslash', 'c\\d');
+	});
+
+	const found = async (text: string) =>
+		slugs(await asStore(store, (tx) => searchProducts(tx, text, at(store)))).sort();
+
+	it.each([
+		['part of a word', 'parri', ['asparagus']],
+		['either case of Å, Ä and Ö', 'ÄPPLEN åKERÖ', ['apples']],
+		['lower case for upper', 'grön sparris', ['asparagus']],
+		['not a for å', 'akero', []],
+		['the type', 'frukt', ['apples']],
+		['words from the name, type and category', 'sparris grönsak ört', ['asparagus']],
+		['every word, or nothing', 'sparris frukt', []],
+		['a percent sign as itself', '%', ['percent']],
+		['an underscore as itself', '_', ['underscore']],
+		['a backslash as itself', '\\', ['backslash']],
+		['a NUL character, removed', 'fru\u0000kt', ['apples']],
+		['a very long text', 'x'.repeat(100_000), []]
+	])('finds by %s', async (_what, text, expected) => {
+		expect(await found(text)).toEqual(expected);
+	});
+
+	it('finds every product with an empty text', async () => {
+		for (const text of ['', '   ', '\u0000']) expect(await found(text)).toHaveLength(6);
+	});
+});
+
 describe('the number of queries', () => {
 	it('does not grow with the number of products', async () => {
 		const many = await addStore(platform, 'many');
@@ -181,7 +230,8 @@ describe('the number of queries', () => {
 				(tx: TenantTx) => productsInCategory(tx, 'fruit', at(many)),
 				(tx: TenantTx) => organicProducts(tx, at(many)),
 				(tx: TenantTx) => weeklyDeals(tx, at(many)),
-				(tx: TenantTx) => homeProducts(tx, at(many))
+				(tx: TenantTx) => homeProducts(tx, at(many)),
+				(tx: TenantTx) => searchProducts(tx, 'fruit', at(many))
 			];
 			for (const read of reads) {
 				statements.length = 0;
@@ -196,7 +246,7 @@ describe('the number of queries', () => {
 		for (let n = 6; n <= 50; n++) await add(n);
 		expect(await count()).toEqual(withFive);
 		// begin, set the store, products, price history, commit.
-		expect(withFive).toEqual([5, 5, 5, 5]);
+		expect(withFive).toEqual([5, 5, 5, 5, 5]);
 		expect(await asStore(many, (tx) => weeklyDeals(tx, at(many)))).toHaveLength(50);
 	});
 });

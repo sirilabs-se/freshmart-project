@@ -12,7 +12,10 @@ declare global {
 				defaultLocale: 'sv' | 'en';
 			};
 		}
-		// interface PageData {}
+		interface PageData {
+			/** Set on pages with a list of products. */
+			list?: { query: { q?: string } };
+		}
 		interface PageState {
 			/** This step of the history was made by the price slider. */
 			priceSlider?: boolean;

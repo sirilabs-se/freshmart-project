@@ -75,5 +75,16 @@
 	"show_more": "Visa fler produkter",
 	"organic_intro": "Ekologiska varor från alla hyllor.",
 	"deals_intro": "Allt som är på erbjudande just nu.",
-	"delivery_times": "Leveranstider"
+	"delivery_times": "Leveranstider",
+	"search_label": "Sök bland matvarorna",
+	"search_button": "Sök",
+	"suggestions": "Förslag",
+	"all_in": "Allt inom {name}",
+	"suggestion_count_one": "1 förslag",
+	"suggestion_count": "{count} förslag",
+	"results_for": "Sökresultat för ”{query}”",
+	"all_products": "Alla varor",
+	"nothing_found": "Inget hittades för ”{query}”",
+	"nothing_found_text": "Kontrollera stavningen, använd färre ord eller titta i en kategori.",
+	"sort_match": "Bästa träff"
 }

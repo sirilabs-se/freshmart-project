@@ -50,6 +50,8 @@ Filters and sorting are kept in the address, so a filtered page can be shared.
 
 **Product list.** Sorting is by name, lowest price or highest price; "Most popular", the most ordered in the last 30 days, comes in task 4.3. Filters are in the address: `type`, `organic`, `swedish`, `offer`, `max` (kronor), `sort` and `show`. An offer shows the earlier price struck through, with a note that it is the lowest price of the 30 days before the offer, and the saving in percent, never rounded up.
 
+**Search.** `/search?q=` shows the same list, sorted by "Best match" unless another sorting is chosen: names with a word that starts with the text first, then the rest, each by name. Every word must be in the product's name, type or category; upper and lower case are the same, but `a` does not find `å`. Without a text it shows all products. The page is `noindex`. Suggestions start at the second character.
+
 **Product.** Add "Ingredients" and "Allergens" to the facts. Show "Contains no listed allergens" only if staff chose that; otherwise a product without allergen data cannot be published. "You may also like" shows the same category.
 
 **Out of stock.** The Add button is replaced by a grey "Out of stock" label. In the cart, such a line is marked and must be removed before checkout.

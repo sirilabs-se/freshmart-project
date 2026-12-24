@@ -47,6 +47,16 @@ export type ProductSummary = {
 	offer: { beforeOre: number; savingPercent: number | null } | null;
 };
 
+/** What the search field suggests while someone types. */
+export type Suggestions = {
+	/** Null for a collection, whose name comes from the message files. */
+	categories: { slug: string; name: string | null }[];
+	products: Pick<
+		ProductSummary,
+		'slug' | 'name' | 'image' | 'netQuantity' | 'netUnit' | 'isAvailable' | 'priceOre'
+	>[];
+};
+
 /** A tile on the start page: a category or a collection. */
 export type CategoryTile = {
 	slug: string;
@@ -64,9 +74,9 @@ export type HomeContent = {
 export type ProductList = {
 	/** The page's address without filters: `/c/fruit`. */
 	path: string;
-	/** `organic`, `deals` or a category's slug. */
+	/** `organic`, `deals`, `search` or a category's slug. */
 	slug: string;
-	/** Null for a collection. */
+	/** Null for a collection and a search. */
 	category: { name: string; intro: string | null } | null;
 	query: ListQuery;
 	options: ListOptions;

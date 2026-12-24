@@ -75,5 +75,16 @@
 	"show_more": "Show more products",
 	"organic_intro": "Organic products from all our shelves.",
 	"deals_intro": "Everything that is on offer now.",
-	"delivery_times": "Delivery times"
+	"delivery_times": "Delivery times",
+	"search_label": "Search groceries",
+	"search_button": "Search",
+	"suggestions": "Suggestions",
+	"all_in": "All in {name}",
+	"suggestion_count_one": "1 suggestion",
+	"suggestion_count": "{count} suggestions",
+	"results_for": "Results for “{query}”",
+	"all_products": "All products",
+	"nothing_found": "Nothing found for “{query}”",
+	"nothing_found_text": "Check the spelling, use fewer words or browse a category.",
+	"sort_match": "Best match"
 }

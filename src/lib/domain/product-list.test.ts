@@ -81,6 +81,22 @@ describe('the sorting', () => {
 	});
 });
 
+describe('best match', () => {
+	it('puts names with a word that starts with the text first, each by name', () => {
+		const list = ['Sparrissoppa', 'Grön sparris', 'Rödsparris', 'Äpplen'].map((name) => ({
+			...products[0],
+			name
+		}));
+		const found = filterAndSort(list, { ...nothing, q: 'spar', sort: 'match' }, 'sv');
+		expect(found.map((p) => p.name)).toEqual([
+			'Grön sparris',
+			'Sparrissoppa',
+			'Rödsparris',
+			'Äpplen'
+		]);
+	});
+});
+
 describe('the address', () => {
 	it('is written without the defaults', () => {
 		expect(listSearch(nothing)).toBe('');

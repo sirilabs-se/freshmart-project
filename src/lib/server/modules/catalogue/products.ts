@@ -1,7 +1,7 @@
 // Reads products with their prices. SQL only fetches rows; every price comes from domain/.
 // The branch and the current moment are arguments. Each function makes at most two queries,
 // however many products there are.
-import { and, asc, eq, gt, inArray, isNotNull, isNull, or, type SQL } from 'drizzle-orm';
+import { and, asc, eq, gt, ilike, inArray, isNotNull, isNull, or, type SQL } from 'drizzle-orm';
 import type { AllergenCode } from '#lib/domain/allergens.ts';
 import {
 	comparisonPrice,
@@ -14,6 +14,7 @@ import {
 	type PriceSetting
 } from '#lib/domain/prices.ts';
 import type { VatClass } from '#lib/domain/vat.ts';
+import { searchWords } from './search-text.ts';
 import type { TenantTx } from '#lib/server/db/index.ts';
 import { branchProducts, categories, priceHistory, products } from '#lib/server/db/schema/index.ts';
 
@@ -71,13 +72,30 @@ export async function homeProducts(tx: TenantTx, at: At) {
 			eq(products.isFeatured, true),
 			isNotNull(branchProducts.offerPriceOre),
 			eq(products.isOrganic, true)
-		)!
+		)
 	);
 	return {
 		featured: found.filter((product) => product.isFeatured),
 		deals: found.filter((product) => product.offer),
 		organic: found.filter((product) => product.isOrganic)
 	};
+}
+
+/**
+ * The products where every word of the text is in the name, type or category, by name. An empty
+ * text finds every product.
+ */
+export function searchProducts(tx: TenantTx, text: string, at: At) {
+	const words = searchWords(text).map((word) => {
+		// %, _ and \ are ordinary characters in a search.
+		const pattern = `%${word.replace(/[\\%_]/g, '\\$&')}%`;
+		return or(
+			ilike(products.name, pattern),
+			ilike(products.type, pattern),
+			ilike(categories.name, pattern)
+		);
+	});
+	return read(tx, at, and(...words));
 }
 
 /** One active product, or null. */
@@ -87,7 +105,7 @@ export async function productBySlug(tx: TenantTx, slug: string, at: At): Promise
 }
 
 /** Active products that have a price in the branch, by name. */
-async function read(tx: TenantTx, at: At, filter: SQL): Promise<Product[]> {
+async function read(tx: TenantTx, at: At, filter?: SQL): Promise<Product[]> {
 	const rows = await tx
 		.select({ product: products, price: branchProducts, category: categories })
 		.from(products)
