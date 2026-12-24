@@ -5,6 +5,7 @@ import type pg from 'pg';
 import {
 	accounts,
 	accountTokens,
+	addresses,
 	branches,
 	branchProducts,
 	categories,
@@ -33,7 +34,7 @@ export type TestStore = {
 
 /**
  * Adds a store with settings, an unverified domain `<slug>.example.se`, a default branch and one
- * delivery area, a category with one draft product, its price and one past price, and an account with a session and a link. The slug is the label with a random ending, so each test file has its own stores.
+ * delivery area, a category with one draft product, its price and one past price, and an account with a session, a link and an address. The slug is the label with a random ending, so each test file has its own stores.
  */
 export async function addStore(platform: pg.Pool, label: string): Promise<TestStore> {
 	const db = drizzle(platform);
@@ -95,6 +96,15 @@ export async function addStore(platform: pg.Pool, label: string): Promise<TestSt
 			purpose: 'verify_email',
 			tokenHash: slug,
 			expiresAt: later
+		});
+		await tx.insert(addresses).values({
+			tenantId: tenant.id,
+			accountId: account.id,
+			label: 'Home',
+			street: 'Teststreet 1',
+			postcode: '12345',
+			city: 'Town',
+			isDefault: true
 		});
 		// A message that is already sent, so that no worker takes it.
 		await tx.insert(notifications).values({

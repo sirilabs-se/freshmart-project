@@ -8,7 +8,9 @@
 	import Picture from './Picture.svelte';
 	import ProductCard from './ProductCard.svelte';
 
-	let { shop, content }: { shop: Shop; content: HomeContent } = $props();
+	type Props = { shop: Shop; content: HomeContent; accountDeleted: boolean };
+
+	let { shop, content, accountDeleted }: Props = $props();
 
 	const storeLang = $derived(getLocale() === shop.defaultLocale ? undefined : shop.defaultLocale);
 	const hasDeals = $derived(content.deals.length > 0);
@@ -26,6 +28,12 @@
 {/snippet}
 
 <div class="shell space-y-12 pt-6 lg:space-y-16 lg:pt-8">
+	{#if accountDeleted}
+		<p role="status" class="card flex items-center gap-3 p-4 font-medium">
+			<Icon name="check" class="size-5 shrink-0 text-brand-600" />{m.account_deleted()}
+		</p>
+	{/if}
+
 	<section
 		aria-labelledby="welcome"
 		class="grid items-center overflow-hidden rounded-card bg-brand-800 text-white [&_:focus-visible]:outline-white {welcomePictures.length

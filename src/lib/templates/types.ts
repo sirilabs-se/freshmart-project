@@ -1,6 +1,6 @@
 // What every template receives. A new design gets the same data, so it needs no server work.
 import type { Component, Snippet } from 'svelte';
-import type { Problems } from '#lib/domain/account.ts';
+import type { AddressInput, Problems } from '#lib/domain/account.ts';
 import type { AllergenCode } from '#lib/domain/allergens.ts';
 import type { ContentSlug } from '#lib/domain/content-pages.ts';
 import type { NetUnit } from '#lib/domain/prices.ts';
@@ -32,8 +32,49 @@ export type Shop = {
 	pages: ContentSlug[];
 };
 
-/** Who is signed in. */
-export type Account = { email: string };
+/** Who is signed in. The name is null until the profile has one. */
+export type Account = { email: string; name: string | null };
+
+export type Profile = {
+	email: string;
+	firstName: string | null;
+	lastName: string | null;
+	/** `+46…`. */
+	phone: string | null;
+	/** Staff and owners cannot delete themselves. */
+	canDelete: boolean;
+};
+
+/** What a form of the profile sends back after it was not accepted. */
+export type ProfileForm = {
+	section: 'details' | 'password' | 'delete';
+	problems?: Problems;
+	problem?: 'too-many' | 'staff';
+	/** With `too-many`: how long to wait. */
+	minutes?: number;
+	values?: { firstName: string; lastName: string; phone: string };
+};
+
+export type Address = {
+	id: string;
+	label: string;
+	street: string;
+	details: string | null;
+	/** Five digits. */
+	postcode: string;
+	city: string;
+	isDefault: boolean;
+};
+
+/** Without JavaScript, adding, editing and deleting are pages of their own. */
+export type AddressesView =
+	{ name: 'list' | 'new' } | { name: 'edit' | 'delete'; address: Address };
+
+export type AddressesForm = {
+	problems?: Problems;
+	problem?: 'full';
+	values?: AddressInput & { id: string };
+};
 
 /** What a sign-in form sends back after it was not accepted. */
 export type AccountForm = {
@@ -125,7 +166,21 @@ export type ProductList = {
 
 export type Template = {
 	/** The start page. */
-	Home: Component<{ shop: Shop; content: HomeContent }>;
+	Home: Component<{ shop: Shop; content: HomeContent; accountDeleted: boolean }>;
+	/** The signed-in customer's details, password and account. */
+	Profile: Component<{
+		shop: Shop;
+		profile: Profile;
+		form: ProfileForm | null;
+		done: 'details' | 'password' | null;
+	}>;
+	Addresses: Component<{
+		shop: Shop;
+		addresses: Address[];
+		view: AddressesView;
+		form: AddressesForm | null;
+		done: 'saved' | 'default' | 'deleted' | null;
+	}>;
 	/** A category or a collection, with its filters. */
 	ProductList: Component<{ shop: Shop; list: ProductList }>;
 	/** One product, with what a customer needs to know before buying. */

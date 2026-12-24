@@ -9,7 +9,7 @@ import type { PageServerLoad } from './$types';
 const mostFeatured = 8;
 const mostDeals = 3;
 
-export const load: PageServerLoad = async ({ locals }) => {
+export const load: PageServerLoad = async ({ locals, url }) => {
 	const store = locals.store;
 	if (!store) error(404);
 
@@ -30,6 +30,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 	].filter(({ of }) => of.length);
 
 	return {
+		// Right after someone deleted their account; signing in ends it.
+		accountDeleted: url.searchParams.has('deleted') && !locals.account,
 		content: {
 			tiles: [
 				...categories.map(({ slug, name, imageKey }) => ({

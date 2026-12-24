@@ -93,6 +93,12 @@ const tenantTables: TenantTable[] = [
 		newRow: (s) =>
 			sql`(tenant_id, account_id, purpose, token_hash, expires_at) values (${s.tenantId}, ${s.accountId}, 'verify_email', 'new', '2100-01-01')`,
 		change: sql`used_at = now()`
+	},
+	{
+		name: 'addresses',
+		newRow: (s) =>
+			sql`(tenant_id, account_id, label, street, postcode, city) values (${s.tenantId}, ${s.accountId}, 'New', 'New 1', '12345', 'Town')`,
+		change: sql`street = 'changed'`
 	}
 ];
 
@@ -191,6 +197,12 @@ describe.each(tenantTables)('$name, with no store set', ({ name, newRow }) => {
 // A row of store A that points to something of store B. The foreign keys include the tenant, so
 // this fails for store A, and even for fm_platform, which row-level security does not stop.
 const crossStore: [string, string, () => SQL][] = [
+	[
+		"an address of another store's account",
+		'addresses_account_fk',
+		() =>
+			sql`insert into addresses (tenant_id, account_id, label, street, postcode, city) values (${a.tenantId}, ${b.accountId}, 'x', 'x', '12345', 'x')`
+	],
 	[
 		"a session to another store's account",
 		'sessions_account_fk',

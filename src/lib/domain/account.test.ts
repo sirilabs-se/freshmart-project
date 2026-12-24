@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+	addressProblems,
+	changePasswordProblems,
+	detailsProblems,
 	emailProblem,
+	formatPostcode,
 	givenPasswordProblem,
 	newPasswordProblems,
+	normalizedPhone,
+	normalizedPostcode,
 	passwordStrength,
 	registerProblems,
 	signInProblems
@@ -82,5 +88,55 @@ describe('the forms', () => {
 			password: 'empty'
 		});
 		expect(emailProblem('a b@example.com')).toBe('invalid');
+	});
+});
+
+describe('phone numbers', () => {
+	it.each([
+		['070 174 06 05', '+46701740605'],
+		['070-174 06 05', '+46701740605'],
+		['+46 70 174 06 05', '+46701740605'],
+		['0046701740605', '+46701740605'],
+		['08-465 004 00', '+46846500400']
+	])('stores %s as %s', (typed, stored) => {
+		expect(normalizedPhone(typed)).toBe(stored);
+	});
+
+	it.each(['123', '701740605', '+47 912 34 567', '070 abc 06 05', '00 46', '+46 070 174 06 05'])(
+		'refuses %s',
+		(typed) => {
+			expect(normalizedPhone(typed)).toBeNull();
+		}
+	);
+});
+
+describe('postcodes', () => {
+	it('are stored as five digits and shown with a space', () => {
+		expect(normalizedPostcode(' 123 45 ')).toBe('12345');
+		expect(formatPostcode('12345')).toBe('123 45');
+		for (const wrong of ['1234', '123456', '12 345', 'abcde']) {
+			expect(normalizedPostcode(wrong)).toBeNull();
+		}
+	});
+});
+
+describe('the profile and address forms', () => {
+	it('name each field with a problem', () => {
+		expect(detailsProblems({ firstName: ' ', lastName: 'x'.repeat(81), phone: '12' })).toEqual({
+			firstName: 'empty',
+			lastName: 'too-long',
+			phone: 'invalid'
+		});
+		expect(
+			addressProblems({ label: '', street: '', details: '', postcode: '1', city: '' })
+		).toEqual({
+			label: 'empty',
+			street: 'empty',
+			postcode: 'invalid',
+			city: 'empty'
+		});
+		expect(changePasswordProblems({ current: '', password: 'short', confirmPassword: '' })).toEqual(
+			{ current: 'empty', password: 'weak', confirmPassword: 'empty' }
+		);
 	});
 });

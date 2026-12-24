@@ -15,7 +15,7 @@
 </script>
 
 {#if authPage}
-	<AuthHeader {shop} {authPage} />
+	<AuthHeader {shop} {authPage} signedIn={!!account} />
 {:else}
 	<Header {shop} {account} />
 {/if}

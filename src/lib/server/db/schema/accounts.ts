@@ -10,6 +10,7 @@ import {
 	text,
 	timestamp,
 	unique,
+	uniqueIndex,
 	uuid
 } from 'drizzle-orm/pg-core';
 import { tenantPolicies } from './tenant-policies.ts';
@@ -102,6 +103,39 @@ export const accountTokens = pgTable(
 		),
 		check('account_tokens_invite_role_check', sql`${t.inviteRole} in ('staff', 'owner')`),
 		index('account_tokens_tenant_id_account_id_index').on(t.tenantId, t.accountId),
+		...tenantPolicies()
+	]
+);
+
+/** Where a customer can have orders delivered. At most 20 an account (domain/account.ts). */
+export const addresses = pgTable(
+	'addresses',
+	{
+		id: id(),
+		tenantId: tenantId(),
+		accountId: uuid('account_id').notNull(),
+		/** What the customer calls it, such as Home. */
+		label: text('label').notNull(),
+		street: text('street').notNull(),
+		/** Such as a floor or a door code. */
+		details: text('details'),
+		/** Five digits, without a space. */
+		postcode: text('postcode').notNull(),
+		city: text('city').notNull(),
+		isDefault: boolean('is_default').notNull().default(false)
+	},
+	(t) => [
+		unique('addresses_tenant_id_id_unique').on(t.tenantId, t.id),
+		foreignKey({
+			name: 'addresses_account_fk',
+			columns: [t.tenantId, t.accountId],
+			foreignColumns: [accounts.tenantId, accounts.id]
+		}).onDelete('cascade'),
+		check('addresses_postcode_check', sql`${t.postcode} ~ '^[0-9]{5}$'`),
+		index('addresses_tenant_id_account_id_index').on(t.tenantId, t.accountId),
+		uniqueIndex('addresses_one_default')
+			.on(t.tenantId, t.accountId)
+			.where(sql`${t.isDefault}`),
 		...tenantPolicies()
 	]
 );

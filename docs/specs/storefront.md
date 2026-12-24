@@ -90,9 +90,11 @@ The design marks an order that is out as two finished steps; use the table above
 
 **Sign in.** One message for an unknown email and a wrong password. After signing in the customer is back where they were.
 
-**Account menu.** The email and "Sign out"; links are added as their pages are built.
+**Account menu.** The name, or the email until there is one; Profile, Addresses and "Sign out". Other links are added as their pages are built. The account navigation shows the same pages.
 
-**Profile.** Add "Delete account", confirmed with the password.
+**Profile.** First name, last name and a Swedish phone number, stored as `+46…`. The email is shown but cannot be changed in the MVP, because a new address would have to be confirmed. "Forgot password?" is next to the current password, and `/forgot-password` works for someone who is signed in. Add "Delete account", confirmed with the password; staff and owners do not see it.
+
+**Addresses.** At most 20. "Deliver to" in the header comes with the checkout.
 
 ## Messages
 

@@ -12,6 +12,20 @@ export const sampleCustomerEmail = 'customer@example.com';
 export type SampleStore = {
 	/** The password of the store's sample customer. */
 	customerPassword: string;
+	customer: {
+		firstName: string;
+		lastName: string;
+		/** From the range PTS keeps for fiction: 070-174 06 05 to 06 99. */
+		phone: string;
+		/** Inside the delivery area. The first is the default. */
+		addresses: {
+			label: string;
+			street: string;
+			details: string | null;
+			postcode: string;
+			city: string;
+		}[];
+	};
 	slug: string;
 	name: string;
 	settings: {
@@ -43,6 +57,27 @@ export const sampleStores: SampleStore[] = [
 	{
 		slug: 'freshmart',
 		customerPassword: 'FreshMart-1!',
+		customer: {
+			firstName: 'Anna',
+			lastName: 'Exempel',
+			phone: '+46701740605',
+			addresses: [
+				{
+					label: 'Home',
+					street: 'Exempelgatan 12',
+					details: 'Door code 0000',
+					postcode: '11122',
+					city: 'Stockholm'
+				},
+				{
+					label: 'Work',
+					street: 'Exempeltorget 3',
+					details: null,
+					postcode: '12030',
+					city: 'Stockholm'
+				}
+			]
+		},
 		name: 'FreshMart',
 		settings: {
 			tagline: 'Fresh • Organic • Local',
@@ -73,6 +108,27 @@ export const sampleStores: SampleStore[] = [
 	{
 		slug: 'akes-livs',
 		customerPassword: 'AkesLivs-2?',
+		customer: {
+			firstName: 'Erik',
+			lastName: 'Exempel',
+			phone: '+46701740606',
+			addresses: [
+				{
+					label: 'Hemma',
+					street: 'Exempelvägen 8',
+					details: null,
+					postcode: '75320',
+					city: 'Uppsala'
+				},
+				{
+					label: 'Stugan',
+					street: 'Exempelstigen 4',
+					details: 'Gul grind',
+					postcode: '75591',
+					city: 'Uppsala'
+				}
+			]
+		},
 		name: 'Åkes Livs',
 		settings: {
 			tagline: 'Mat från gårdar nära dig',

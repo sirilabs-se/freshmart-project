@@ -358,8 +358,9 @@ test('a reset signs this browser out, and only if it was the same account', asyn
 		);
 		return form(`/reset-password?token=${token}`, { token, ...chosen }, headers);
 	};
+	// Someone signed in may have forgotten the password that the profile asks for.
 	expect((await request(host, '/forgot-password', { headers: { cookie: signedIn } })).status).toBe(
-		303
+		200
 	);
 
 	const other = await resetWithCookie(theirs);
@@ -467,7 +468,7 @@ async function startApp() {
 	const exited = new Promise((resolve) => app.on('exit', resolve));
 	await expect.poll(() => output).toContain('Listening');
 
-	const post = (path: string, values: Record<string, string>) =>
+	const post = (path: string, values: Record<string, string>, cookie = '') =>
 		new Promise<number>((resolve, reject) => {
 			const req = http.request(
 				{
@@ -481,7 +482,8 @@ async function startApp() {
 						'x-forwarded-proto': 'http',
 						'x-forwarded-for': ip,
 						accept: 'text/html',
-						'content-type': 'application/x-www-form-urlencoded'
+						'content-type': 'application/x-www-form-urlencoded',
+						...(cookie && { cookie })
 					}
 				},
 				(reply) => {
@@ -562,26 +564,38 @@ test.describe(() => {
 			// Saving the new password, for an account of its own: its address has had no emails.
 			const changing = `d${refused}`;
 			await owner.query('alter table notifications disable trigger refuse_message');
-			await account(changing);
+			const signedIn = (await account(changing)).cookie.split(';')[0];
 			expect(await app.post('/forgot-password', { email: changing })).toBe(303);
 			const token = await resetToken(changing);
 			await owner.query(`create trigger refuse_change before update on accounts
 				for each row execute function refuse_for_test('${refused}')`);
 			const values = { token, password: secret, confirmPassword: secret };
 			expect(await app.post(`/reset-password?token=${token}`, values)).toBe(500);
+			// The profile and an address: their parameters are a name, a phone and a street.
+			const details = { firstName: 'Secretname', lastName: 'Secretname', phone: '0701740699' };
+			expect(await app.post('/account/profile?/details', details, signedIn)).toBe(500);
+			await owner.query(`create trigger refuse_address before insert on addresses
+				for each row execute function refuse_for_test('${refused}')`);
+			const address = { label: 'Secretname', street: `1 ${refused}`, details: 'Secretcode' };
+			const rest = { postcode: '12345', city: 'Secretcity' };
+			const added = { ...address, ...rest };
+			expect(await app.post('/account/addresses?/save', added, signedIn)).toBe(500);
 		} finally {
 			await app.stop();
 			await owner.query('drop function refuse_for_test() cascade');
 			await owner.end();
 		}
 		const output = app.output();
-		for (const value of [refused, unsaved, secret, '$argon2', 'token=', 'params'])
+		const personal = ['Secretname', 'Secretcode', 'Secretcity', '701740699'];
+		for (const value of [refused, unsaved, secret, '$argon2', 'token=', 'params', ...personal])
 			expect(output).not.toContain(value);
 		for (const route of [
 			'POST /(shop)/register',
 			'POST /(shop)/login',
 			'POST /(shop)/forgot-password',
-			'POST /(shop)/reset-password'
+			'POST /(shop)/reset-password',
+			'POST /(shop)/account/profile',
+			'POST /(shop)/account/addresses'
 		])
 			expect(output).toContain(route);
 		expect(output).toContain('[P0001]: refused by the test');

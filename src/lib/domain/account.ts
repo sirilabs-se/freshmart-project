@@ -19,9 +19,24 @@ export type PasswordRule = (typeof passwordRules)[number]['id'];
 export const passwordStrength = (value: string) =>
 	passwordRules.filter((rule) => rule.test(value)).length;
 
-export type Problem = 'empty' | 'invalid' | 'weak' | 'too-long' | 'mismatch' | 'unaccepted';
+export type Problem =
+	'empty' | 'invalid' | 'weak' | 'too-long' | 'mismatch' | 'unaccepted' | 'wrong';
 
-export type Field = 'email' | 'password' | 'confirmPassword' | 'terms';
+export type Field =
+	| 'email'
+	| 'password'
+	| 'confirmPassword'
+	| 'terms'
+	| 'current'
+	| 'deletePassword'
+	| 'firstName'
+	| 'lastName'
+	| 'phone'
+	| 'label'
+	| 'street'
+	| 'details'
+	| 'postcode'
+	| 'city';
 
 export type Problems = Partial<Record<Field, Problem>>;
 
@@ -83,3 +98,92 @@ export function registerProblems(input: {
 		terms: terms ? undefined : 'unaccepted'
 	});
 }
+
+export const changePasswordProblems = (input: {
+	current: string;
+	password: string;
+	confirmPassword: string;
+}): Problems => ({
+	...found({ current: givenPasswordProblem(input.current) }),
+	...newPasswordProblems(input)
+});
+
+export const deleteAccountProblems = (input: { deletePassword: string }): Problems =>
+	found({ deletePassword: givenPasswordProblem(input.deletePassword) });
+
+/** The longest a text of the profile or an address may be. */
+export const maxLengths = {
+	firstName: 80,
+	lastName: 80,
+	phone: 20,
+	label: 50,
+	street: 100,
+	details: 100,
+	postcode: 6,
+	city: 50
+} as const;
+
+/** A text that must be there, unless it is optional. Spaces around it do not count. */
+function textProblem(
+	value: string,
+	field: keyof typeof maxLengths,
+	optional = false
+): Problem | undefined {
+	const text = value.trim();
+	if (!text) return optional ? undefined : 'empty';
+	return text.length > maxLengths[field] ? 'too-long' : undefined;
+}
+
+/**
+ * A Swedish phone number as it is stored, `+46…`, or null if it is not one. It may be typed with
+ * spaces and dashes, and begin with 0, +46 or 0046.
+ */
+export function normalizedPhone(phone: string): string | null {
+	const text = phone.trim();
+	if (!/^\+?[\d\s-]+$/.test(text)) return null;
+	const digits = text.replace(/[\s-]/g, '');
+	const national = /^(?:\+46|0046|0)([1-9]\d{6,8})$/.exec(digits)?.[1];
+	return national ? `+46${national}` : null;
+}
+
+export type Details = { firstName: string; lastName: string; phone: string };
+
+export const detailsProblems = (input: Details): Problems =>
+	found({
+		firstName: textProblem(input.firstName, 'firstName'),
+		lastName: textProblem(input.lastName, 'lastName'),
+		phone:
+			textProblem(input.phone, 'phone') ?? (normalizedPhone(input.phone) ? undefined : 'invalid')
+	});
+
+export const maxAddresses = 20;
+
+/** A postcode as it is stored, five digits, or null if it is not one. */
+export function normalizedPostcode(postcode: string): string | null {
+	const text = postcode.trim();
+	return /^\d{3}\s?\d{2}$/.test(text) ? text.replace(/\s/, '') : null;
+}
+
+/** `12345` as `123 45`. */
+export const formatPostcode = (postcode: string) => `${postcode.slice(0, 3)} ${postcode.slice(3)}`;
+
+export type AddressInput = {
+	label: string;
+	street: string;
+	details: string;
+	postcode: string;
+	city: string;
+};
+
+export const addressProblems = (input: AddressInput): Problems =>
+	found({
+		label: textProblem(input.label, 'label'),
+		street: textProblem(input.street, 'street'),
+		details: textProblem(input.details, 'details', true),
+		postcode: !input.postcode.trim()
+			? 'empty'
+			: normalizedPostcode(input.postcode)
+				? undefined
+				: 'invalid',
+		city: textProblem(input.city, 'city')
+	});

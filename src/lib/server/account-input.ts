@@ -17,6 +17,22 @@ export const confirmForm = z.object({ token: text, password: text });
 export const emailForm = z.object({ email: text });
 export const resetForm = z.object({ token: text, password: text, confirmPassword: text });
 
+export const detailsForm = z.object({ firstName: text, lastName: text, phone: text });
+export const passwordForm = z.object({ current: text, password: text, confirmPassword: text });
+export const deleteAccountForm = z.object({ deletePassword: text });
+export const addressForm = z.object({
+	id: text,
+	label: text,
+	street: text,
+	details: text,
+	postcode: text,
+	city: text
+});
+export const addressIdForm = z.object({ id: text });
+
+/** An id from a form or an address: the database refuses anything that is not one. */
+export const uuidOrNull = (value: string) => z.guid().safeParse(value).data ?? null;
+
 /** The rule for the outbox too, so an address that passes here can be sent to. */
 const address = z.string().trim().toLowerCase().max(254).pipe(z.email());
 

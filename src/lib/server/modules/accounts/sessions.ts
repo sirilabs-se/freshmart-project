@@ -1,4 +1,4 @@
-import { and, eq, gt, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, eq, gt, sql } from 'drizzle-orm';
 import type { Role } from '#lib/domain/account.ts';
 import type { TenantTx } from '#lib/server/db/index.ts';
 import { accounts, sessions } from '#lib/server/db/schema/index.ts';
@@ -59,7 +59,8 @@ export async function findSession(tx: TenantTx, token: string, now: Date): Promi
 			accountId: accounts.id,
 			role: accounts.role,
 			remembered: sessions.remembered,
-			expiresAt: sessions.expiresAt
+			expiresAt: sessions.expiresAt,
+			lastActiveAt: accounts.lastActiveAt
 		})
 		.from(sessions)
 		.innerJoin(accounts, eq(accounts.id, sessions.accountId))
@@ -67,28 +68,37 @@ export async function findSession(tx: TenantTx, token: string, now: Date): Promi
 	if (!found) return null;
 
 	const role = found.role as Role;
-	let renewedFor: number | null = null;
-	if (
+	const extend =
 		role === 'customer' &&
 		found.remembered &&
-		found.expiresAt.getTime() - now.getTime() < longLife / 2
-	) {
+		found.expiresAt.getTime() - now.getTime() < longLife / 2;
+	const note = !found.lastActiveAt || found.lastActiveAt < after(now, -day);
+	const session = { accountId: found.accountId, role, renewedFor: null };
+	if (!extend && !note) return session;
+
+	// The account before the session, as a new password does, or the two could wait for each
+	// other. The session may have ended while this waited.
+	await tx
+		.select({ id: accounts.id })
+		.from(accounts)
+		.where(eq(accounts.id, found.accountId))
+		.for('no key update');
+	const [still] = await tx
+		.select({ id: sessions.id })
+		.from(sessions)
+		.where(eq(sessions.id, found.id));
+	if (!still) return null;
+
+	if (extend) {
 		await tx
 			.update(sessions)
 			.set({ expiresAt: after(now, longLife) })
 			.where(eq(sessions.id, found.id));
-		renewedFor = longLife / 1000;
 	}
-	await tx
-		.update(accounts)
-		.set({ lastActiveAt: now })
-		.where(
-			and(
-				eq(accounts.id, found.accountId),
-				or(isNull(accounts.lastActiveAt), lt(accounts.lastActiveAt, after(now, -day)))
-			)
-		);
-	return { accountId: found.accountId, role, renewedFor };
+	if (note) {
+		await tx.update(accounts).set({ lastActiveAt: now }).where(eq(accounts.id, found.accountId));
+	}
+	return { ...session, renewedFor: extend ? longLife / 1000 : null };
 }
 
 export async function deleteSession(tx: TenantTx, token: string): Promise<void> {

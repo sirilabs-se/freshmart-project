@@ -3,11 +3,12 @@
 // nothing is deleted but the price history of the sample products (sample-catalogue.ts).
 // Runs as fm_platform, which may reach every store. Never runs in production.
 import { and, eq } from 'drizzle-orm';
-import { drizzle } from 'drizzle-orm/node-postgres';
+import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { hashPassword } from '#lib/server/password-hash.ts';
 import {
 	accounts,
+	addresses,
 	branches,
 	contentPages,
 	deliveryAreas,
@@ -19,9 +20,31 @@ import { databaseReason } from './reason.ts';
 import { addSampleCatalogue } from './sample-catalogue.ts';
 import { sampleCatalogues } from './sample-data/catalogue.ts';
 import { samplePages } from './sample-data/pages.ts';
-import { sampleCustomerEmail, sampleStores } from './sample-data/stores.ts';
+import { sampleCustomerEmail, sampleStores, type SampleStore } from './sample-data/stores.ts';
 
 export type SampledStore = { slug: string; name: string; tenantId: string };
+
+/** Adds the sample addresses, or restores them by name. Others the customer added stay. */
+async function addSampleAddresses(
+	tx: NodePgDatabase,
+	tenantId: string,
+	accountId: string,
+	samples: SampleStore['customer']['addresses']
+) {
+	const ofAccount = and(eq(addresses.tenantId, tenantId), eq(addresses.accountId, accountId));
+	// The first sample is the default again; the index allows only one at a time.
+	await tx.update(addresses).set({ isDefault: false }).where(ofAccount);
+	for (const [index, sample] of samples.entries()) {
+		const values = { ...sample, isDefault: index === 0 };
+		const [existing] = await tx
+			.select({ id: addresses.id })
+			.from(addresses)
+			.where(and(ofAccount, eq(addresses.label, sample.label)))
+			.limit(1);
+		if (existing) await tx.update(addresses).set(values).where(eq(addresses.id, existing.id));
+		else await tx.insert(addresses).values({ tenantId, accountId, ...values });
+	}
+}
 
 /** Adds or restores the sample stores in one transaction, so a failure leaves nothing half done. */
 export async function addSampleStores(
@@ -102,15 +125,19 @@ export async function addSampleStores(
 					now
 				);
 
+				const { addresses: sampleAddresses, ...details } = sample.customer;
 				const customer = {
+					...details,
 					passwordHash: await hashPassword(sample.customerPassword),
 					role: 'customer',
 					emailVerifiedAt: new Date(now.epochMilliseconds)
 				};
-				await tx
+				const [account] = await tx
 					.insert(accounts)
 					.values({ tenantId: tenant.id, email: sampleCustomerEmail, ...customer })
-					.onConflictDoUpdate({ target: [accounts.tenantId, accounts.email], set: customer });
+					.onConflictDoUpdate({ target: [accounts.tenantId, accounts.email], set: customer })
+					.returning({ id: accounts.id });
+				await addSampleAddresses(tx, tenant.id, account.id, sampleAddresses);
 
 				added.push({ slug: sample.slug, name: sample.name, tenantId: tenant.id });
 			}

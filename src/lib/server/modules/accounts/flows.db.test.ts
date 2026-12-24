@@ -673,3 +673,165 @@ describe('a forgotten password', () => {
 		expect((await signIn(email, chosen, { ip })).status).toBe('ok');
 	});
 });
+
+describe('a password changed by someone signed in', () => {
+	const chosen = 'Mnopqr3#';
+	const change = (
+		email: string,
+		accountId: string,
+		keep: string,
+		{ current = password, ip = newIp(), next = chosen } = {}
+	) => flows.changePassword(visit(ip), { accountId, current, password: next }, keep);
+	const idOf = async (email: string) => (await accountRow(email)).id as string;
+	const signedIn = async (email: string) => {
+		const result = await signIn(email);
+		if (result.status !== 'ok') throw new Error(result.status);
+		return result.session.token;
+	};
+	const resetToken = async (email: string) => {
+		await flows.requestReset(visit(), email);
+		return lastToken(email);
+	};
+
+	it('ends the other sessions and older reset links, and keeps this one', async () => {
+		const [email, another] = [newEmail(), newEmail()];
+		const mine = (await confirmed(email)).token;
+		const second = await signedIn(email);
+		const theirs = (await confirmed(another)).token;
+		const link = await resetToken(email);
+
+		expect(await change(email, await idOf(email), mine)).toEqual({ status: 'ok' });
+		expect(await session(mine)).not.toBeNull();
+		expect(await session(second)).toBeNull();
+		expect(await session(theirs)).not.toBeNull();
+		expect(await flows.resetLinkWorks(a.tenantId, link, start)).toBe(false);
+		expect((await signIn(email)).status).toBe('wrong');
+		expect((await signIn(email, chosen)).status).toBe('ok');
+	});
+
+	it('needs the current password, within the limits of signing in', async () => {
+		const email = newEmail();
+		const mine = (await confirmed(email)).token;
+		const id = await idOf(email);
+		const ip = newIp();
+		for (let i = 0; i < 10; i++) {
+			expect(await change(email, id, mine, { current: other, ip })).toEqual({ status: 'wrong' });
+		}
+		expect((await change(email, id, mine, { ip })).status).toBe('too-many');
+		// The same count as signing in.
+		expect((await signIn(email, password, { ip })).status).toBe('too-many');
+		expect((await signIn(email)).status).toBe('ok');
+	});
+
+	it('does nothing to an account of another store', async () => {
+		const email = newEmail();
+		const mine = (await confirmed(email)).token;
+		const id = await idOf(email);
+		const foreign = await flows.changePassword(
+			visit(newIp(), start, b),
+			{ accountId: id, current: password, password: chosen },
+			mine
+		);
+		expect(foreign).toEqual({ status: 'wrong' });
+		expect((await signIn(email)).status).toBe('ok');
+	});
+
+	it('does not deadlock with a visit that extends a session', async () => {
+		const email = newEmail();
+		const mine = (await confirmed(email)).token;
+		const remembered = await signIn(email, password, { remember: true });
+		if (remembered.status !== 'ok') throw new Error(remembered.status);
+		const id = await idOf(email);
+
+		const { first, second } = await queued(
+			email,
+			() => change(email, id, mine),
+			// 20 days on, less than half is left.
+			() => session(remembered.session.token, later(20 * day))
+		);
+		expect(first).toEqual({ status: 'ok' });
+		expect(second).toBeNull();
+	});
+});
+
+describe('an account that is deleted', () => {
+	const idOf = async (email: string, store = a) => (await accountRow(email, store)).id as string;
+	const remove = (accountId: string, { secret = password, ip = newIp(), store = a } = {}) =>
+		flows.deleteAccount(visit(ip, start, store), { accountId, password: secret });
+
+	async function rowsOf(accountId: string) {
+		const { rows } = await platform.query<{ count: number }>(
+			`select (select count(*) from accounts where id = $1)
+				+ (select count(*) from sessions where account_id = $1)
+				+ (select count(*) from account_tokens where account_id = $1)
+				+ (select count(*) from addresses where account_id = $1) as count`,
+			[accountId]
+		);
+		return Number(rows[0].count);
+	}
+	const withAddress = async (email: string, store = a) => {
+		await confirmed(email, password, store);
+		const id = await idOf(email, store);
+		await flows.requestReset(visit(newIp(), start, store), email);
+		await platform.query(
+			`insert into addresses (tenant_id, account_id, label, street, postcode, city, is_default)
+			values ($1, $2, 'Home', 'Street 1', '12345', 'Town', true)`,
+			[store.tenantId, id]
+		);
+		return id;
+	};
+
+	it('takes all its rows with it, and leaves the same email in another store', async () => {
+		const email = newEmail();
+		const here = await withAddress(email);
+		const there = await withAddress(email, b);
+		const before = await rowsOf(there);
+		expect(await rowsOf(here)).toBeGreaterThanOrEqual(4);
+
+		expect(await remove(here)).toEqual({ status: 'ok' });
+		expect(await rowsOf(here)).toBe(0);
+		expect(await rowsOf(there)).toBe(before);
+	});
+
+	it('needs the password, within the limits, and never reaches another store', async () => {
+		const email = newEmail();
+		const id = await withAddress(email);
+		expect(await remove(id, { store: b })).toEqual({ status: 'wrong' });
+		const ip = newIp();
+		for (let i = 0; i < 10; i++) {
+			expect(await remove(id, { secret: other, ip })).toEqual({ status: 'wrong' });
+		}
+		expect((await remove(id, { ip })).status).toBe('too-many');
+		expect(await accountRow(email)).toBeDefined();
+	});
+
+	it.each(['staff', 'owner'])('is never one with the role %s', async (role) => {
+		const email = newEmail();
+		const id = await withAddress(email);
+		await platform.query('update accounts set role = $2 where id = $1', [id, role]);
+		const before = await rowsOf(id);
+		expect(await remove(id)).toEqual({ status: 'staff' });
+		expect(await rowsOf(id)).toBe(before);
+	});
+
+	it('reads the role when it deletes, not when the request began', async () => {
+		const email = newEmail();
+		const id = await withAddress(email);
+		const holder = await platform.connect();
+		try {
+			await holder.query('begin');
+			const { rows } = await holder.query<{ pid: number }>(
+				'select pg_backend_pid() as pid from accounts where id = $1 for update',
+				[id]
+			);
+			const removal = remove(id);
+			await expect.poll(() => waitingFor(rows[0].pid)).toBe(1);
+			await holder.query("update accounts set role = 'staff' where id = $1", [id]);
+			await holder.query('commit');
+			expect(await removal).toEqual({ status: 'staff' });
+		} finally {
+			await holder.query('rollback');
+			holder.release();
+		}
+	});
+});

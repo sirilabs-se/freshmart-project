@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { emailProblem, type Problems } from '#lib/domain/account.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import Button from '#lib/ui/Button.svelte';
@@ -18,6 +19,13 @@
 	let checked = $state<Problems | null>(null);
 	const problems = $derived(checked ?? form?.problems ?? {});
 	const title = $derived(sentTo ? m.check_email() : m.reset_title());
+	// Someone signed in goes back to the profile, and has an account already.
+	const signedIn = $derived(!!page.data.account);
+	const back = $derived(
+		signedIn
+			? { label: m.back_to_profile(), href: resolve('/(shop)/account/profile') }
+			: { label: m.back_to_sign_in(), href: resolve('/(shop)/login') }
+	);
 
 	const send = enhanceAccountForm(
 		(data) => {
@@ -40,11 +48,13 @@
 	points={sentTo
 		? [m.point_inbox(), m.point_reset_link(), m.point_new_password()]
 		: [m.point_email(), m.point_email_link(), m.point_new_password()]}
-	action={{
-		text: m.new_to({ store: shop.name }),
-		label: m.create_new_account(),
-		href: resolve('/(shop)/register')
-	}}
+	action={signedIn
+		? undefined
+		: {
+				text: m.new_to({ store: shop.name }),
+				label: m.create_new_account(),
+				href: resolve('/(shop)/register')
+			}}
 >
 	<div class="text-center">
 		<h1 class="text-2xl font-bold tracking-tight">{title}</h1>
@@ -77,7 +87,7 @@
 					{#if form?.resent}<div class="mt-2">{m.resent()}</div>{/if}
 				</div>
 			</form>
-			<Button href={resolve('/(shop)/login')} class="w-full">{m.back_to_sign_in()}</Button>
+			<Button href={back.href} class="w-full">{back.label}</Button>
 		</div>
 	{:else}
 		<form method="POST" novalidate class="mt-4" {@attach enhance(send)}>
@@ -96,7 +106,8 @@
 			</div>
 		</form>
 		<p class="mt-4 text-center">
-			<a href={resolve('/(shop)/login')} class="link">{m.back_to_sign_in()}</a>
+			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- made with resolve() above -->
+			<a href={back.href} class="link">{back.label}</a>
 		</p>
 	{/if}
 </AuthCard>
