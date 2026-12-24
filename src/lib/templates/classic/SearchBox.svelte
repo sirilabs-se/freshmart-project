@@ -49,7 +49,7 @@
 			product: null
 		})),
 		...(found?.products ?? []).map((product) => ({
-			href: resolve('/(shop)/[...path]', { path: `p/${product.slug}` }),
+			href: resolve('/(shop)/p/[slug]', { slug: product.slug }),
 			category: null,
 			product
 		}))

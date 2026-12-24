@@ -381,7 +381,11 @@ for (const javaScriptEnabled of [true, false]) {
 				const response = await page.goto(at(host, `/c/${category}`));
 				expect(response?.status()).toBe(200);
 				const card = page.getByRole('article').first();
-				await expect(card.getByRole('heading').getByRole('link')).toHaveAttribute('href', /p\//);
+				await card.getByRole('heading').getByRole('link').click();
+				await expect(page).toHaveURL(/\/p\//);
+				await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+				const facts = locale === 'sv' ? 'Produktinformation' : 'Product information';
+				await expect(page.getByRole('heading', { name: facts })).toBeVisible();
 			}
 		});
 	});

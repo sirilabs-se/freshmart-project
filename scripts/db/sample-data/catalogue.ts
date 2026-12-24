@@ -248,7 +248,7 @@ const freshmart: SampleCatalogue = {
 			priceOre: 1790,
 			originCountry: 'SE',
 			isOrganic: true,
-			ingredients: 'Pasteurised whole milk',
+			ingredients: 'Pasteurised whole MILK',
 			allergens: ['milk'],
 			description: 'Full-flavoured whole milk with 3 percent fat, from organic Swedish farms.',
 			storage: 'In the fridge, use within 5 days of opening'
@@ -274,7 +274,7 @@ const freshmart: SampleCatalogue = {
 			quantity: [500, 'g'],
 			priceOre: 3290,
 			originCountry: 'GR',
-			ingredients: 'Pasteurised milk, cream, live cultures',
+			ingredients: 'Pasteurised MILK, CREAM, live cultures',
 			allergens: ['milk'],
 			description: 'Thick and creamy with 10 percent fat. Good with berries or in cold sauces.',
 			storage: 'In the fridge, use within 5 days of opening'
@@ -288,7 +288,7 @@ const freshmart: SampleCatalogue = {
 			priceOre: 5490,
 			originCountry: 'SE',
 			isFeatured: true,
-			ingredients: 'Wheat flour, water, rye sourdough, salt',
+			ingredients: 'WHEAT flour, water, RYE sourdough, salt',
 			allergens: ['gluten'],
 			description: 'Naturally leavened for 24 hours and baked on stone, with a crisp crust.',
 			storage: 'At room temperature, up to 4 days'
@@ -430,7 +430,7 @@ const akesLivs: SampleCatalogue = {
 			priceOre: 8900,
 			originCountry: 'SE',
 			isFeatured: true,
-			ingredients: 'Pastöriserad mjölk, salt, syrningskultur, löpe',
+			ingredients: 'Pastöriserad MJÖLK, salt, syrningskultur, löpe',
 			allergens: ['milk'],
 			description: 'Smakrik ost som lagrats i tolv månader.',
 			storage: 'I kylen, upp till 4 veckor'
@@ -444,7 +444,7 @@ const akesLivs: SampleCatalogue = {
 			quantity: [600, 'g'],
 			priceOre: 4500,
 			originCountry: 'SE',
-			ingredients: 'Rågmjöl, vetemjöl, vatten, surdeg, salt, sirap',
+			ingredients: 'RÅGMJÖL, VETEMJÖL, vatten, surdeg, salt, sirap',
 			allergens: ['gluten'],
 			description: 'Mustigt bröd bakat på surdeg.',
 			storage: 'I rumstemperatur, upp till 4 dagar'
@@ -479,7 +479,7 @@ const akesLivs: SampleCatalogue = {
 			quantity: [1500, 'ml'],
 			priceOre: 2200,
 			status: 'archived',
-			ingredients: 'Kolsyrat vatten, socker, humle- och maltextrakt',
+			ingredients: 'Kolsyrat vatten, socker, humle- och KORNMALTEXTRAKT',
 			allergens: ['gluten'],
 			description: 'Säljs inte längre.',
 			storage: 'Svalt'

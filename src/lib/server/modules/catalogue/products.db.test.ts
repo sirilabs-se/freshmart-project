@@ -10,6 +10,7 @@ import {
 	listCategories,
 	organicProducts,
 	productBySlug,
+	productPage,
 	productsInCategory,
 	searchProducts,
 	weeklyDeals,
@@ -118,6 +119,28 @@ describe('two stores with the same slugs', () => {
 
 	it("finds nothing with another store's branch", async () => {
 		expect(await asStore(a, (tx) => productsInCategory(tx, 'fruit', at(b)))).toEqual([]);
+	});
+});
+
+describe('the page of a product', () => {
+	const read = (store: TestStore, slug: string) =>
+		asStore(store, (tx) => productPage(tx, slug, at(store), 'en'));
+
+	it('has the others of its own category and store', async () => {
+		for (const store of [a, b]) {
+			const found = await read(store, 'apples');
+			expect(found?.product.name).toBe(`Apples of ${store.slug}`);
+			// Available first; never itself, the draft or the archived one.
+			expect(slugs(found!.related)).toEqual(['plums', 'pears']);
+			const ours = await asStore(store, (tx) => productsInCategory(tx, 'fruit', at(store)));
+			for (const other of found!.related) expect(ours.map((p) => p.id)).toContain(other.id);
+		}
+	});
+
+	it('is null for another store, a draft, an archived product and odd addresses', async () => {
+		expect(await asStore(a, (tx) => productPage(tx, 'apples', at(b), 'en'))).toBeNull();
+		for (const slug of ['draft', 'archived', 'nothing', 'apples\u0000', '\u0000', 'Apples', ''])
+			expect(await read(a, slug), JSON.stringify(slug)).toBeNull();
 	});
 });
 
@@ -231,7 +254,8 @@ describe('the number of queries', () => {
 				(tx: TenantTx) => organicProducts(tx, at(many)),
 				(tx: TenantTx) => weeklyDeals(tx, at(many)),
 				(tx: TenantTx) => homeProducts(tx, at(many)),
-				(tx: TenantTx) => searchProducts(tx, 'fruit', at(many))
+				(tx: TenantTx) => searchProducts(tx, 'fruit', at(many)),
+				(tx: TenantTx) => productPage(tx, 'fruit-1', at(many), 'sv')
 			];
 			for (const read of reads) {
 				statements.length = 0;
@@ -246,7 +270,8 @@ describe('the number of queries', () => {
 		for (let n = 6; n <= 50; n++) await add(n);
 		expect(await count()).toEqual(withFive);
 		// begin, set the store, products, price history, commit.
-		expect(withFive).toEqual([5, 5, 5, 5, 5]);
+		// The product's page reads the product and then its category.
+		expect(withFive).toEqual([5, 5, 5, 5, 5, 7]);
 		expect(await asStore(many, (tx) => weeklyDeals(tx, at(many)))).toHaveLength(50);
 	});
 });

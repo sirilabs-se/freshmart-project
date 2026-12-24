@@ -91,6 +91,8 @@ Slugs are lower case letters, digits and single hyphens.
 
 **Allergens** are a list of the 14 in EU regulation 1169/2011, stored as short codes: `gluten`, `crustaceans`, `eggs`, `fish`, `peanuts`, `soy`, `milk`, `nuts`, `celery`, `mustard`, `sesame`, `sulphites`, `lupin`, `molluscs`. Empty (`null`) means not stated; an empty list means "contains no listed allergens".
 
+**Ingredients.** EU regulation 1169/2011, article 21, says that allergens must stand out in the list of ingredients. Staff write them in CAPITALS there (`WHEAT flour`, `VETEMJÖL`), and the shop shows the text as written.
+
 **Active products.** An `active` product has a quantity with its unit. If its `vat_class` is `food`, it also has an allergen choice, and either ingredients or `is_single_ingredient`. Goods that are not food need no allergen choice. A draft may lack all of these.
 
 The `catalogue` module returns only active products with a price in the branch, and only "Weekly deals" products that are shown as an offer.

@@ -1,5 +1,6 @@
 // What every template receives. A new design gets the same data, so it needs no server work.
 import type { Component, Snippet } from 'svelte';
+import type { AllergenCode } from '#lib/domain/allergens.ts';
 import type { ContentSlug } from '#lib/domain/content-pages.ts';
 import type { NetUnit } from '#lib/domain/prices.ts';
 import type { ListOptions, ListQuery } from '#lib/domain/product-list.ts';
@@ -45,6 +46,16 @@ export type ProductSummary = {
 	comparisonPrice: { amountOre: number; per: 'kg' | 'l' | 'piece' };
 	/** The lowest price of the 30 days before the offer, and the saving from it. */
 	offer: { beforeOre: number; savingPercent: number | null } | null;
+};
+
+/** A product on its own page. */
+export type ProductDetails = ProductSummary & {
+	category: { slug: string; name: string };
+	description: string | null;
+	storage: string | null;
+	ingredients: string | null;
+	/** In the order of the regulation. Null: nothing is stated. Empty: no listed allergens. */
+	allergens: AllergenCode[] | null;
 };
 
 /** What the search field suggests while someone types. */
@@ -93,6 +104,8 @@ export type Template = {
 	Home: Component<{ shop: Shop; content: HomeContent }>;
 	/** A category or a collection, with its filters. */
 	ProductList: Component<{ shop: Shop; list: ProductList }>;
+	/** One product, with what a customer needs to know before buying. */
+	Product: Component<{ shop: Shop; product: ProductDetails; related: ProductSummary[] }>;
 	/** Header, menu and footer around a page. */
 	Layout: Component<{ shop: Shop; children: Snippet }>;
 	/** A page with the store's own text: terms, privacy and so on. */

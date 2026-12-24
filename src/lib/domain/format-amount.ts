@@ -16,3 +16,10 @@ export function formatAmount(
 	// A no-break space, so the unit does not wrap onto the next line.
 	return `${number}\u00a0${locale === 'sv' ? 'kr' : 'SEK'}`;
 }
+
+/** An amount as data, for machines: `39.05`. */
+export function decimalAmount(ore: number): string {
+	assertOre(ore);
+	const rest = Math.abs(ore % 100);
+	return `${Math.trunc(ore / 100)}.${String(rest).padStart(2, '0')}`;
+}

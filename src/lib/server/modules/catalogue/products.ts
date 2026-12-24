@@ -13,6 +13,7 @@ import {
 	type PricePeriod,
 	type PriceSetting
 } from '#lib/domain/prices.ts';
+import { relatedProducts } from '#lib/domain/product-page.ts';
 import type { VatClass } from '#lib/domain/vat.ts';
 import { searchWords } from './search-text.ts';
 import type { TenantTx } from '#lib/server/db/index.ts';
@@ -102,6 +103,22 @@ export function searchProducts(tx: TenantTx, text: string, at: At) {
 export async function productBySlug(tx: TenantTx, slug: string, at: At): Promise<Product | null> {
 	const [product] = await read(tx, at, eq(products.slug, slug));
 	return product ?? null;
+}
+
+/** How slugs are written. Anything else in an address is no product. */
+const slugs = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+/**
+ * A product and up to 4 others from its category, or null. `locale` is the language the names
+ * are sorted in.
+ */
+export async function productPage(tx: TenantTx, slug: string, at: At, locale: string) {
+	// Also keeps a NUL character, which stops PostgreSQL, out of the query.
+	if (!slugs.test(slug)) return null;
+	const product = await productBySlug(tx, slug, at);
+	if (!product) return null;
+	const sameCategory = await productsInCategory(tx, product.category.slug, at);
+	return { product, related: relatedProducts(sameCategory, product.id, locale) };
 }
 
 /** Active products that have a price in the branch, by name. */
