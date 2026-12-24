@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { m } from '#lib/paraglide/messages.js';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
 </script>
 
-<h1 class="p-8 text-3xl font-bold">{m.welcome()}</h1>
+<h1 class="p-8 text-3xl font-bold">{data.storeName}</h1>

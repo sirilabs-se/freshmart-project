@@ -1,8 +1,13 @@
 {
 	"$schema": "https://inlang.com/schema/inlang-message-format",
-	"welcome": "Welcome",
 	"close": "Close",
 	"close_message": "Close message",
 	"show_password": "Show password",
-	"hide_password": "Hide password"
+	"hide_password": "Hide password",
+	"not_found_title": "Page not found",
+	"not_found_text": "Check the address and try again.",
+	"store_closed_title": "Closed",
+	"store_closed_text": "This store is closed for now.",
+	"error_title": "Something went wrong",
+	"platform_title": "Platform administration"
 }

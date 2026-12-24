@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
+import { testEnv } from './tests/db/env.ts';
 
-const port = 4173;
+export const port = 4173;
 const origin = `http://localhost:${port}`;
 
 export default defineConfig({
@@ -8,13 +9,27 @@ export default defineConfig({
 	forbidOnly: !!process.env.CI,
 	retries: 0,
 	reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
-	use: { baseURL: origin, trace: 'retain-on-failure' },
+	globalSetup: './tests/browser/global-setup.ts',
+	use: {
+		baseURL: origin,
+		trace: 'retain-on-failure',
+		// The built app reads the protocol from this header, as behind a proxy (README).
+		extraHTTPHeaders: { 'x-forwarded-proto': 'http' }
+	},
 	projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
-	// The tests run against the built app, as it runs in production.
+	// The tests run against the built app, as it runs in production, on the test database.
+	// The server starts before globalSetup; it connects only at the first store request.
 	webServer: {
 		command: 'npm run build && node build',
-		url: origin,
-		env: { PORT: String(port), ORIGIN: origin, DEV_PAGES: 'true' },
+		// A page that needs no database, so the server counts as started before the database is built.
+		url: `${origin}/dev/components`,
+		env: {
+			PORT: String(port),
+			DEV_PAGES: 'true',
+			PLATFORM_DOMAIN: 'localhost',
+			PROTOCOL_HEADER: 'x-forwarded-proto',
+			DATABASE_APP_URL: testEnv.DATABASE_APP_URL ?? ''
+		},
 		reuseExistingServer: false,
 		timeout: 120_000
 	}
