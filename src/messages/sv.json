@@ -111,5 +111,22 @@
 	"allergen_sesame": "Sesamfrön",
 	"allergen_sulphites": "Svaveldioxid och sulfit",
 	"allergen_lupin": "Lupin",
-	"allergen_molluscs": "Blötdjur"
+	"allergen_molluscs": "Blötdjur",
+	"email_confirm_subject": "Bekräfta din e-postadress hos {store}",
+	"email_confirm_text": "Bekräfta din e-postadress för att börja använda ditt konto hos {store}.",
+	"email_confirm_link": "Bekräfta din adress",
+	"email_confirm_ignore": "Om du inte har begärt detta kan du bortse från mejlet.",
+	"dev_messages": "Meddelanden",
+	"dev_messages_add": "Lägg till ett testmeddelande",
+	"dev_messages_no_store": "Det finns ingen exempelbutik. Kör npm run db:sample först.",
+	"dev_messages_none": "Inga meddelanden än.",
+	"dev_messages_store": "Butik",
+	"dev_messages_channel": "Kanal",
+	"dev_messages_recipient": "Mottagare",
+	"dev_messages_status": "Status",
+	"dev_messages_attempts": "Försök",
+	"dev_messages_time": "Tillagt",
+	"dev_messages_error": "Senaste fel",
+	"dev_messages_html": "HTML-version",
+	"dev_messages_removed": "Texten sparas inte."
 }

@@ -8,6 +8,7 @@ import {
 	categories,
 	contentPages,
 	deliveryAreas,
+	notifications,
 	priceHistory,
 	products,
 	tenantDomains,
@@ -75,6 +76,17 @@ export async function addStore(platform: pg.Pool, label: string): Promise<TestSt
 			priceOre: 100,
 			validFrom: new Date('2025-01-01T00:00:00Z'),
 			validTo: new Date('2025-02-01T00:00:00Z')
+		});
+		// A message that is already sent, so that no worker takes it.
+		await tx.insert(notifications).values({
+			tenantId: tenant.id,
+			channel: 'email',
+			template: 'confirm-address',
+			recipient: 'someone@example.com',
+			payload: { link: 'https://example.com/' },
+			locale: 'sv',
+			status: 'sent',
+			sentAt: new Date()
 		});
 		return {
 			categoryId: category.id,

@@ -70,6 +70,12 @@ const tenantTables: TenantTable[] = [
 		newRow: (s) =>
 			sql`(tenant_id, branch_product_id, price_ore, valid_from, valid_to) values (${s.tenantId}, ${s.branchProductId}, 100, '2024-01-01', '2024-02-01')`,
 		change: sql`price_ore = 1`
+	},
+	{
+		name: 'notifications',
+		newRow: (s) =>
+			sql`(tenant_id, channel, template, recipient, payload, locale) values (${s.tenantId}, 'email', 'confirm-address', 'new@example.com', '{}', 'sv')`,
+		change: sql`recipient = 'changed@example.com'`
 	}
 ];
 

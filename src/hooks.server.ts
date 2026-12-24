@@ -1,6 +1,14 @@
 import type { RequestEvent } from '@sveltejs/kit';
-import { sequence, type Handle } from '@sveltejs/kit/hooks';
-import { DEV_PAGES, PLATFORM_DOMAIN } from '$app/env/private';
+import { sequence, type Handle, type ServerInit } from '@sveltejs/kit/hooks';
+import { building } from '$app/env';
+import {
+	DATABASE_PLATFORM_URL,
+	DEV_PAGES,
+	EMAIL_FROM,
+	EMAIL_PROVIDER,
+	PLATFORM_DOMAIN,
+	SMTP_URL
+} from '$app/env/private';
 import { chosenLocale, strategyName } from '#lib/locale.ts';
 import { m } from '#lib/paraglide/messages.js';
 import {
@@ -11,6 +19,7 @@ import {
 } from '#lib/paraglide/runtime.js';
 import { paraglideMiddleware } from '#lib/paraglide/server.js';
 import { withoutEndSlash } from '#lib/server/same-site-path.ts';
+import { startOutbox } from '#lib/server/notifications/index.ts';
 import { findStore, hostPlace, normalizeHostname } from '#lib/server/modules/tenancy/index.ts';
 import plainPageTemplate from './plain-page.html?raw';
 
@@ -106,3 +115,14 @@ const handleParaglide: Handle = async ({ event, resolve }) => {
 };
 
 export const handle = sequence(handleStore, handleParaglide);
+
+/** Starts the notification worker with the app, never during the build. */
+export const init: ServerInit = () => {
+	if (building) return;
+	startOutbox({
+		databaseUrl: DATABASE_PLATFORM_URL,
+		provider: EMAIL_PROVIDER,
+		smtpUrl: SMTP_URL,
+		from: EMAIL_FROM
+	});
+};

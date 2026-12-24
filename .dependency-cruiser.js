@@ -52,6 +52,14 @@ export default {
 			to: { path: ['^node_modules/(@types/)?pg/', '^node_modules/drizzle-orm/node-postgres/'] }
 		},
 		{
+			name: 'platform-pool-only-for-the-worker',
+			comment:
+				'The pool as fm_platform sees every store: only the notification worker uses it (tests excepted).',
+			severity: 'error',
+			from: { path: '^src/', pathNot: ['^src/lib/server/notifications/', '\\.test\\.ts$'] },
+			to: { path: '^src/lib/server/db/platform-pool\\.ts$' }
+		},
+		{
 			name: 'no-unresolvable-imports',
 			comment: 'An import that cannot be found would hide it from the other rules.',
 			severity: 'error',

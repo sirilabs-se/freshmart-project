@@ -390,3 +390,26 @@ for (const javaScriptEnabled of [true, false]) {
 		});
 	});
 }
+
+test('/dev/messages shows a test message, which the worker sends', async ({ page }) => {
+	await page.goto(at('localhost', '/dev/messages'));
+	await page.getByRole('button', { name: 'Lägg till ett testmeddelande' }).click();
+	// The page shows every store's messages, and other test files add stores meanwhile, each
+	// with a message of its own: find this test's by its recipient.
+	const message = page.getByRole('article').filter({ hasText: 'test@example.com' });
+	await expect(message.getByRole('heading')).toHaveText('Bekräfta din e-postadress hos FreshMart');
+	const link = message.getByRole('link', { name: /verify-email/ });
+	await expect(link).toHaveAttribute('href', at(freshmart, '/verify-email?token=test'));
+	await expect(message.locator('iframe')).toHaveAttribute('sandbox', '');
+	await expect(
+		message.locator('iframe').contentFrame().getByRole('link', { name: 'Bekräfta din adress' })
+	).toBeVisible();
+
+	// The worker looks every 5 seconds, also after the tests rebuilt the database.
+	await expect(async () => {
+		await page.goto(at('localhost', '/dev/messages'));
+		await expect(message.getByRole('definition').filter({ hasText: /^sent$/ })).toBeVisible({
+			timeout: 500
+		});
+	}).toPass({ timeout: 20_000 });
+});

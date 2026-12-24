@@ -111,5 +111,22 @@
 	"allergen_sesame": "Sesame seeds",
 	"allergen_sulphites": "Sulphur dioxide and sulphites",
 	"allergen_lupin": "Lupin",
-	"allergen_molluscs": "Molluscs"
+	"allergen_molluscs": "Molluscs",
+	"email_confirm_subject": "Confirm your address at {store}",
+	"email_confirm_text": "Confirm your email address to start using your account at {store}.",
+	"email_confirm_link": "Confirm your address",
+	"email_confirm_ignore": "If you did not ask for this, you can ignore this email.",
+	"dev_messages": "Messages",
+	"dev_messages_add": "Add a test message",
+	"dev_messages_no_store": "There is no sample store. Run npm run db:sample first.",
+	"dev_messages_none": "No messages yet.",
+	"dev_messages_store": "Store",
+	"dev_messages_channel": "Channel",
+	"dev_messages_recipient": "Recipient",
+	"dev_messages_status": "Status",
+	"dev_messages_attempts": "Attempts",
+	"dev_messages_time": "Added",
+	"dev_messages_error": "Last error",
+	"dev_messages_html": "HTML version",
+	"dev_messages_removed": "The text is not kept."
 }

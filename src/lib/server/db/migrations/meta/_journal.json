@@ -36,6 +36,13 @@
       "when": 1798116005686,
       "tag": "0004_content-pages",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798129608214,
+      "tag": "0005_outbox",
+      "breakpoints": true
     }
   ]
 }
