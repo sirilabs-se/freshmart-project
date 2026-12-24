@@ -9,4 +9,4 @@
 	<title>{m.home_title()} | {data.shop.name}</title>
 </svelte:head>
 
-<h1 class="shell py-10 text-3xl font-bold wrap-anywhere">{data.shop.name}</h1>
+<data.template.Home shop={data.shop} content={data.content} />

@@ -29,8 +29,10 @@ This is the overview: all tasks, in build order, one pull request each. When a t
   Done when: the two sample stores run side by side and look different with no change in code, and nothing flashes in the wrong colour on load.
 - **2.3b Content pages.** `content_pages` and its five public pages, with sample texts, and their footer links.
   Done when: every footer link leads to a page, in each sample store.
-- **2.4 Home, category and search pages,** with filters in the address and suggestions. Left for later: the first-order block (4.2), sorting by popularity (4.3; sort by name until then) and "Order again" (4.6).
-  Done when: they work without JavaScript, except suggestions.
+- **2.4 Home and category pages,** with filters in the address. Left for later: the first-order block (4.2), sorting by popularity (4.3; sort by name until then) and "Order again" (4.6).
+  Done when: they work without JavaScript.
+- **2.4b Search,** `/search` and suggestions.
+  Done when: search works without JavaScript; suggestions need it.
 - **2.5 Product page,** with allergens, structured data and share image. (CAT-4 to CAT-6)
   Done when: every fact in CAT-4 is shown, an unavailable product cannot be added, an unknown address gives the store's 404, and a structured-data test passes.
 

@@ -62,6 +62,24 @@ export async function weeklyDeals(tx: TenantTx, at: At) {
 	return withOffer.filter((product) => product.offer);
 }
 
+/** What the start page shows: the featured products, and those on offer. */
+export async function homeProducts(tx: TenantTx, at: At) {
+	const found = await read(
+		tx,
+		at,
+		or(
+			eq(products.isFeatured, true),
+			isNotNull(branchProducts.offerPriceOre),
+			eq(products.isOrganic, true)
+		)!
+	);
+	return {
+		featured: found.filter((product) => product.isFeatured),
+		deals: found.filter((product) => product.offer),
+		organic: found.filter((product) => product.isOrganic)
+	};
+}
+
 /** One active product, or null. */
 export async function productBySlug(tx: TenantTx, slug: string, at: At): Promise<Product | null> {
 	const [product] = await read(tx, at, eq(products.slug, slug));

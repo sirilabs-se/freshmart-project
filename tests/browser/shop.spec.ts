@@ -235,7 +235,7 @@ test.describe('at 360 px', () => {
 
 			test('nothing scrolls sideways, also with long texts', async ({ page }) => {
 				for (const host of [freshmart, akes, `${long.slug}.localhost`]) {
-					for (const path of ['/', '/terms', '/delivery', '/contact']) {
+					for (const path of ['/', '/terms', '/delivery', '/contact', '/c/goods', '/c/organic']) {
 						await page.goto(at(host, path));
 						expect(await overflow(page), `${host}${path}`).toBe(0);
 					}
@@ -352,3 +352,28 @@ test('a slash at the end redirects only inside a store, and never to another sit
 	expect(unknown.headers.location).toBeUndefined();
 	expect(unknown.body).toBe((await request('nobody.localhost')).body);
 });
+
+for (const javaScriptEnabled of [true, false]) {
+	test.describe(`the sample stores' products, JavaScript ${javaScriptEnabled ? 'on' : 'off'}`, () => {
+		test.use({ javaScriptEnabled });
+
+		test('are on the home and category pages in both languages', async ({ page, context }) => {
+			for (const [host, category, locale, heading] of [
+				[freshmart, 'produce', 'en', 'Shop by category'],
+				[freshmart, 'produce', 'sv', 'Handla efter kategori'],
+				[akes, 'gront', 'sv', 'Handla efter kategori'],
+				[akes, 'gront', 'en', 'Shop by category']
+			]) {
+				await context.addCookies([{ name: 'PARAGLIDE_LOCALE', value: locale, url: at(host) }]);
+				await page.goto(at(host));
+				await expect(page.getByRole('heading', { name: heading })).toBeVisible();
+				expect(await page.getByRole('article').count()).toBeGreaterThan(0);
+
+				const response = await page.goto(at(host, `/c/${category}`));
+				expect(response?.status()).toBe(200);
+				const card = page.getByRole('article').first();
+				await expect(card.getByRole('heading').getByRole('link')).toHaveAttribute('href', /p\//);
+			}
+		});
+	});
+}

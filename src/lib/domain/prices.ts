@@ -137,3 +137,14 @@ export function comparisonPrice(
 		per: netUnit === 'g' ? 'kg' : 'l'
 	};
 }
+
+/**
+ * The saving in whole percent from the price before an offer, never rounded up. Null below 1%.
+ */
+export function savingPercent(priceOre: number, beforeOre: number): number | null {
+	assertOre(priceOre, 'price');
+	assertOre(beforeOre, 'price before');
+	if (beforeOre <= priceOre) return null;
+	const percent = divide((beforeOre - priceOre) * 100, beforeOre, 'down');
+	return percent >= 1 ? percent : null;
+}

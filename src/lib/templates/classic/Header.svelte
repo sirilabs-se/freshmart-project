@@ -36,7 +36,7 @@
 
 {#snippet categories(className: string)}
 	{#each links as link (link.slug)}
-		{const href = $derived(resolve('/(shop)/[...path]', { path: `c/${link.slug}` }))}
+		{const href = $derived(resolve('/(shop)/c/[category]', { category: link.slug }))}
 		<li class="min-w-0">
 			<a
 				{href}

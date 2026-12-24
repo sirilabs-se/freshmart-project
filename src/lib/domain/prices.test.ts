@@ -4,6 +4,7 @@ import {
 	currentPrice,
 	offerToShow,
 	priceBeforeOffer,
+	savingPercent,
 	pricePeriods,
 	startOfShopDay,
 	type PricePeriod,
@@ -198,5 +199,16 @@ describe('the comparison price', () => {
 		expect(comparisonPrice(1000, 330, 'ml')).toEqual({ amountOre: 3030, per: 'l' });
 		expect(comparisonPrice(1001, 2, 'piece')).toEqual({ amountOre: 501, per: 'piece' });
 		expect(() => comparisonPrice(1000, 0, 'g')).toThrow(RangeError);
+	});
+});
+
+describe('savingPercent', () => {
+	it('is never rounded up, and nothing below one percent', () => {
+		expect(savingPercent(8000, 10000)).toBe(20);
+		expect(savingPercent(3990, 4990)).toBe(20);
+		expect(savingPercent(8001, 10000)).toBe(19);
+		expect(savingPercent(9901, 10000)).toBeNull();
+		expect(savingPercent(9900, 10000)).toBe(1);
+		expect(savingPercent(100, 100)).toBeNull();
 	});
 });
