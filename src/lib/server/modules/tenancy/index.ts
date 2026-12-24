@@ -1,0 +1,9 @@
+// The tenancy module: stores, domains, settings, branches and delivery areas.
+import { readPlatform, withTenant } from '#lib/server/db/index.ts';
+import { createFindStore } from './find-store.ts';
+
+export type { Store } from './find-store.ts';
+export { hostPlace, normalizeHostname } from './hostname.ts';
+
+/** The store for a hostname, or null. Answers are kept for 60 seconds, "not found" included. */
+export const findStore = createFindStore({ readPlatform, withTenant });

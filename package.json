@@ -27,7 +27,7 @@
 		"lint:architecture": "depcruise src scripts tests --config .dependency-cruiser.js && node scripts/check-colours.ts",
 		"test:unit": "vitest run --project unit",
 		"test:db": "node tests/db/check-running.ts && vitest run --project db",
-		"test:browser": "playwright test",
+		"test:browser": "node tests/db/check-running.ts && playwright test",
 		"test": "npm run test:unit && npm run test:db && npm run test:browser"
 	},
 	"devDependencies": {

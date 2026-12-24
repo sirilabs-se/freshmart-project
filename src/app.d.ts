@@ -3,7 +3,15 @@
 declare global {
 	namespace App {
 		// interface Error {}
-		// interface Locals {}
+		interface Locals {
+			/** The store of the request's hostname. Not set on platform admin or the /dev pages. */
+			store?: {
+				id: string;
+				slug: string;
+				name: string;
+				defaultLocale: 'sv' | 'en';
+			};
+		}
 		// interface PageData {}
 		// interface PageState {}
 		// interface Platform {}

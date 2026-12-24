@@ -1,8 +1,13 @@
 {
 	"$schema": "https://inlang.com/schema/inlang-message-format",
-	"welcome": "Välkommen",
 	"close": "Stäng",
 	"close_message": "Stäng meddelandet",
 	"show_password": "Visa lösenord",
-	"hide_password": "Dölj lösenord"
+	"hide_password": "Dölj lösenord",
+	"not_found_title": "Sidan finns inte",
+	"not_found_text": "Kontrollera adressen och försök igen.",
+	"store_closed_title": "Stängt",
+	"store_closed_text": "Butiken har stängt för tillfället.",
+	"error_title": "Något gick fel",
+	"platform_title": "Plattformsadministration"
 }

@@ -23,7 +23,7 @@ A platform where grocers each run their own branded online store. Customers pay 
 | Command | Does |
 | --- | --- |
 | `npm install` | Installs packages and turns on the commit hook |
-| `npm run dev` | Starts the app on http://localhost:5173. With `DEV_PAGES=true` (as in `.env.example`), `/dev/components` shows the shared components |
+| `npm run dev` | Starts the app on http://localhost:5173. A store is at `<slug>.localhost:5173`, platform admin at `admin.localhost:5173`. With `DEV_PAGES=true` (as in `.env.example`), `/dev/components` shows the shared components on every hostname |
 | `npm run build` | Builds the app into `build/`; start it with `node build` |
 | `npm run check` | Generates the message code, then type-checks |
 | `npm run lint` | Prettier check and ESLint |
@@ -31,7 +31,7 @@ A platform where grocers each run their own branded online store. Customers pay 
 | `npm run lint:architecture` | Module, import and colour rules (`dependency-cruiser`, `scripts/check-colours.ts`) |
 | `npm run test:unit` | Unit tests (`*.test.ts`); no database |
 | `npm run test:db` | Integration tests (`*.db.test.ts`) on a fresh `freshmart_test` database |
-| `npm run test:browser` | Browser tests (`tests/browser/`) against the built app |
+| `npm run test:browser` | Browser tests (`tests/browser/`) against the built app, on a fresh `freshmart_test` database |
 | `npm run test` | All three kinds of test |
 | `npm run verify` | Runs every check: `check`, `lint`, `lint:architecture`, then `test`. Needs the database running and Chromium installed (`npx playwright install chromium`) |
 | `npm run db:setup` | Starts the local database, creates the roles and the database, runs the migrations. Safe to run again |
