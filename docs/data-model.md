@@ -50,7 +50,7 @@ erDiagram
 | `tenant_domains` | `tenant_id`, `hostname` unique and in lower case, `is_primary` (at most one per store, and only once `verified_at` is set), `verified_at` |
 | `platform_admins` | `email` unique, `password_hash` |
 | `platform_sessions` | `admin_id`, `token_hash`, `expires_at` |
-| `vat_rates` | `vat_class` (`food`, `standard`), `percent`, `valid_from`, `valid_to` |
+| `vat_rates` | `vat_class` (`food`, `standard`), `percent` (whole number), `valid_from`, `valid_to`: dates, both included, an empty `valid_to` means until further notice. An exclusion constraint stops two rates for the same class and day. Rates change through migrations; both app roles only read them |
 | `rate_limits` | `key_hash`, `window_start`, `count`. An unlogged table: it survives a normal restart, but PostgreSQL empties it after a crash, which is acceptable. The key is a hash of store, action and IP, account or phone |
 
 Task 1.1 makes `tenants` and `tenant_domains`; `vat_rates` comes in 2.1, `rate_limits` in 3.2, and `platform_admins` and `platform_sessions` in 7.1.
@@ -113,11 +113,15 @@ One email has one account per store. `role` decides what it may do, and staff ca
 
 ## Calculations
 
-All of these are pure functions with unit tests, used by the cart, the checkout, the orders and the admin.
+All of these are pure functions with unit tests in `src/lib/domain/`, used by the cart, the checkout, the orders and the admin. They get everything as arguments, the date included, and never read the clock, the database or a setting. Dates use `Temporal`, which not every browser has, so this code runs on the server only.
 
-**Current price.** The offer price if today is within `offer_from`–`offer_to`, otherwise `price_ore`.
+Amounts are whole öre, 0 or more; anything else is an error. All rounding is done by one function, with integers only, and rounds half up (the discount split is the one place that rounds down).
 
-**Price before the offer.** The lowest price in `price_history` during the 30 days before the offer began. If that is not higher than the offer price, show no offer.
+**Current price.** The offer price if today is within `offer_from`–`offer_to`, otherwise `price_ore`. The offer has dates, not times: both are included, and are days in Europe/Stockholm. An offer price that is not below `price_ore` is ignored.
+
+**Price before the offer.** The lowest price that applied at any moment in the 30 days before `offer_from` began, from `price_history`. They are calendar days in Europe/Stockholm, and a period that only partly falls in them counts. If no price applied then, or it is not higher than the offer price, the customer still pays the offer price, but it is not shown as an offer.
+
+If the offer price is lowered while the offer runs, `offer_from` stays, so the price before the first cut is shown. A new offer straight after another counts as a new one: its 30 days include the first offer's price. This never promises too much.
 
 `price_history` is complete only if every price change writes it. Saving a price or an offer therefore also writes the future rows for the offer's start and end. When a price or offer is changed or ended early, one transaction does all of this:
 
@@ -126,23 +130,25 @@ All of these are pure functions with unit tests, used by the cart, the checkout,
 3. End the row that applies now, and start a new one if the price changes now.
 4. Write the new future rows.
 
+The current and future rows are worked out from the price, the offer and the current moment, without gaps or overlaps; neighbouring periods with the same price become one.
+
 Rows for the past are never changed. Periods for one product must not overlap; an exclusion constraint enforces it (it needs the `btree_gist` extension).
 
-**Comparison price.** `price / net_quantity`, shown per kg, litre or piece.
+**Comparison price.** The current price divided by `net_quantity`, per kg, litre or piece, rounded to whole öre. The result is an amount and a unit, not a text.
 
 **Totals**
 1. `subtotal` = sum of unit price × quantity
 2. `discount` = `round(subtotal × percent / 100)`
-3. `delivery` = 0 if `subtotal ≥ free_delivery_from`, otherwise the fee
+3. `delivery` = 0 if the cart is empty or `subtotal ≥ free_delivery_from`, otherwise the fee. An empty `free_delivery_from` means delivery is never free. The amount still missing for free delivery is returned too
 4. `total = subtotal − discount + delivery`
 
 When staff remove products, steps 1, 2 and 4 run again with the order's saved percentage. The delivery fee stays as it was, so the customer never pays more.
 
-**VAT.** Split the discount over the VAT rates in proportion to their subtotals, giving the rounding remainder to the largest. For each rate, VAT = `round(amount × percent / (100 + percent))`. The delivery fee uses `standard` until the accountant has answered.
+**VAT.** One line per percentage, with the amount and the VAT in it. Split the discount over the percentages in proportion to their subtotals, rounding each share down and giving what is left to the largest (the higher percentage if two are equal). Then add the delivery fee at the `standard` rate, until the accountant has answered. For each line, VAT = `round(amount × percent / (100 + percent))`. A class without a rate on the delivery date is an error, never 0%.
 
 The rate that counts is the one on the day of delivery ([VAT Act](https://data.riksdagen.se/dokument/sfs-2023-200.text), chapter 7, section 4) †. VAT is worked out when the order is placed, and again when it is marked as delivered. Prices include VAT, so the customer pays the same; only the VAT part changes. `order_items.vat_percent` and `orders.vat_lines` are therefore final only when the order is delivered. The final receipt shows them. Online payment later changes this: for payment in advance, the day of payment counts (section 7).
 
-**Cash.** Round `total` to the nearest 100 öre.
+**Cash.** Round `total` to the nearest 100 öre, with 50 öre up. Both the exact and the rounded amount are kept.
 
 **First order.** A "first order only" code is refused if the store has an order that was not cancelled, placed either by this account or by a guest with the same email. It is checked when the code is added and again when the order is placed. Order emails are emptied after 12 months, so after that an earlier guest order no longer counts. This is accepted.
 

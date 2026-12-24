@@ -1,2 +1,3 @@
 // Every table, one file per module. Drizzle Kit reads this file (drizzle.config.ts).
 export * from './tenancy.ts';
+export * from './platform.ts';
