@@ -62,7 +62,7 @@ The app role may only read `tenants`, `tenant_domains` and `vat_rates`, may read
 | Table (all **T**) | Main columns |
 | --- | --- |
 | `tenant_settings` | One row per store, with `tenant_id` as its key. `template` (default `classic`), `tagline`, `logo_key`, `favicon_key`, `brand_color` and `accent_color` (`#rrggbb` in lower case; empty means the template's colours), `default_locale` (`sv` or `en`), `order_prefix` (1 to 5 capital letters), `next_order_number` (from 1). Contact details: `legal_name`, `org_number`, `contact_email`, `contact_phone`, `contact_address`. Social links: `facebook_url`, `instagram_url`, `x_url`. Contact details and social links may be empty. `legal_name` and `org_number` are there because a web shop must show who runs it † |
-| `content_pages` | `slug` (`terms`, `privacy`, `delivery`, `returns`, `contact`), `locale`, `body` (Markdown) |
+| `content_pages` | `slug` (`terms`, `privacy`, `delivery`, `returns`, `contact`), `locale` (`sv` or `en`), `body` (Markdown, not empty, at most 50,000 characters). Unique `(tenant_id, slug, locale)` |
 | `branches` | `name`, `is_default` (at most one per store), `delivery_fee_ore` (0 or more), `free_delivery_from_ore` (0 or more; empty means delivery is never free), `delivery_text`, `opening_hours` (plain text) |
 | `delivery_areas` | `branch_id`, `postcode_prefix` (2 to 5 digits, unique per branch) |
 

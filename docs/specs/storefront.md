@@ -25,6 +25,7 @@ Filters and sorting are kept in the address, so a filtered page can be shared.
 - Store name, tagline, logo, colours, opening hours, free-delivery limit, contact details and social links come from the store's settings. "FreshMart", "Stockholm" and "Fresh • Organic • Local" are only sample data.
 - Hide a social link the store has not filled in, and any other part it has left empty.
 - The footer also shows the legal name and organisation number, and a choice between "Svenska" and "English" (not in the design). Without a choice, the store's default language applies.
+- A content page without a text is a 404 and has no footer link. `/contact` also shows the contact details, and works from them alone.
 - Amounts are written `39,90 kr` in Swedish and `39.90 SEK` in English.
 - Remove the footer links to FAQ, help centre and cookie policy, and "Need help?" on the sign-in pages. Link to `/contact` instead. The shop uses only necessary cookies; say so on the privacy page.
 - Remove "Premium member".

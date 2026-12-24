@@ -1,7 +1,12 @@
 import { error } from '@sveltejs/kit';
+import { getLocale } from '#lib/paraglide/runtime.js';
 import { withTenant } from '#lib/server/db/index.ts';
 import { listCategories } from '#lib/server/modules/catalogue/index.ts';
-import { defaultBranch, storeSettings } from '#lib/server/modules/tenancy/index.ts';
+import {
+	contentPageList,
+	defaultBranch,
+	storeSettings
+} from '#lib/server/modules/tenancy/index.ts';
 import type { LayoutServerLoad } from './$types';
 
 /** What the header, menu and footer show. */
@@ -9,11 +14,17 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 	const store = locals.store;
 	if (!store) error(404);
 
-	const { settings, branch, categories } = await withTenant(store.id, async (tx) => ({
+	const locale = getLocale();
+	const { settings, branch, categories, texts } = await withTenant(store.id, async (tx) => ({
 		settings: await storeSettings(tx),
 		branch: await defaultBranch(tx),
-		categories: await listCategories(tx)
+		categories: await listCategories(tx),
+		texts: await contentPageList(tx, locale)
 	}));
+	// The contact page also works without a text, from the contact details.
+	const pages = new Set(texts.map(({ slug }) => slug));
+	if (settings?.contactEmail || settings?.contactPhone || settings?.contactAddress)
+		pages.add('contact');
 
 	return {
 		templateName: settings?.template ?? 'classic',
@@ -35,7 +46,8 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 			deliveryText: branch?.deliveryText ?? null,
 			freeDeliveryFromOre: branch?.freeDeliveryFromOre ?? null,
 			categories: categories.map(({ slug, name }) => ({ slug, name })),
-			year: new Date().getFullYear()
+			year: new Date().getFullYear(),
+			pages: [...pages]
 		}
 	};
 };

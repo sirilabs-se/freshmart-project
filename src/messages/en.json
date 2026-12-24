@@ -27,5 +27,11 @@
 	"home_title": "Home",
 	"go_home": "Start page",
 	"copyright": "© {year} {name}. All rights reserved.",
-	"org_number": "Organisation number {number}"
+	"org_number": "Organisation number {number}",
+	"customer_service": "Customer service",
+	"page_contact": "Contact us",
+	"page_delivery": "Delivery",
+	"page_returns": "Returns",
+	"page_privacy": "Privacy policy",
+	"page_terms": "Terms of service"
 }

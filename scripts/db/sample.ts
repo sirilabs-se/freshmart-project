@@ -5,11 +5,18 @@
 import { and, eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
-import { branches, deliveryAreas, tenantSettings, tenants } from '#lib/server/db/schema/index.ts';
+import {
+	branches,
+	contentPages,
+	deliveryAreas,
+	tenantSettings,
+	tenants
+} from '#lib/server/db/schema/index.ts';
 import { nonLocalProblem } from './local.ts';
 import { databaseReason } from './reason.ts';
 import { addSampleCatalogue } from './sample-catalogue.ts';
 import { sampleCatalogues } from './sample-data/catalogue.ts';
+import { samplePages } from './sample-data/pages.ts';
 import { sampleStores } from './sample-data/stores.ts';
 
 export type SampledStore = { slug: string; name: string; tenantId: string };
@@ -75,6 +82,16 @@ export async function addSampleStores(
 						}))
 					)
 					.onConflictDoNothing();
+
+				for (const page of samplePages[sample.slug]) {
+					await tx
+						.insert(contentPages)
+						.values({ tenantId: tenant.id, ...page })
+						.onConflictDoUpdate({
+							target: [contentPages.tenantId, contentPages.slug, contentPages.locale],
+							set: { body: page.body }
+						});
+				}
 
 				await addSampleCatalogue(
 					tx,

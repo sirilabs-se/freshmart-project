@@ -27,6 +27,7 @@ Versions are the latest on 23 December 2026. Pin exact versions in the lock file
 | Styles | Tailwind CSS 4.3 |
 | Database | PostgreSQL 18, Drizzle ORM 0.45, `pg` 8 driver |
 | Validation | Zod 4 |
+| Markdown | `markdown-it` 15 |
 | Passwords | Argon2id, `@node-rs/argon2` |
 | Images | `sharp`, S3-compatible storage; a local folder in development |
 | Translations | Paraglide 3 |
@@ -106,6 +107,8 @@ Toasts are kept in a Svelte context set up in the root layout, never in module s
 
 **Colours.** `domain/brand-colours.ts` works out all `brand`, `offer`, `page` and `tile` shades from the store's two colours, adjusting them until every text reaches WCAG AA, and refuses a colour that cannot get there (the shop then uses the template's own). The `(shop)` layout writes them on `:root` in the page's `<head>`, and draws the favicon in the store's colour. `/platform` and `/dev` keep the default theme.
 
+**Content pages.** `/terms`, `/privacy`, `/delivery`, `/returns` and `/contact` show the store's own text, in the page's language or else the store's. `server/markdown.ts` renders it on the server, with raw HTML and images off and only safe links. A page without a text is a 404 and has no footer link; `/contact` also works from the contact details alone.
+
 **Language.** The visitor's choice (the cookie `PARAGLIDE_LOCALE`), otherwise the store's default language. One custom Paraglide strategy does this: on the server in `hooks.server.ts`, in the browser in `hooks.client.ts`, which reads the default from `<html data-default-locale>`. Only the choice in the footer sets the cookie, through `POST /language`. Amounts are written by `domain/format-amount.ts`.
 
 Swapping `lib/ui/` and `lib/templates/` must not require a change in server code, load functions, form actions or logic tests. The rules are in [RULES.md](agents/RULES.md).
@@ -118,13 +121,14 @@ Swapping `lib/ui/` and `lib/templates/` must not require a change in server code
    3. A suspended store gets the closed page with status 503, on every address.
    4. If the store has a primary domain, its other hostnames redirect there with 308, keeping path and query. Browsers may keep the redirect for an hour (`Cache-Control: max-age=3600`).
    5. A store hostname can never reach `/platform`: a plain 404, decided by `event.route.id`.
-   6. `event.locals.store` gets the store's id, slug, name and default language.
+   6. An address with a slash at the end redirects with 308 to the one without it, always on the same site. The shop's routes set `trailingSlash = 'ignore'`, so SvelteKit does not redirect before this step.
+   7. `event.locals.store` gets the store's id, slug, name and default language.
 2. The session cookie is looked up **inside that store**, so a cookie from one store is worthless in another.
 3. `/admin` needs the role `staff` or `owner`. Check in `handle` by `event.route.id`, not by path, and again in each module function that changes data.
 
 The hostname lookup is kept in memory for 60 seconds, "not found" included, for at most 1000 hostnames. A database error is never kept. So a store that is opened again, or a new domain, works within a minute.
 
-The plain 404 and the closed page share one small template, `src/plain-page.html`, which `handle` fills in and sends itself, because `error()` in `handle` drops headers. They name no store and not the platform, have no logo or favicon, take their texts from the message files with the right `lang`, and are sent with `Cache-Control: no-store`. `src/error.html`, which SvelteKit shows when everything else fails (for example with the database down), names nobody either. The closed page is in the store's language. An unknown address inside a store is caught by `routes/(shop)/[...path]`, which shows the template's 404 page with header and footer; its `trailingSlash = 'ignore'` lets `handle` decide before any redirect.
+The plain 404 and the closed page share one small template, `src/plain-page.html`, which `handle` fills in and sends itself, because `error()` in `handle` drops headers. They name no store and not the platform, have no logo or favicon, take their texts from the message files with the right `lang`, and are sent with `Cache-Control: no-store`. `src/error.html`, which SvelteKit shows when everything else fails (for example with the database down), names nobody either. The closed page is in the store's language. An unknown address inside a store is caught by `routes/(shop)/[...path]`, which shows the template's 404 page with header and footer.
 
 Pages under `/dev` work on every hostname when `DEV_PAGES` is on, because they need no store and no database.
 

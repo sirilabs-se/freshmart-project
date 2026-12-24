@@ -144,3 +144,30 @@ export const deliveryAreas = pgTable(
 		...tenantPolicies()
 	]
 );
+
+/** One Markdown text per store, page and language. */
+export const contentPages = pgTable(
+	'content_pages',
+	{
+		id: id(),
+		tenantId: tenantId(),
+		slug: text('slug').notNull(),
+		locale: text('locale').notNull(),
+		body: text('body').notNull()
+	},
+	(t) => [
+		unique('content_pages_tenant_id_id_unique').on(t.tenantId, t.id),
+		unique('content_pages_slug_locale_unique').on(t.tenantId, t.slug, t.locale),
+		check(
+			'content_pages_slug_check',
+			sql`${t.slug} in ('terms', 'privacy', 'delivery', 'returns', 'contact')`
+		),
+		check('content_pages_locale_check', sql`${t.locale} in ('sv', 'en')`),
+		// Some text that is not white space, and no more than 50,000 characters.
+		check(
+			'content_pages_body_check',
+			sql`${t.body} ~ '[^[:space:]]' and char_length(${t.body}) <= 50000`
+		),
+		...tenantPolicies()
+	]
+);

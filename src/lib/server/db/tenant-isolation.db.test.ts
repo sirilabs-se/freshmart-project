@@ -43,6 +43,12 @@ const tenantTables: TenantTable[] = [
 		change: sql`postcode_prefix = '98'`
 	},
 	{
+		name: 'content_pages',
+		newRow: (s) =>
+			sql`(tenant_id, slug, locale, body) values (${s.tenantId}, 'returns', 'en', 'New')`,
+		change: sql`body = 'changed'`
+	},
+	{
 		name: 'categories',
 		newRow: (s) => sql`(tenant_id, slug, name) values (${s.tenantId}, 'new', 'New')`,
 		change: sql`name = 'changed'`
