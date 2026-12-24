@@ -141,6 +141,10 @@ create policy platform_access on products to fm_platform
 
 With no store set, no rows are visible.
 
+`withTenant()` and the `TenantTx` type are in `src/lib/server/db/`. It uses a pool as `fm_app`, from the setting `DATABASE_APP_URL` (declared in `src/env.ts`; the build does not need it). `TenantTx` is its own type: neither the pool nor a plain Drizzle transaction fits it. The pool is not exported, and only `src/lib/server/db/` may import `pg` or `drizzle-orm/node-postgres` (tests excepted).
+
+The schema is in `src/lib/server/db/schema/`, one file per module. `tenantPolicies()` adds both policies to a **T** table, so nobody writes them by hand. Drizzle Kit generates the policies but not the rest, so **each migration with a new T table gets these lines by hand**: `force row level security` on the table, and its rights (`fm_app`: select, insert, update and delete; `fm_platform`: the same). Platform tables get their rights by hand too. The first such migration also took `connect` and `temporary` on the database away from `public`, and gave `connect` to `fm_app` and `fm_platform`.
+
 | Database role | Used by | Access |
 | --- | --- | --- |
 | `fm_owner` | Migrations only | Owns the tables |
@@ -149,7 +153,7 @@ With no store set, no rows are visible.
 
 The roles and the database are created by `scripts/db/setup.ts`, with names and passwords taken from the `DATABASE_*_URL` addresses. No role is a superuser, has `BYPASSRLS`, or may create roles or databases. `fm_app` and `fm_platform` may use the schema `public` but not create in it; each migration grants them access table by table, with no default privileges. Drizzle keeps its migration table in the schema `drizzle`, which only `fm_owner` can read.
 
-A test reads the database catalogue and fails if a table with `tenant_id` lacks row-level security or either policy.
+A test reads the database catalogue. The platform tables are listed in it by name; it names every other table that has no `tenant_id` or lets it be empty, and every table with `tenant_id` that lacks forced row-level security, either policy with the exact condition, or `tenant_id` first in its unique rules (the primary key `id` excepted) and in its foreign keys to other **T** tables. The only exception is `tenant_domains`.
 
 Caches and file storage must also be split: cache keys and image keys start with the tenant id, and responses that depend on the hostname are never shared between hosts.
 
@@ -175,10 +179,10 @@ Caches and file storage must also be split: cache keys and image keys start with
 | Kind | Files | Runs with |
 | --- | --- | --- |
 | Unit | `*.test.ts` next to the code | `npm run test:unit`; no database |
-| Integration | `*.db.test.ts` next to the code | `npm run test:db`; builds the database `freshmart_test` from nothing and runs all migrations first. Tests connect as `fm_app` or `fm_platform` (`tests/db/connections.ts`); `fm_owner` only prepares data. `freshmart` is never touched, and any host other than `localhost` or `127.0.0.1` is refused |
+| Integration | `*.db.test.ts` next to the code | `npm run test:db`; builds the database `freshmart_test` from nothing and runs all migrations first. Tests connect as `fm_app` or `fm_platform` (`tests/db/connections.ts`) and prepare data as `fm_platform`: with forced row-level security, `fm_owner` cannot write store data. `freshmart` is never touched, and any host other than `localhost` or `127.0.0.1` is refused |
 | Browser | `tests/browser/*.spec.ts` | `npm run test:browser`; Playwright with Chromium against the built app (`node build`) |
 
-Every pull request runs `npm run verify` and a build in GitHub Actions (`.github/workflows/ci.yml`). `verify` is type check, lint, architecture checks and all tests. A branch rule on `main` requires the check `verify` to pass before a merge; the owner turns it on after task 0.3 is merged.
+Every pull request runs `npm run verify` and a build in GitHub Actions (`.github/workflows/ci.yml`). `verify` is type check, lint, architecture checks and all tests. A branch rule on `main` requires the check `verify` to pass before a merge.
 
 The architecture checks (`npm run lint:architecture`) are `dependency-cruiser` rules in `.dependency-cruiser.js` and `scripts/check-colours.ts`:
 

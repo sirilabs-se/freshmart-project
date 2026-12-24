@@ -9,7 +9,7 @@ if (!url) throw new Error('DATABASE_OWNER_URL is not set. Copy .env.example to .
 
 export default defineConfig({
 	dialect: 'postgresql',
-	schema: './src/lib/server/db/schema.ts',
+	schema: './src/lib/server/db/schema/index.ts',
 	out: './src/lib/server/db/migrations',
 	dbCredentials: { url },
 	strict: true,

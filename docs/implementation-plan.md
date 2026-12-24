@@ -13,7 +13,7 @@ This is the overview: all tasks, in build order, one pull request each. When a t
   Done when: a `/dev/components` page (not in production) matches the designs.
 
 ## Milestone 1: Stores
-- **1.1 Tenant tables.** Platform tables, `tenant_settings`, `branches`, `delivery_areas`, policies, `withTenant()`. (TEN-3, TEN-6)
+- **1.1 Tenant tables.** The platform tables `tenants` and `tenant_domains` (`vat_rates` comes in 2.1, `rate_limits` in 3.2, `platform_admins` and `platform_sessions` in 7.1), `tenant_settings`, `branches`, `delivery_areas`, policies, `withTenant()`. (TEN-3, TEN-6)
   Done when: the isolation tests pass for read, insert, update and delete, with no store set as well; the catalogue test finds any table without policies.
 - **1.2 Hostnames.** Store lookup, platform split, main-domain redirect, closed page, plain 404. (TEN-2, TEN-5, TEN-7)
   Done when: `/platform` gives 404 on a store hostname, and an unknown hostname names no brand.

@@ -1,0 +1,189 @@
+// One store cannot read or change another's rows (TEN-3), checked as fm_app through withTenant().
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { sql, type SQL } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import type pg from 'pg';
+import {
+	appPool,
+	connectApp,
+	connectOwner,
+	failure,
+	platformPool
+} from '../../../../tests/db/connections.ts';
+import { tenantTablesIn } from '../../../../tests/db/catalogue.ts';
+import { addStore, type TestStore } from '../../../../tests/db/stores.ts';
+import { createWithTenant, type WithTenant } from './tenant.ts';
+
+const rlsDenied = /new row violates row-level security policy/;
+
+type TenantTable = {
+	name: string;
+	/** Columns and values of a new row for the store. */
+	newRow: (store: TestStore) => SQL;
+	/** A change to a column other than tenant_id. */
+	change: SQL;
+};
+
+// Every T table. A test below fails with the name of any T table missing here.
+const tenantTables: TenantTable[] = [
+	{
+		name: 'tenant_settings',
+		newRow: (s) => sql`(tenant_id, order_prefix) values (${s.tenantId}, 'NEW')`,
+		change: sql`tagline = 'changed'`
+	},
+	{
+		name: 'branches',
+		newRow: (s) => sql`(tenant_id, name) values (${s.tenantId}, 'New branch')`,
+		change: sql`name = 'changed'`
+	},
+	{
+		name: 'delivery_areas',
+		newRow: (s) =>
+			sql`(tenant_id, branch_id, postcode_prefix) values (${s.tenantId}, ${s.branchId}, '99')`,
+		change: sql`postcode_prefix = '98'`
+	}
+];
+
+let platform: pg.Pool;
+let app: pg.Pool;
+let withTenant: WithTenant;
+let a: TestStore;
+let b: TestStore;
+
+beforeAll(async () => {
+	platform = platformPool();
+	app = appPool();
+	withTenant = createWithTenant(app);
+	a = await addStore(platform, 'a');
+	b = await addStore(platform, 'b');
+});
+afterAll(async () => {
+	await Promise.all([platform.end(), app.end()]);
+});
+
+/** Rows of a table that belong to the store, read as fm_platform, which sees every store. */
+async function rowsOf(table: string, store: TestStore) {
+	const { rows } = await platform.query<Record<string, unknown>>(
+		`select * from ${table} where tenant_id = $1 order by 1`,
+		[store.tenantId]
+	);
+	return rows;
+}
+
+it('covers every T table', async () => {
+	const inCatalogue = await tenantTablesIn(platform, 'public');
+	const missing = inCatalogue.filter((name) => !tenantTables.some((t) => t.name === name));
+	expect(missing, 'T tables missing from the list in this file').toEqual([]);
+});
+
+describe.each(tenantTables)('$name, as store A', ({ name, newRow, change }) => {
+	const table = sql.identifier(name);
+
+	it("reads only A's rows", async () => {
+		const { rows } = await withTenant(a.tenantId, (tx) => tx.execute(sql`select * from ${table}`));
+		expect(rows.length).toBeGreaterThan(0);
+		expect(new Set(rows.map((row) => row.tenant_id))).toEqual(new Set([a.tenantId]));
+	});
+
+	it('cannot insert a row for B', async () => {
+		const message = await failure(
+			withTenant(a.tenantId, (tx) => tx.execute(sql`insert into ${table} ${newRow(b)}`))
+		);
+		expect(message).toMatch(rlsDenied);
+	});
+
+	it("does not change or delete B's rows", async () => {
+		const before = await rowsOf(name, b);
+		const results = await withTenant(a.tenantId, async (tx) => [
+			await tx.execute(sql`update ${table} set ${change} where tenant_id = ${b.tenantId}`),
+			await tx.execute(sql`delete from ${table} where tenant_id = ${b.tenantId}`)
+		]);
+		expect(results.map((result) => result.rowCount)).toEqual([0, 0]);
+		expect(await rowsOf(name, b)).toEqual(before);
+	});
+
+	it('cannot move a row to B', async () => {
+		const message = await failure(
+			withTenant(a.tenantId, (tx) =>
+				tx.execute(
+					sql`update ${table} set tenant_id = ${b.tenantId} where tenant_id = ${a.tenantId}`
+				)
+			)
+		);
+		expect(message).toMatch(rlsDenied);
+	});
+});
+
+describe.each(tenantTables)('$name, with no store set', ({ name, newRow }) => {
+	let client: pg.Client;
+	beforeAll(async () => {
+		client = await connectApp();
+	});
+	afterAll(async () => {
+		await client.end();
+	});
+
+	it('shows no rows', async () => {
+		const { rows } = await client.query(`select * from ${name}`);
+		expect(rows).toEqual([]);
+	});
+
+	it('cannot insert', async () => {
+		const message = await failure(
+			drizzle(client).execute(sql`insert into ${sql.identifier(name)} ${newRow(a)}`)
+		);
+		expect(message).toMatch(rlsDenied);
+	});
+});
+
+describe('delivery areas', () => {
+	it("cannot point to another store's branch, as store A or even as fm_platform", async () => {
+		const pointToB = sql`insert into delivery_areas (tenant_id, branch_id, postcode_prefix)
+			values (${a.tenantId}, ${b.branchId}, '77')`;
+		const asStoreA = await failure(withTenant(a.tenantId, (tx) => tx.execute(pointToB)));
+		expect(asStoreA).toMatch(/violates foreign key constraint "delivery_areas_branch_fk"/);
+
+		const asPlatform = await failure(drizzle(platform).execute(pointToB));
+		expect(asPlatform).toMatch(/violates foreign key constraint "delivery_areas_branch_fk"/);
+	});
+});
+
+describe.each(['tenants', 'tenant_domains'])('%s, as fm_app', (name) => {
+	it('can be read but not changed', async () => {
+		const { rows } = await withTenant(a.tenantId, (tx) =>
+			tx.execute(sql`select * from ${sql.identifier(name)}`)
+		);
+		// Not a T table: every store's rows are visible.
+		expect(rows.length).toBeGreaterThanOrEqual(2);
+
+		const denied = `permission denied for table ${name}`;
+		const table = sql.identifier(name);
+		for (const change of [
+			sql`update ${table} set id = id`,
+			sql`delete from ${table}`,
+			sql`insert into ${table} default values`
+		]) {
+			expect(await failure(withTenant(a.tenantId, (tx) => tx.execute(change)))).toBe(denied);
+		}
+	});
+});
+
+describe('fm_owner', () => {
+	let owner: pg.Client;
+	beforeAll(async () => {
+		owner = await connectOwner();
+	});
+	afterAll(async () => {
+		await owner.end();
+	});
+
+	it('sees no store data and cannot insert it, because row-level security is forced', async () => {
+		expect((await owner.query('select * from branches')).rows).toEqual([]);
+		const message = await failure(
+			owner.query("insert into branches (tenant_id, name) values ($1, 'By the owner')", [
+				a.tenantId
+			])
+		);
+		expect(message).toMatch(rlsDenied);
+	});
+});

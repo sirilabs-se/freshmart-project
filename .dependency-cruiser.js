@@ -44,6 +44,14 @@ export default {
 			to: { path: lookOnly }
 		},
 		{
+			name: 'database-driver-only-in-db',
+			comment:
+				'Only src/lib/server/db/ reaches the database driver, so store data goes through withTenant(). Tests are excepted.',
+			severity: 'error',
+			from: { path: '^src/', pathNot: ['^src/lib/server/db/', '\\.test\\.ts$'] },
+			to: { path: ['^node_modules/(@types/)?pg/', '^node_modules/drizzle-orm/node-postgres/'] }
+		},
+		{
 			name: 'no-unresolvable-imports',
 			comment: 'An import that cannot be found would hide it from the other rules.',
 			severity: 'error',
