@@ -41,6 +41,17 @@ describe('the password rules', () => {
 	});
 });
 
+describe('a very long address', () => {
+	// The pattern takes time that grows with the square of the length, so it must not see it.
+	it('is refused at once', () => {
+		const started = performance.now();
+		expect(emailProblem(`a@${'.'.repeat(100_000)}@`)).toBe('invalid');
+		expect(performance.now() - started).toBeLessThan(100);
+		expect(emailProblem(`${'a'.repeat(242)}@example.com`)).toBeUndefined();
+		expect(emailProblem(`${'a'.repeat(243)}@example.com`)).toBe('invalid');
+	});
+});
+
 describe('the forms', () => {
 	it('accepts good input', () => {
 		expect(registerProblems(good)).toEqual({});

@@ -4,6 +4,7 @@
 export type Role = 'customer' | 'staff' | 'owner';
 
 export const maxPasswordLength = 128;
+const maxEmailLength = 254;
 
 export const passwordRules = [
 	{ id: 'length', test: (value: string) => value.length >= 8 },
@@ -27,6 +28,8 @@ export type Problems = Partial<Record<Field, Problem>>;
 export function emailProblem(email: string): Problem | undefined {
 	const value = email.trim();
 	if (!value) return 'empty';
+	// Checked first: the pattern's time grows with the square of the length.
+	if (value.length > maxEmailLength) return 'invalid';
 	return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) ? undefined : 'invalid';
 }
 

@@ -205,7 +205,7 @@ Caches and file storage must also be split: cache keys and image keys start with
 - **Headers:** Content Security Policy through SvelteKit, HSTS, `frame-ancestors 'none'`.
 - **Order links** hold a random token. The page sends `Referrer-Policy: no-referrer` and `noindex`.
 - **The page behind an email link** (`/verify-email`) holds a token and a form. It sends `noindex` and `Referrer-Policy: strict-origin`, which never gives away more than the store's address. `no-referrer` would make a form posted without JavaScript carry `Origin: null`, which SvelteKit refuses; the same holds for any later page with a token and a form.
-- **Logs** hold ids, never names, emails, phones, addresses or tokens.
+- **Logs** hold ids, never names, emails, phones, addresses or tokens. An error nobody expected is written by `handleError` as the method, the route id, the error code, PostgreSQL's reason and the stack frames. Never an error's message, a query's parameters, the address with its query string, or PostgreSQL's `detail`.
 
 ## Tests
 

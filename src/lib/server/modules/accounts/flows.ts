@@ -225,6 +225,13 @@ export function createFlows(withTenant: WithTenant) {
 		await refund(withTenant, storeId, hits);
 
 		return withTenant(storeId, async (tx) => {
+			// The account before the link, as register and newLink do, or the two could wait for
+			// each other.
+			await tx
+				.select({ id: accounts.id })
+				.from(accounts)
+				.where(eq(accounts.id, link.accountId))
+				.for('update');
 			// Fails if the link was used or replaced since it was read: it works once.
 			const used = await tx
 				.update(accountTokens)

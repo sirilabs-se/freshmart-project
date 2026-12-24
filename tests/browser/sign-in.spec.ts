@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import { expect, test, type Page } from '@playwright/test';
 import type pg from 'pg';
-import { platformPool } from '../db/connections.ts';
+import { connectOwner, platformPool } from '../db/connections.ts';
 import { testEnv } from '../db/env.ts';
 import { addStore, type TestStore } from '../db/stores.ts';
 import { at, request } from './http.ts';
@@ -330,7 +330,8 @@ test('known and unknown addresses get the same pages, over the limits too', asyn
 	expect(answers[11][1]).toContain('Try again in 15 min.');
 });
 
-test('nothing about the visitor is logged', async () => {
+/** Starts the built app on a port of its own, so that its output can be read. */
+async function startApp() {
 	const port = 4175;
 	const app = spawn('node', ['build'], {
 		env: {
@@ -348,10 +349,8 @@ test('nothing about the visitor is logged', async () => {
 	app.stdout.on('data', (chunk: Buffer) => (output += chunk.toString()));
 	app.stderr.on('data', (chunk: Buffer) => (output += chunk.toString()));
 	const exited = new Promise((resolve) => app.on('exit', resolve));
+	await expect.poll(() => output).toContain('Listening');
 
-	const email = newEmail();
-	const secret = 'Secret-password-1!';
-	const from = '203.0.113.9';
 	const post = (path: string, values: Record<string, string>) =>
 		new Promise<number>((resolve, reject) => {
 			const req = http.request(
@@ -364,7 +363,7 @@ test('nothing about the visitor is logged', async () => {
 						host: `${host}:${port}`,
 						origin: `http://${host}:${port}`,
 						'x-forwarded-proto': 'http',
-						'x-forwarded-for': from,
+						'x-forwarded-for': ip,
 						accept: 'text/html',
 						'content-type': 'application/x-www-form-urlencoded'
 					}
@@ -377,17 +376,94 @@ test('nothing about the visitor is logged', async () => {
 			req.on('error', reject);
 			req.end(new URLSearchParams(values).toString());
 		});
-	try {
-		await expect.poll(() => output).toContain('Listening');
-		const registration = { email, password: secret, confirmPassword: secret, terms: 'yes' };
-		expect(await post('/register', registration)).toBe(303);
-		expect(await post('/login', { email, password: secret })).toBe(400);
-		expect(await post('/verify-email?/confirm&token=abc', { token: 'abc', password: secret })).toBe(
-			400
-		);
-	} finally {
+	const stop = async () => {
 		app.kill('SIGTERM');
 		await exited;
-	}
-	for (const value of [email, secret, from, 'token=']) expect(output).not.toContain(value);
+	};
+	return { post, stop, output: () => output };
+}
+
+const registration = (email: string, secret: string) => ({
+	email,
+	password: secret,
+	confirmPassword: secret,
+	terms: 'yes'
+});
+
+test.describe(() => {
+	// One after the other: they use the same port.
+	test.describe.configure({ mode: 'serial' });
+
+	test('nothing about the visitor is logged', async () => {
+		const email = newEmail();
+		const secret = 'Secret-password-1!';
+		const app = await startApp();
+		try {
+			expect(await app.post('/register', registration(email, secret))).toBe(303);
+			expect(await app.post('/login', { email, password: secret })).toBe(400);
+			const confirm = { token: 'abc', password: secret };
+			expect(await app.post('/verify-email?/confirm&token=abc', confirm)).toBe(400);
+		} finally {
+			await app.stop();
+		}
+		for (const value of [email, secret, ip, 'token=']) expect(app.output()).not.toContain(value);
+	});
+
+	test('a failed query logs no email, hash or token', async () => {
+		const owner = await connectOwner();
+		const secret = 'Secret-password-1!';
+		// Only this test's addresses fail, so other tests are not touched. The detail quotes the
+		// address, as PostgreSQL's own details can.
+		const refused = `@refused-${randomUUID().slice(0, 8)}.example`;
+		const unsaved = `@unsaved-${randomUUID().slice(0, 8)}.example`;
+		await owner.query(`
+			create or replace function refuse_for_test() returns trigger language plpgsql as $$
+			begin
+				if to_jsonb(new)::text like '%' || tg_argv[0] || '%' then
+					raise exception 'refused by the test' using detail = to_jsonb(new)::text;
+				end if;
+				return new;
+			end $$;
+			create trigger refuse_account before insert on accounts
+				for each row execute function refuse_for_test('${unsaved}');
+			create trigger refuse_message before insert on notifications
+				for each row execute function refuse_for_test('${refused}');
+		`);
+		const app = await startApp();
+		try {
+			// The account fails: its parameters are the address and the password's hash.
+			expect(await app.post('/register', registration(`a${unsaved}`, secret))).toBe(500);
+			// The message fails: its parameters are the address and the link with its token.
+			expect(await app.post('/register', registration(`b${refused}`, secret))).toBe(500);
+			// Signing in to an unconfirmed account sends a new link, which fails too.
+			const email = `c${refused}`;
+			await owner.query('alter table notifications disable trigger refuse_message');
+			expect(await app.post('/register', registration(email, secret))).toBe(303);
+			await owner.query('alter table notifications enable trigger refuse_message');
+			expect(await app.post('/login', { email, password: secret })).toBe(500);
+		} finally {
+			await app.stop();
+			await owner.query('drop function refuse_for_test() cascade');
+			await owner.end();
+		}
+		const output = app.output();
+		for (const value of [refused, unsaved, secret, '$argon2', 'token=', 'params'])
+			expect(output).not.toContain(value);
+		for (const route of ['POST /(shop)/register', 'POST /(shop)/login'])
+			expect(output).toContain(route);
+		expect(output).toContain('[P0001]: refused by the test');
+	});
+});
+
+test('a password typed before the page was ready is measured', async ({ page }) => {
+	let release = () => {};
+	const held = new Promise<void>((resolve) => (release = resolve));
+	await page.route('**/*.js', async (route) => {
+		await held;
+		await route.continue();
+	});
+	await page.goto(at(host, '/register'), { waitUntil: 'commit' });
+	await passwordField(page).fill(password);
+	release();
+	await expect(page.getByText('Password strength: 4 of 4')).toBeVisible();
 });

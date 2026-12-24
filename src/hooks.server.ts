@@ -1,5 +1,10 @@
 import type { RequestEvent } from '@sveltejs/kit';
-import { sequence, type Handle, type ServerInit } from '@sveltejs/kit/hooks';
+import {
+	sequence,
+	type Handle,
+	type HandleServerError,
+	type ServerInit
+} from '@sveltejs/kit/hooks';
 import { building } from '$app/env';
 import {
 	DATABASE_PLATFORM_URL,
@@ -21,6 +26,7 @@ import { paraglideMiddleware } from '#lib/paraglide/server.js';
 import { findSession } from '#lib/server/modules/accounts/index.ts';
 import { withTenant } from '#lib/server/db/index.ts';
 import { clearSessionCookie, sessionToken, setSessionCookie } from '#lib/server/session-cookie.ts';
+import { describeError } from '#lib/server/error-log.ts';
 import { withoutEndSlash } from '#lib/server/same-site-path.ts';
 import { startOutbox } from '#lib/server/notifications/index.ts';
 import { findStore, hostPlace, normalizeHostname } from '#lib/server/modules/tenancy/index.ts';
@@ -135,6 +141,18 @@ const handleParaglide: Handle = async ({ event, resolve }) => {
 };
 
 export const handle = sequence(handleStore, handleSession, handleParaglide);
+
+/**
+ * Without this hook SvelteKit writes the whole error, which can hold emails, hashes and tokens.
+ * The route is named, never the address: its query can hold a token.
+ */
+export const handleError: HandleServerError = ({ kind, error, event }) => {
+	// Anything else, such as a page that is not there, is part of serving the shop.
+	if (kind !== 'unknown') return;
+	console.error(
+		`${event.request.method} ${event.route.id ?? '(no route)'}: ${describeError(error)}`
+	);
+};
 
 /** Starts the notification worker with the app, never during the build. */
 export const init: ServerInit = () => {

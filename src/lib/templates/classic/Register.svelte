@@ -29,8 +29,11 @@
 	// The strength of what is typed, shown once JavaScript runs.
 	let password = $state('');
 	let interactive = $state(false);
+	let formElement: HTMLFormElement;
 	onMount(() => {
 		interactive = true;
+		// What was typed before the script had loaded.
+		password = formElement.querySelector<HTMLInputElement>('input[name="password"]')!.value;
 	});
 
 	// The store's own delivery terms.
@@ -80,6 +83,7 @@
 		<p class="mt-1 text-sm text-muted">{m.register_intro()}</p>
 	</div>
 	<form
+		bind:this={formElement}
 		method="POST"
 		novalidate
 		{@attach enhance(send)}

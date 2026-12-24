@@ -165,6 +165,50 @@ describe('register and confirm', () => {
 	});
 });
 
+describe('at the same moment', () => {
+	/** How many connections wait, directly or in line, for the one with this process id. */
+	async function waitingFor(pid: number) {
+		const { rows } = await platform.query<{ count: number }>(
+			`with recursive waiting(pid) as (
+				select pid from pg_stat_activity where $1 = any(pg_blocking_pids(pid))
+				union
+				select a.pid from pg_stat_activity a join waiting w on w.pid = any(pg_blocking_pids(a.pid))
+			) select count(*)::int as count from waiting`,
+			[pid]
+		);
+		return rows[0].count;
+	}
+
+	// Both take the account before the link. In the other order they would wait for each other,
+	// and PostgreSQL would end one of them with a deadlock.
+	it('confirming while the same address registers again does not fail', async () => {
+		const email = newEmail();
+		await flows.register(visit(), { email, password });
+		const token = await lastToken(email);
+
+		const holder = await platform.connect();
+		try {
+			await holder.query('begin');
+			const { rows } = await holder.query<{ pid: number }>(
+				'select pg_backend_pid() as pid from accounts where email = $1 for update',
+				[email]
+			);
+			const { pid } = rows[0];
+			const registration = flows.register(visit(), { email, password: other });
+			await expect.poll(() => waitingFor(pid)).toBe(1);
+			const confirmation = flows.confirm(visit(), { token, password });
+			await expect.poll(() => waitingFor(pid)).toBe(2);
+			const both = Promise.all([registration, confirmation]);
+			await holder.query('commit');
+			// The registration was first, so the link it replaced no longer works.
+			expect(await both).toEqual([{ status: 'ok' }, { status: 'bad-link' }]);
+		} finally {
+			await holder.query('rollback');
+			holder.release();
+		}
+	});
+});
+
 describe('sign in', () => {
 	it('answers an unknown email as a wrong password', async () => {
 		const email = newEmail();

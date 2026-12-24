@@ -17,7 +17,7 @@ export const confirmForm = z.object({ token: text, password: text });
 export const emailForm = z.object({ email: text });
 
 /** The rule for the outbox too, so an address that passes here can be sent to. */
-const address = z.string().trim().toLowerCase().pipe(z.email().max(254));
+const address = z.string().trim().toLowerCase().max(254).pipe(z.email());
 
 /** The address as it is stored, or null if it is not one. */
 export const normalizedEmail = (email: string) => address.safeParse(email).data ?? null;

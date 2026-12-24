@@ -16,7 +16,7 @@ const keptDays = 30;
 const minutesAfter = (now: Date, minutes: number) => new Date(now.getTime() + minutes * 60_000);
 
 /** One plain address, trimmed and in lower case. */
-const address = z.string().trim().toLowerCase().pipe(z.email().max(254));
+const address = z.string().trim().toLowerCase().max(254).pipe(z.email());
 
 /**
  * Adds a message in the caller's transaction, so it is saved only with what it is about. Throws
