@@ -1,7 +1,8 @@
 // Sending over SMTP, to a small server on this machine. No real provider is ever used.
 import net from 'node:net';
+import nodemailer from 'nodemailer';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createSmtpSender, emailSettings, SendError } from './senders.ts';
+import { createSmtpSender, emailSettings, SendError, smtpOptions } from './senders.ts';
 
 type Fake = { url: string; commands: string[]; messages: string[]; close: () => void };
 
@@ -32,7 +33,9 @@ async function fakeSmtp(recipient = '250 OK'): Promise<Fake> {
 				}
 				commands.push(line);
 				const word = line.slice(0, 4).toUpperCase();
-				if (word === 'DATA') {
+				// Like a server without encryption, which does not offer STARTTLS either.
+				if (word === 'STAR') socket.write('502 Not supported\r\n');
+				else if (word === 'DATA') {
 					data = '';
 					socket.write('354 go\r\n');
 				} else if (word === 'RCPT') socket.write(`${recipient}\r\n`);
@@ -112,6 +115,35 @@ describe('the SMTP sender', () => {
 			createSmtpSender('smtp://127.0.0.1:1', 'no-reply@mail.example').send(email)
 		);
 		expect(failure).toMatchObject({ code: 'connection', final: false });
+	});
+});
+
+describe('encryption', () => {
+	it('is required of every server that is not on this machine', () => {
+		expect(smtpOptions('smtp://user:pw@mail.example.com:587').requireTLS).toBe(true);
+		expect(smtpOptions('smtp://10.0.0.5').requireTLS).toBe(true);
+		expect(smtpOptions('smtp://localhost.example.com').requireTLS).toBe(true);
+		expect(smtpOptions('smtp://localhost:1025').requireTLS).toBe(false);
+		expect(smtpOptions('smtp://127.0.0.1:1025').requireTLS).toBe(false);
+	});
+
+	it('cannot be turned off in the address', () => {
+		const options = smtpOptions('smtp://mail.example.com?ignoreTLS=true&requireTLS=false');
+		expect(options).toMatchObject({ url: 'smtp://mail.example.com', requireTLS: true });
+	});
+
+	it('that the server does not offer stops everything: no password, no email', async () => {
+		fake = await fakeSmtp();
+		// The options for a server elsewhere, sent to the small server here.
+		const transport = nodemailer.createTransport({
+			...smtpOptions('smtp://user:secret@mail.example.com'),
+			url: fake.url.replace('//', '//user:secret@')
+		});
+		await expect(
+			transport.sendMail({ from: 'a@example.com', to: 'b@example.com', text: 'link' })
+		).rejects.toThrow();
+		expect(fake.commands.map((line) => line.split(' ')[0])).toEqual(['EHLO', 'STARTTLS']);
+		expect(fake.messages).toEqual([]);
 	});
 });
 

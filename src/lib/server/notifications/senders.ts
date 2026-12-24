@@ -47,15 +47,29 @@ function sendError(error: unknown): SendError {
 	return new SendError('connection');
 }
 
-export function createSmtpSender(url: string, from: string): EmailSender {
-	const transport = nodemailer.createTransport({
-		url,
+/** A mail server on this machine, where nothing crosses a network. */
+const localHosts = ['localhost', '127.0.0.1'];
+
+/** How nodemailer connects to the server of an `smtp://` or `smtps://` address. */
+export function smtpOptions(url: string) {
+	const address = new URL(url);
+	// A setting in the address, such as ignoreTLS, must not turn encryption off.
+	address.search = '';
+	return {
+		url: address.href,
+		// Without this, a server that offers no encryption gets the password and the email,
+		// with its secret links, in clear text.
+		requireTLS: !localHosts.includes(address.hostname),
 		connectionTimeout: sendLimitMs,
 		greetingTimeout: sendLimitMs,
 		socketTimeout: sendLimitMs,
 		disableFileAccess: true,
 		disableUrlAccess: true
-	});
+	};
+}
+
+export function createSmtpSender(url: string, from: string): EmailSender {
+	const transport = nodemailer.createTransport(smtpOptions(url));
 	return {
 		sends: true,
 		async send({ fromName, ...email }) {

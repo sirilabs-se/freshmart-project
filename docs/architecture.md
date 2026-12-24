@@ -147,7 +147,7 @@ A message is added to the outbox with `addMessage(tx, …)` from `server/notific
 
 One worker runs in the app process, started from `init` in `hooks.server.ts`. Every 5 seconds it takes due messages one at a time: a short transaction with `for update skip locked` counts the attempt and sets the next one, then the message is sent outside any transaction, for at most 30 seconds. There are 5 attempts, with 1, 5, 15 and 30 minutes between them; an address the mail server refuses for good fails at once. A message can be sent twice if the app stops at the wrong moment. When the app stops, the worker takes no new message and finishes the one it is sending. Errors and logs hold a code and the message's id only.
 
-The sender is chosen with `EMAIL_PROVIDER`: `preview` sends nothing, `smtp` uses `SMTP_URL` and `EMAIL_FROM`. The sender name is the store's and replies go to the store's contact address. In development, `/dev/messages` shows the newest 50 messages.
+The sender is chosen with `EMAIL_PROVIDER`: `preview` sends nothing, `smtp` uses `SMTP_URL` and `EMAIL_FROM`. Encryption is required: a server that offers no STARTTLS gets neither the password nor the email. The only exception is a server at `localhost` or `127.0.0.1`. Settings after `?` in the address are ignored. The sender name is the store's and replies go to the store's contact address. In development, `/dev/messages` shows the newest 50 messages.
 
 ## Keeping stores apart
 

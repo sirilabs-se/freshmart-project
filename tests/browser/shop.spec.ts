@@ -394,9 +394,10 @@ for (const javaScriptEnabled of [true, false]) {
 test('/dev/messages shows a test message, which the worker sends', async ({ page }) => {
 	await page.goto(at('localhost', '/dev/messages'));
 	await page.getByRole('button', { name: 'Lägg till ett testmeddelande' }).click();
-	const message = page.getByRole('article').first();
+	// The page shows every store's messages, and other test files add stores meanwhile, each
+	// with a message of its own: find this test's by its recipient.
+	const message = page.getByRole('article').filter({ hasText: 'test@example.com' });
 	await expect(message.getByRole('heading')).toHaveText('Bekräfta din e-postadress hos FreshMart');
-	await expect(message).toContainText('test@example.com');
 	const link = message.getByRole('link', { name: /verify-email/ });
 	await expect(link).toHaveAttribute('href', at(freshmart, '/verify-email?token=test'));
 	await expect(message.locator('iframe')).toHaveAttribute('sandbox', '');
@@ -411,5 +412,4 @@ test('/dev/messages shows a test message, which the worker sends', async ({ page
 			timeout: 500
 		});
 	}).toPass({ timeout: 20_000 });
-	await expect(message).toContainText('test@example.com');
 });
