@@ -39,10 +39,15 @@ export class CartState {
 		return this.#sync.ask(() => this.#fetch({ method: 'POST', body }));
 	}
 
+	/** Reads the cart again: what is shown may be old. */
+	refresh() {
+		void this.#sync.ask(() => this.#fetch());
+	}
+
 	openDrawer() {
 		this.open = true;
 		// Prices and availability may have changed since the page was loaded.
-		void this.#sync.ask(() => this.#fetch());
+		this.refresh();
 	}
 
 	async #fetch(init: RequestInit = {}): Promise<CartAnswer> {

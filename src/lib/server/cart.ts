@@ -6,8 +6,8 @@ import { mergeCart, viewCart, type Cart } from './modules/ordering/index.ts';
 import { imageUrl } from './storage/image-url.ts';
 
 /**
- * The cart as pages get it. `readAt` is taken before the cart is read, so that the browser never
- * puts an older answer over a newer one. It is 0 when there was nothing to read, so that the
+ * The cart as pages get it. `readAt` orders the answers, so that the browser never puts an older
+ * one over a newer one: it is taken before a cart is read, and after a change has been made. It is 0 when there was nothing to read, so that the
  * pages of such visitors are all alike.
  */
 export function cartView({ lines, ...cart }: Cart, readAt: number) {

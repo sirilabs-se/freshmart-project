@@ -17,9 +17,10 @@
 
 	const cart = getCart();
 	const quantity = $derived(cart.quantity(product.id));
-	let box: HTMLDivElement;
+	/** Null once another page has replaced it. */
+	let box: HTMLDivElement | null = null;
 	/** From "Add" to the quantity and back, the focus stays on the button that adds. */
-	const keep = () => box.querySelector<HTMLElement>('[data-cart-add]')?.focus();
+	const keep = () => box?.querySelector<HTMLElement>('[data-cart-add]')?.focus();
 </script>
 
 <div bind:this={box} data-cart-control>

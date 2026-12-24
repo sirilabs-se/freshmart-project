@@ -313,6 +313,99 @@ test('the cookie is renewed by each change, and confirming an address adds the c
 	expect(added).toEqual([{ quantity: 2 }]);
 });
 
+test('a page loaded while a change is being saved does not hide the change', async ({ page }) => {
+	const cookie = await guestWith('apples');
+	await useCookie(page, cookie);
+	const errors: string[] = [];
+	page.on('pageerror', (error) => errors.push(error.message));
+	await page.goto(at(host, '/p/apples'));
+	await ready(page, true);
+
+	// The change waits for the cart; reading it does not.
+	const holder = await platform.connect();
+	try {
+		await holder.query('begin');
+		await holder.query('select id from carts where tenant_id = $1 for update', [store.tenantId]);
+		const saved = page.waitForResponse((reply) => reply.request().method() === 'POST');
+		await button(page, 'Add one more Apples').first().press('Enter');
+		// To the cart page without a reload, as a link would.
+		await page.evaluate(() => {
+			const to = document.body.appendChild(document.createElement('a'));
+			to.href = '/cart';
+			to.click();
+		});
+		await expect(heading(page, 'Your cart')).toBeVisible();
+		await expect(quantityOf(page, 'Apples')).toContainText('1');
+		await holder.query('commit');
+		await saved;
+	} finally {
+		await holder.query('rollback');
+		holder.release();
+	}
+	await expect(quantityOf(page, 'Apples')).toContainText('2');
+	await expect(headerCart(page)).toHaveAccessibleName(/^Cart, 2 items/);
+	// The button that had the focus is gone, which is no error.
+	expect(errors).toEqual([]);
+});
+
+test('a page reached with Back shows the cart as it is now', async ({ page }) => {
+	const cookie = await guestWith('apples');
+	await useCookie(page, cookie);
+	await page.goto(at(host, '/c/fruit'));
+	await ready(page, true);
+	await button(page, 'Add one more Apples').click();
+	await expect(headerCart(page)).toHaveAccessibleName(/^Cart, 2 items/);
+	await page.goto(at(host, '/login'));
+	await page.goBack();
+	await expect(headerCart(page)).toHaveAccessibleName(/^Cart, 2 items/);
+});
+
+test('a refusal of a form sent before the script started is gone on the next page', async ({
+	page
+}) => {
+	const cookie = await guestWith('apples');
+	await platform.query(
+		'update cart_items set quantity = 99 where product_id = $1 and tenant_id = $2',
+		[ids.apples, store.tenantId]
+	);
+	await useCookie(page, cookie);
+	let release = () => {};
+	const held = new Promise<void>((resolve) => (release = resolve));
+	await page.route('**/*.js', async (route) => {
+		await held;
+		// A script of the page that was left is no longer wanted.
+		await route.continue().catch(() => {});
+	});
+	await page.goto(at(host, '/cart'), { waitUntil: 'commit' });
+	await button(page, 'Add one more Apples').click();
+	const refusal = page.getByRole('alert').filter({ hasText: 'at most 99' });
+	await expect(refusal).toBeVisible();
+	release();
+	await ready(page, true);
+	await expect(refusal).toBeVisible();
+	await page.getByRole('contentinfo').getByRole('link').first().click();
+	await expect(heading(page, 'Your cart')).toHaveCount(0);
+	await expect(refusal).toHaveCount(0);
+});
+
+test('at 360 px a large line total leaves the name its room', async ({ page }) => {
+	await page.setViewportSize({ width: 360, height: 800 });
+	const cookie = await guestWith('apples');
+	await platform.query(
+		'update cart_items set quantity = 99 where product_id = $1 and tenant_id = $2',
+		[ids.apples, store.tenantId]
+	);
+	await useCookie(page, cookie);
+	await page.goto(at(host, '/cart'));
+	const line = lines(page).first();
+	const total = (await line.getByText('1,980.00 SEK').filter({ visible: true }).boundingBox())!;
+	const quantity = (await quantityOf(line, 'Apples').boundingBox())!;
+	const name = (await link(line, 'Apples').boundingBox())!;
+	expect(total.y).toBeGreaterThan(name.y + name.height);
+	expect(Math.abs(total.y + total.height / 2 - (quantity.y + quantity.height / 2))).toBeLessThan(4);
+	await noSidewaysScroll(page);
+});
+
 test('the cart page and its data are not kept or indexed', async () => {
 	for (const path of ['/cart', '/cart/data']) {
 		const reply = await request(host, path);

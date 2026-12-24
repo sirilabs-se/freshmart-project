@@ -35,17 +35,18 @@ export const POST: RequestHandler = async (event) => {
 	const wanted: Change =
 		change === 'clear' ? { kind: change } : { kind: change, productId: productId! };
 
-	const readAt = Date.now();
 	const result = await changeCart(
 		{
 			storeId: locals.store.id,
 			ip: getClientAddress(),
-			now: new Date(readAt),
+			now: new Date(),
 			accountId: locals.account?.id ?? null,
 			token: cartToken(cookies)
 		},
 		wanted
 	);
+	// Taken after the change: a page that was read while it was being saved has an earlier one.
+	const readAt = Date.now();
 	if (result.forgetToken) clearCartCookie(cookies, url);
 	if (result.keepToken) setCartCookie(cookies, url, result.keepToken);
 

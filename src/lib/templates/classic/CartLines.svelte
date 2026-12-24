@@ -23,10 +23,19 @@
 	const cart = getCart();
 </script>
 
+{#snippet total(ore: number | null, className: string)}
+	<p class="font-semibold tabular-nums {className}">
+		{ore === null ? '' : formatAmount(ore, getLocale())}
+	</p>
+{/snippet}
+
 <ul class="divide-y divide-line">
 	{#each cart.view.lines as line (line.productId)}
-		<li data-cart-control class="grid grid-cols-[4.5rem_1fr_auto] gap-x-4 py-4">
-			<span class="row-span-2 self-start rounded-control bg-tile p-2">
+		<li
+			data-cart-control
+			class="grid grid-cols-[4.5rem_1fr] gap-x-4 py-4 sm:grid-cols-[4.5rem_1fr_auto]"
+		>
+			<span class="self-start rounded-control bg-tile p-2 sm:row-span-2">
 				<Picture image={line.image} lazy class="w-full" />
 			</span>
 			<div class="min-w-0 wrap-anywhere">
@@ -56,15 +65,15 @@
 					</p>
 				{/if}
 			</div>
-			<p class="text-right font-semibold tabular-nums">
-				{line.lineTotalOre === null ? '' : formatAmount(line.lineTotalOre, getLocale())}
-			</p>
-			<div class="col-span-2 mt-2 flex items-center justify-between">
+			<!-- On narrow screens the total is on the row below, so that the name has room. -->
+			{@render total(line.lineTotalOre, 'hidden text-right sm:block')}
+			<div class="col-span-2 mt-2 flex items-center justify-between gap-2 sm:col-start-2">
 				<div class="w-32">
 					{#if line.unitPriceOre !== null}
 						<QuantityControl product={{ id: line.productId, name: line.name }} {say} {lost} />
 					{/if}
 				</div>
+				{@render total(line.lineTotalOre, 'sm:hidden')}
 				<CartForm change="remove" productId={line.productId} {say} {lost}>
 					<button
 						type="submit"

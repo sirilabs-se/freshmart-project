@@ -21,8 +21,9 @@
 	const storeLang = $derived(getLocale() === shop.defaultLocale ? undefined : shop.defaultLocale);
 
 	let asking = $state(false);
-	let title: HTMLHeadingElement;
-	const lost = () => title.focus();
+	/** Null once another page has replaced it. */
+	let title: HTMLHeadingElement | null = null;
+	const lost = () => title?.focus();
 	const cancel = 'btn btn-secondary';
 
 	function ask(event: MouseEvent) {
@@ -34,7 +35,7 @@
 		asking = false;
 		// After the dialog has closed and tried to give the focus back.
 		setTimeout(() => {
-			if (!cart.view.lines.length) title.focus();
+			if (!cart.view.lines.length) title?.focus();
 		});
 	}
 </script>
