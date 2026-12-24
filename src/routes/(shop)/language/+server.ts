@@ -5,7 +5,11 @@ import { cookieMaxAge, cookieName, locales } from '#lib/paraglide/runtime.js';
 import { sameSitePath } from '#lib/server/same-site-path.ts';
 import type { RequestHandler } from './$types';
 
-const choice = z.object({ locale: z.enum(locales), back: z.string().max(2000) });
+// Endpoints do not inherit the layout's setting.
+export const trailingSlash = 'ignore';
+
+// A missing or very long address goes to the start page; the language is still saved.
+const choice = z.object({ locale: z.enum(locales), back: z.string().max(2000).catch('/') });
 
 export const POST: RequestHandler = async ({ request, url, cookies }) => {
 	const form = await request.formData();

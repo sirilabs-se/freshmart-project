@@ -6,6 +6,7 @@ import {
 	branches,
 	branchProducts,
 	categories,
+	contentPages,
 	deliveryAreas,
 	priceHistory,
 	products,
@@ -43,6 +44,9 @@ export async function addStore(platform: pg.Pool, label: string): Promise<TestSt
 			.insert(branches)
 			.values({ tenantId: tenant.id, name: `Branch ${label}`, isDefault: true })
 			.returning();
+		await tx
+			.insert(contentPages)
+			.values({ tenantId: tenant.id, slug: 'terms', locale: 'sv', body: `Terms of ${slug}` });
 		const [area] = await tx
 			.insert(deliveryAreas)
 			.values({ tenantId: tenant.id, branchId: branch.id, postcodePrefix: '123' })

@@ -3,7 +3,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 </script>
 
-<!-- A simple error page inside a store. The full design comes in task 2.3. -->
+<!-- For errors outside the shop's own pages, or when the shop's layout could not load. -->
 <main class="p-8">
 	{#if page.data.storeName}
 		<p class="text-muted">{page.data.storeName}</p>

@@ -27,5 +27,11 @@
 	"home_title": "Hem",
 	"go_home": "Startsidan",
 	"copyright": "© {year} {name}. Alla rättigheter förbehållna.",
-	"org_number": "Organisationsnummer {number}"
+	"org_number": "Organisationsnummer {number}",
+	"customer_service": "Kundservice",
+	"page_contact": "Kontakta oss",
+	"page_delivery": "Leverans",
+	"page_returns": "Returer",
+	"page_privacy": "Integritetspolicy",
+	"page_terms": "Villkor"
 }

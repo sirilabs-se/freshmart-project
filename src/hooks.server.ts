@@ -10,6 +10,7 @@ import {
 	type Locale
 } from '#lib/paraglide/runtime.js';
 import { paraglideMiddleware } from '#lib/paraglide/server.js';
+import { withoutEndSlash } from '#lib/server/same-site-path.ts';
 import { findStore, hostPlace, normalizeHostname } from '#lib/server/modules/tenancy/index.ts';
 import plainPageTemplate from './plain-page.html?raw';
 
@@ -76,6 +77,10 @@ const handleStore: Handle = async ({ event, resolve }) => {
 	}
 
 	if (under(routeId, '/platform')) return plainPage(event, 'not-found');
+
+	// Shop routes ignore a slash at the end, so that the store is found first.
+	const address = withoutEndSlash(event.url);
+	if (address) return new Response(null, { status: 308, headers: { location: address } });
 
 	const { id, slug, name, defaultLocale } = store;
 	event.locals.store = { id, slug, name, defaultLocale };

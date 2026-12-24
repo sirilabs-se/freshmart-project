@@ -22,7 +22,12 @@ test.beforeAll(async () => {
 	platform = platformPool();
 	await addSampleStores(testEnv.DATABASE_PLATFORM_URL ?? '');
 	bare = await addStore(platform, 'bare');
+	await platform.query('delete from content_pages where tenant_id = $1', [bare.tenantId]);
 	long = await addStore(platform, 'long');
+	await platform.query('update content_pages set body = $2 where tenant_id = $1', [
+		long.tenantId,
+		`# ${longText}\n\n${longText}\n\n| ${'Kolumn |'.repeat(12)}\n| ${'--- |'.repeat(12)}\n| ${`${longText} |`.repeat(12)}\n\n\`\`\`\n${longText}\n\`\`\``
+	]);
 	closed = await addStore(platform, 'shut');
 	await platform.query('update tenants set name = $2 where id = $1', [long.tenantId, longText]);
 	await platform.query(
@@ -164,6 +169,11 @@ test('the language choice never leads to another site', async () => {
 		expect(reply.headers.location, back).toBe('/');
 	}
 	expect((await post('locale=de&back=/')).status).toBe(400);
+
+	const long = await post(`locale=en&back=/${'a'.repeat(2000)}`);
+	expect(long.status).toBe(303);
+	expect(long.headers.location).toBe('/');
+	expect(String(long.headers['set-cookie'])).toContain('PARAGLIDE_LOCALE=en');
 });
 
 test("the closed page is in the store's language", async () => {
@@ -225,8 +235,10 @@ test.describe('at 360 px', () => {
 
 			test('nothing scrolls sideways, also with long texts', async ({ page }) => {
 				for (const host of [freshmart, akes, `${long.slug}.localhost`]) {
-					await page.goto(at(host));
-					expect(await overflow(page), host).toBe(0);
+					for (const path of ['/', '/terms', '/delivery', '/contact']) {
+						await page.goto(at(host, path));
+						expect(await overflow(page), `${host}${path}`).toBe(0);
+					}
 				}
 			});
 		});
@@ -243,4 +255,100 @@ test.describe('at 360 px', () => {
 			).toBeVisible();
 		});
 	});
+});
+
+const footerPages = ['contact', 'delivery', 'returns', 'privacy', 'terms'];
+
+for (const javaScriptEnabled of [true, false]) {
+	test.describe(`content pages, JavaScript ${javaScriptEnabled ? 'on' : 'off'}`, () => {
+		test.use({ javaScriptEnabled });
+
+		test('every footer link leads to a page, in both stores and languages', async ({
+			page,
+			context
+		}) => {
+			for (const host of [freshmart, akes]) {
+				for (const locale of ['sv', 'en']) {
+					await context.addCookies([{ name: 'PARAGLIDE_LOCALE', value: locale, url: at(host) }]);
+					await page.goto(at(host));
+					// The pages the footer's links lead to, but for the logo's link to the start page.
+					const hrefs = await page
+						.getByRole('contentinfo')
+						.getByRole('link', { includeHidden: true })
+						.evaluateAll((all: HTMLAnchorElement[]) =>
+							all
+								.filter((a) => a.host === location.host && a.pathname !== '/')
+								.map((a) => a.pathname)
+						);
+					expect(hrefs, `${host} ${locale}`).toEqual(footerPages.map((slug) => `/${slug}`));
+
+					for (const href of hrefs) {
+						const response = await page.goto(at(host, href));
+						const where = `${host}${href} ${locale}`;
+						expect(response?.status(), where).toBe(200);
+						const title = await page.getByRole('heading', { level: 1 }).innerText();
+						await expect(page, where).toHaveTitle(new RegExp(`^${title} \\| `));
+						await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+							'href',
+							at(host, href)
+						);
+					}
+				}
+			}
+		});
+
+		test('the footer group opens on a phone', async ({ page }) => {
+			await page.setViewportSize({ width: 360, height: 740 });
+			await page.goto(at(akes));
+			const footer = page.getByRole('contentinfo');
+			const link = footer.getByRole('link', { name: 'Returer' });
+			const button = footer.getByRole('button', { name: 'Kundservice' });
+			if (javaScriptEnabled) {
+				await expect(link).toBeHidden();
+				await button.click();
+				await expect(button).toHaveAttribute('aria-expanded', 'true');
+			} else await expect(button).toBeHidden();
+			await link.click();
+			await expect(page.getByRole('heading', { level: 1, name: 'Returer' })).toBeVisible();
+		});
+	});
+}
+
+test("a text in the store's language is marked so on an English page", async ({
+	page,
+	context
+}) => {
+	await context.addCookies([{ name: 'PARAGLIDE_LOCALE', value: 'en', url: at(akes) }]);
+	await page.goto(at(akes, '/returns'));
+	await expect(page.getByRole('heading', { level: 1, name: 'Returns' })).toBeVisible();
+	await expect(page.getByRole('article').locator('[lang="sv"]')).toContainText('ångerrätt');
+
+	// No text, so only the contact details.
+	await page.goto(at(akes, '/contact'));
+	const article = page.getByRole('article');
+	await expect(article.getByRole('link', { name: 'kontakt@akes-livs.example' })).toBeVisible();
+	await expect(article.locator('[lang]')).toHaveCount(0);
+});
+
+test('a store without texts has no dead links, and its pages give 404', async ({ page }) => {
+	const host = `${bare.slug}.localhost`;
+	await page.goto(at(host));
+	await expect(page.getByRole('contentinfo').getByRole('link')).toHaveCount(1); // the logo
+	for (const slug of footerPages) expect((await request(host, `/${slug}`)).status, slug).toBe(404);
+});
+
+test('a slash at the end redirects only inside a store, and never to another site', async () => {
+	for (const [path, location] of [
+		['/terms/', '/terms'],
+		['/terms//?a=1', '/terms?a=1'],
+		['//evil.example/', '/evil.example']
+	]) {
+		const reply = await request(akes, path);
+		expect(reply.status, path).toBe(308);
+		expect(reply.headers.location, path).toBe(location);
+	}
+	const unknown = await request('nobody.localhost', '/terms/');
+	expect(unknown.status).toBe(404);
+	expect(unknown.headers.location).toBeUndefined();
+	expect(unknown.body).toBe((await request('nobody.localhost')).body);
 });
