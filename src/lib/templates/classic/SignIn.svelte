@@ -65,16 +65,21 @@
 					autofocus={!!passwordError && !problems.email}
 				/>
 			</div>
-			<label class="flex min-h-11 items-center gap-3 text-sm">
-				<input
-					name="remember"
-					type="checkbox"
-					value="yes"
-					checked={form?.remember}
-					class="size-5 shrink-0"
-				/>
-				<span>{m.remember_me()}</span>
-			</label>
+			<div class="flex flex-wrap items-center justify-between gap-x-4 text-sm">
+				<label class="flex min-h-11 items-center gap-3">
+					<input
+						name="remember"
+						type="checkbox"
+						value="yes"
+						checked={form?.remember}
+						class="size-5 shrink-0"
+					/>
+					<span>{m.remember_me()}</span>
+				</label>
+				<a href={resolve('/(shop)/forgot-password')} class="link inline-flex min-h-11 items-center">
+					{m.forgot_password()}
+				</a>
+			</div>
 			<Button type="submit" class="w-full">{m.sign_in()}</Button>
 		</div>
 	</form>

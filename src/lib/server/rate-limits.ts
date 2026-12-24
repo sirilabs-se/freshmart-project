@@ -76,6 +76,13 @@ export async function take(
 	}
 }
 
+/** Forgets every try counted against this limit. */
+export async function clear(withTenant: WithTenant, storeId: string, hit: Hit): Promise<void> {
+	await withTenant(storeId, (tx) =>
+		tx.delete(rateLimits).where(eq(rateLimits.keyHash, keyOf(storeId, hit)))
+	);
+}
+
 /** Takes back one try from each of these limits. */
 export async function refund(withTenant: WithTenant, storeId: string, hits: Hit[]): Promise<void> {
 	await withTenant(storeId, async (tx) => {

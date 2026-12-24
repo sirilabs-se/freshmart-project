@@ -42,7 +42,7 @@ export const actions: Actions = {
 
 		const { token, cookieMaxAge } = result.session;
 		setSessionCookie(event.cookies, event.url, token, cookieMaxAge);
-		forgetSentTo(event.cookies, event.url);
+		forgetSentTo(event.cookies, event.url, '/verify-email');
 		redirect(303, '/');
 	},
 
@@ -60,7 +60,7 @@ export const actions: Actions = {
 			return fail(429, { email: input.email, problem: result.status, minutes });
 		}
 		const again = sentTo(event.cookies) === email && !event.url.searchParams.has('token');
-		rememberSentTo(event.cookies, event.url, email);
+		rememberSentTo(event.cookies, event.url, email, '/verify-email');
 		if (!again) redirect(303, '/verify-email');
 		return { resent: true };
 	}

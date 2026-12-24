@@ -86,6 +86,46 @@ const signIn = (
 const session = (token: string, now = start, store = a) =>
 	withTenant(store.tenantId, (tx) => findSession(tx, token, now));
 
+/** How many connections wait, directly or in line, for the one with this process id. */
+async function waitingFor(pid: number) {
+	const { rows } = await platform.query<{ count: number }>(
+		`with recursive waiting(pid) as (
+			select pid from pg_stat_activity where $1 = any(pg_blocking_pids(pid))
+			union
+			select a.pid from pg_stat_activity a join waiting w on w.pid = any(pg_blocking_pids(a.pid))
+		) select count(*)::int as count from waiting`,
+		[pid]
+	);
+	return rows[0].count;
+}
+
+/**
+ * Holds the account's row, lets the two wait for it in this order, and lets go. So the order is
+ * the same in every run.
+ */
+async function queued<A, B>(email: string, one: () => Promise<A>, two: () => Promise<B>) {
+	const holder = await platform.connect();
+	try {
+		await holder.query('begin');
+		const { rows } = await holder.query<{ pid: number }>(
+			'select pg_backend_pid() as pid from accounts where email = $1 for update',
+			[email]
+		);
+		const { pid } = rows[0];
+		const first = one();
+		await expect.poll(() => waitingFor(pid)).toBe(1);
+		const second = two();
+		await expect.poll(() => waitingFor(pid)).toBe(2);
+		const both = Promise.all([first, second]);
+		await holder.query('commit');
+		const [a, b] = await both;
+		return { first: a, second: b };
+	} finally {
+		await holder.query('rollback');
+		holder.release();
+	}
+}
+
 describe('register and confirm', () => {
 	it('sends a link, and opening it changes nothing', async () => {
 		const email = newEmail();
@@ -166,19 +206,6 @@ describe('register and confirm', () => {
 });
 
 describe('at the same moment', () => {
-	/** How many connections wait, directly or in line, for the one with this process id. */
-	async function waitingFor(pid: number) {
-		const { rows } = await platform.query<{ count: number }>(
-			`with recursive waiting(pid) as (
-				select pid from pg_stat_activity where $1 = any(pg_blocking_pids(pid))
-				union
-				select a.pid from pg_stat_activity a join waiting w on w.pid = any(pg_blocking_pids(a.pid))
-			) select count(*)::int as count from waiting`,
-			[pid]
-		);
-		return rows[0].count;
-	}
-
 	// Both take the account before the link. In the other order they would wait for each other,
 	// and PostgreSQL would end one of them with a deadlock.
 	it('confirming while the same address registers again does not fail', async () => {
@@ -186,26 +213,13 @@ describe('at the same moment', () => {
 		await flows.register(visit(), { email, password });
 		const token = await lastToken(email);
 
-		const holder = await platform.connect();
-		try {
-			await holder.query('begin');
-			const { rows } = await holder.query<{ pid: number }>(
-				'select pg_backend_pid() as pid from accounts where email = $1 for update',
-				[email]
-			);
-			const { pid } = rows[0];
-			const registration = flows.register(visit(), { email, password: other });
-			await expect.poll(() => waitingFor(pid)).toBe(1);
-			const confirmation = flows.confirm(visit(), { token, password });
-			await expect.poll(() => waitingFor(pid)).toBe(2);
-			const both = Promise.all([registration, confirmation]);
-			await holder.query('commit');
-			// The registration was first, so the link it replaced no longer works.
-			expect(await both).toEqual([{ status: 'ok' }, { status: 'bad-link' }]);
-		} finally {
-			await holder.query('rollback');
-			holder.release();
-		}
+		const { first, second } = await queued(
+			email,
+			() => flows.register(visit(), { email, password: other }),
+			() => flows.confirm(visit(), { token, password })
+		);
+		// The registration was first, so the link it replaced no longer works.
+		expect([first, second]).toEqual([{ status: 'ok' }, { status: 'bad-link' }]);
 	});
 });
 
@@ -461,5 +475,201 @@ describe('what is stored', () => {
 		await at(later(30 * day + 1));
 		expect(await accountRow(unconfirmed)).toBeUndefined();
 		expect(await accountRow(done)).toBeDefined();
+	});
+});
+
+describe('a forgotten password', () => {
+	const chosen = 'Mnopqr3#';
+	const request = (email: string, at = visit()) => flows.requestReset(at, email);
+	const reset = (token: string, secret = chosen, at = visit()) =>
+		flows.resetPassword(at, { token, password: secret });
+	const linkFor = async (email: string, at = visit()) => {
+		await request(email, at);
+		return lastToken(email);
+	};
+	async function sessionsOf(email: string, store = a) {
+		const { rows } = await platform.query<{ count: number }>(
+			'select count(*)::int as count from sessions where account_id = $1',
+			[(await accountRow(email, store)).id]
+		);
+		return rows[0].count;
+	}
+
+	it('sends a link to the store, and opening it changes nothing', async () => {
+		const email = newEmail();
+		await confirmed(email);
+		const before = await accountRow(email);
+		expect(await request(email)).toEqual({ status: 'ok' });
+		const sent = (await messages(email)).at(-1)!;
+		expect(sent.template).toBe('reset-password');
+		expect(sent.payload.link).toMatch(`https://${a.slug}.example/reset-password?token=`);
+
+		const token = tokenOf(sent.payload.link);
+		expect(await flows.resetLinkWorks(a.tenantId, token, start)).toBe(true);
+		expect(await flows.resetLinkWorks(a.tenantId, token, start)).toBe(true);
+		expect(await accountRow(email)).toEqual(before);
+		expect(await sessionsOf(email)).toBe(1);
+	});
+
+	it('works once, for 1 hour', async () => {
+		const email = newEmail();
+		await confirmed(email);
+		const token = await linkFor(email);
+		expect(await flows.resetLinkWorks(a.tenantId, token, later(hour - 1))).toBe(true);
+		expect(await flows.resetLinkWorks(a.tenantId, token, later(hour))).toBe(false);
+		expect(await reset(token, chosen, visit(newIp(), later(hour)))).toEqual({
+			status: 'bad-link'
+		});
+
+		expect((await reset(token)).status).toBe('ok');
+		expect(await reset(token, other)).toEqual({ status: 'bad-link' });
+		expect((await signIn(email, password)).status).toBe('wrong');
+		expect((await signIn(email, chosen)).status).toBe('ok');
+	});
+
+	it('changes the password once for two requests at the same moment', async () => {
+		const email = newEmail();
+		await confirmed(email);
+		const token = await linkFor(email);
+		const passwords = [chosen, other];
+		const results = await Promise.all(passwords.map((secret) => reset(token, secret)));
+		expect(results.map(({ status }) => status).sort()).toEqual(['bad-link', 'ok']);
+		const winner = results.findIndex(({ status }) => status === 'ok');
+		expect((await signIn(email, passwords[winner])).status).toBe('ok');
+		expect((await signIn(email, passwords[1 - winner])).status).toBe('wrong');
+	});
+
+	it('stops an older link when a newer one is sent', async () => {
+		const email = newEmail();
+		await confirmed(email);
+		const older = await linkFor(email);
+		const newer = await linkFor(email);
+		expect(await reset(older)).toEqual({ status: 'bad-link' });
+		expect((await reset(newer)).status).toBe('ok');
+	});
+
+	it('ends every session of the account, and no other', async () => {
+		const [email, neighbour] = [newEmail(), newEmail()];
+		const mine = await confirmed(email);
+		const second = await signIn(email, password, { remember: true });
+		const theirs = await confirmed(neighbour);
+		const elsewhere = await confirmed(email, password, b);
+		if (second.status !== 'ok') throw new Error(second.status);
+
+		expect((await reset(await linkFor(email))).status).toBe('ok');
+		expect(await session(mine.token)).toBeNull();
+		expect(await session(second.session.token)).toBeNull();
+		expect(await session(theirs.token)).not.toBeNull();
+		expect(await session(elsewhere.token, start, b)).not.toBeNull();
+		expect((await signIn(email, password, { store: b })).status).toBe('ok');
+	});
+
+	it('leaves no session for a sign-in with the old password at the same moment', async () => {
+		const email = newEmail();
+		await confirmed(email);
+		const token = await linkFor(email);
+		// The sign-in has checked the old password, and waits while the password is changed.
+		const { first, second } = await queued(
+			email,
+			() => reset(token),
+			() => signIn(email, password)
+		);
+		expect([first.status, second.status]).toEqual(['ok', 'wrong']);
+		expect(await sessionsOf(email)).toBe(0);
+	});
+
+	it('leaves no session for a confirmation at the same moment', async () => {
+		const email = newEmail();
+		await flows.register(visit(), { email, password });
+		const confirmToken = await lastToken(email);
+		const token = await linkFor(email);
+		const { first, second } = await queued(
+			email,
+			() => reset(token),
+			() => flows.confirm(visit(), { token: confirmToken, password })
+		);
+		expect([first.status, second.status]).toEqual(['ok', 'bad-link']);
+		expect(await sessionsOf(email)).toBe(0);
+	});
+
+	it('confirms an unconfirmed address and stops its other links', async () => {
+		const email = newEmail();
+		await flows.register(visit(), { email, password });
+		const confirmToken = await lastToken(email);
+		expect((await reset(await linkFor(email))).status).toBe('ok');
+		expect((await accountRow(email)).email_verified_at).toEqual(start);
+		expect(await flows.linkWorks(a.tenantId, confirmToken, start)).toBe(false);
+		expect((await signIn(email, chosen)).status).toBe('ok');
+	});
+
+	it('keeps the two kinds of link and the two stores apart', async () => {
+		const email = newEmail();
+		await flows.register(visit(), { email, password });
+		const confirmToken = await lastToken(email);
+		const resetToken = await linkFor(email);
+
+		expect(await reset(confirmToken)).toEqual({ status: 'bad-link' });
+		expect(await flows.confirm(visit(), { token: resetToken, password })).toEqual({
+			status: 'bad-link'
+		});
+		const inB = visit(newIp(), start, b);
+		expect(await flows.resetLinkWorks(b.tenantId, resetToken, start)).toBe(false);
+		expect(await reset(resetToken, chosen, inB)).toEqual({ status: 'bad-link' });
+		expect(await flows.resetLinkWorks(a.tenantId, resetToken, start)).toBe(true);
+	});
+
+	it('answers known, unknown and invited addresses alike, over the limits too', async () => {
+		const known = newEmail();
+		const invited = newEmail();
+		const unknown = newEmail();
+		await confirmed(known);
+		await platform.query('insert into accounts (tenant_id, email) values ($1, $2)', [
+			a.tenantId,
+			invited
+		]);
+		const answers = async (email: string) => {
+			const all = [];
+			for (let i = 0; i < 5; i++) all.push(await request(email));
+			return all;
+		};
+		const ofKnown = await answers(known);
+		expect(await answers(unknown)).toEqual(ofKnown);
+		expect(await answers(invited)).toEqual(ofKnown);
+		expect(await messages(unknown)).toEqual([]);
+		expect(await messages(invited)).toEqual([]);
+		// The confirmation used one of the three emails to the address.
+		const resets = (await messages(known)).filter((m) => m.template === 'reset-password');
+		expect(resets).toHaveLength(2);
+		// Over the limit the last link keeps working.
+		const last = tokenOf(resets[1].payload.link);
+		expect(await flows.resetLinkWorks(a.tenantId, last, start)).toBe(true);
+	});
+
+	it("shares the IP's email limit with registration", async () => {
+		const ip = newIp();
+		for (let i = 0; i < 10; i++) await flows.register(visit(ip), { email: newEmail(), password });
+		expect(await request(newEmail(), visit(ip))).toEqual({
+			status: 'too-many',
+			retryAt: later(hour)
+		});
+	});
+
+	it('counts links that do not work against the IP', async () => {
+		const ip = newIp();
+		const results = await Promise.all(
+			Array.from({ length: 103 }, () => reset(randomUUID(), chosen, visit(ip)))
+		);
+		const count = (status: string) => results.filter((r) => r.status === status).length;
+		expect([count('bad-link'), count('too-many')]).toEqual([100, 3]);
+	});
+
+	it('lets someone who tried too often sign in right away', async () => {
+		const email = newEmail();
+		await confirmed(email);
+		const ip = newIp();
+		for (let i = 0; i < 10; i++) await signIn(email, other, { ip });
+		expect((await signIn(email, password, { ip })).status).toBe('too-many');
+		expect((await reset(await linkFor(email), chosen, visit(ip))).status).toBe('ok');
+		expect((await signIn(email, chosen, { ip })).status).toBe('ok');
 	});
 });

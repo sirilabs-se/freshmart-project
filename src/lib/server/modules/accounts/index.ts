@@ -8,7 +8,17 @@ export { cleanUp } from './clean-up.ts';
 export type { TooMany, Visit } from './flows.ts';
 export { findSession, type NewSession } from './sessions.ts';
 
-export const { register, newLink, signIn, signOut, confirm, linkWorks } = createFlows(withTenant);
+export const {
+	register,
+	newLink,
+	requestReset,
+	signIn,
+	signOut,
+	confirm,
+	resetPassword,
+	linkWorks,
+	resetLinkWorks
+} = createFlows(withTenant);
 
 /** The email of a signed-in account, for the header. */
 export async function accountEmail(tx: TenantTx, accountId: string): Promise<string | null> {

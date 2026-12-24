@@ -1,4 +1,4 @@
-// Register, confirm, sign in and sign out, against the built app.
+// Register, confirm, sign in, sign out and a forgotten password, against the built app.
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import http from 'node:http';
@@ -40,10 +40,10 @@ test.beforeEach(async ({ page }) => {
 });
 
 /** The link in the newest message to this address, as /dev/messages shows it. */
-async function linkFor(page: Page, email: string) {
+async function linkFor(page: Page, email: string, path = 'verify-email') {
 	await page.goto(at(host, '/dev/messages'));
 	const message = page.getByRole('article').filter({ hasText: email }).first();
-	return (await message.getByRole('link', { name: /verify-email/ }).getAttribute('href'))!;
+	return (await message.getByRole('link', { name: new RegExp(path) }).getAttribute('href'))!;
 }
 
 const heading = (page: Page, name: string) => page.getByRole('heading', { level: 1, name });
@@ -160,6 +160,70 @@ async function problems(page: Page) {
 	await expect(passwordField(page)).toHaveValue('');
 }
 
+/** From "Forgot password?" to signing in with the new password, with the keyboard only. */
+async function forgotten(page: Page) {
+	const email = newEmail();
+	const chosen = 'Mnopqr3#';
+	await account(email);
+
+	await page.goto(at(host, '/login'));
+	await page.getByRole('link', { name: 'Forgot password?' }).press('Enter');
+	await expect(heading(page, 'Reset your password')).toBeVisible();
+	await noSidewaysScroll(page);
+	await button(page, 'Send reset link').press('Enter');
+	await expect(field(page, 'Email address')).toBeFocused();
+	await expect(field(page, 'Email address')).toHaveAccessibleDescription(
+		'Enter your email address'
+	);
+	await page.keyboard.type(email);
+	await page.keyboard.press('Enter');
+
+	await expect(heading(page, 'Check your email')).toBeVisible();
+	await expect(page.getByText(email)).toBeVisible();
+	await expect(page.getByText('The link works for 1 hour.')).toBeVisible();
+	await noSidewaysScroll(page);
+	await button(page, 'Resend reset link').press('Enter');
+	await expect(page.getByRole('main').getByRole('status')).toHaveText('We have sent it again.');
+
+	const link = await linkFor(page, email, 'reset-password');
+	expect(link).toContain(`://${host}`);
+	await page.goto(link);
+	await expect(heading(page, 'Create new password')).toBeVisible();
+	await noSidewaysScroll(page);
+	// A mistake does not use up the link.
+	await tabTo(page, /^New password$/);
+	await page.keyboard.type('short');
+	await tabTo(page, 'Confirm password');
+	await page.keyboard.type('other');
+	await page.keyboard.press('Enter');
+	await expect(passwordField(page, 'New password')).toBeFocused();
+	await expect(passwordField(page, 'New password')).toHaveAccessibleDescription(
+		/meets all the rules/
+	);
+	await page.keyboard.press('ControlOrMeta+a');
+	await page.keyboard.type(chosen);
+	await tabTo(page, 'Confirm password');
+	await page.keyboard.press('ControlOrMeta+a');
+	await page.keyboard.type(chosen);
+	await page.keyboard.press('Enter');
+
+	await expect(heading(page, 'Your password is changed')).toBeVisible();
+	await expect(page).toHaveURL(at(host, '/reset-password?done'));
+	await noSidewaysScroll(page);
+	await page.getByRole('main').getByRole('link', { name: 'Sign in' }).press('Enter');
+	await expect(heading(page, 'Sign in')).toBeVisible();
+	await tabTo(page, 'Email address');
+	await page.keyboard.type(email);
+	await tabTo(page, /^Password$/);
+	await page.keyboard.type(chosen);
+	await page.keyboard.press('Enter');
+	await expect(button(page, 'Account')).toBeVisible();
+
+	// The link is used.
+	await page.goto(link);
+	await expect(heading(page, 'This link does not work')).toBeVisible();
+}
+
 for (const javaScriptEnabled of [true, false]) {
 	test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript', () => {
 		test.use({ javaScriptEnabled });
@@ -168,6 +232,9 @@ for (const javaScriptEnabled of [true, false]) {
 				test.use({ viewport: { width, height: 800 } });
 				test('register, confirm, sign out and sign in by keyboard', async ({ page }) => {
 					await journey(page);
+				});
+				test('a forgotten password, by keyboard', async ({ page }) => {
+					await forgotten(page);
 				});
 			});
 		}
@@ -266,6 +333,48 @@ test('the confirm page is not indexed and gives no address away', async () => {
 	expect(reply.body).toContain('<meta name="robots" content="noindex"');
 });
 
+/** The link to choose a new password in the newest such message to this address. */
+async function resetToken(email: string) {
+	const { rows } = await platform.query<{ link: string }>(
+		`select payload->>'link' as link from notifications
+		where recipient = $1 and tenant_id = $2 and template = 'reset-password' order by id desc`,
+		[email, store.tenantId]
+	);
+	return new URL(rows[0].link).searchParams.get('token')!;
+}
+
+test('a reset signs this browser out, and only if it was the same account', async () => {
+	const chosen = { password: 'Mnopqr3#', confirmPassword: 'Mnopqr3#' };
+	const [mine, theirs] = [newEmail(), newEmail()];
+	const signedIn = (await account(mine)).cookie.split(';')[0];
+	await account(theirs);
+	const resetWithCookie = async (email: string) => {
+		await form('/forgot-password', { email });
+		const token = await resetToken(email);
+		const headers = { cookie: signedIn };
+		// A reset link works for someone who is signed in.
+		expect((await request(host, `/reset-password?token=${token}`, { headers })).body).toContain(
+			'Create new password'
+		);
+		return form(`/reset-password?token=${token}`, { token, ...chosen }, headers);
+	};
+	expect((await request(host, '/forgot-password', { headers: { cookie: signedIn } })).status).toBe(
+		303
+	);
+
+	const other = await resetWithCookie(theirs);
+	expect(other.status).toBe(303);
+	expect(other.headers['set-cookie']?.join() ?? '').not.toContain('session=');
+	const own = await resetWithCookie(mine);
+	expect(own.headers['set-cookie']?.join()).toContain('session=;');
+});
+
+test('the reset page is not indexed and gives no address away', async () => {
+	const reply = await request(host, '/reset-password?token=abc');
+	expect(reply.headers['referrer-policy']).toBe('strict-origin');
+	expect(reply.headers['x-robots-tag']).toBe('noindex');
+});
+
 test('?next= never leads to another site', async () => {
 	const email = newEmail();
 	await account(email);
@@ -312,6 +421,13 @@ test('known and unknown addresses get the same pages, over the limits too', asyn
 		);
 		expect(await seen('/verify-email?/link', known, {})).toEqual(
 			await seen('/verify-email?/link', newEmail(), {})
+		);
+	}
+	const forgetful = newEmail();
+	await account(forgetful);
+	for (let i = 0; i < 4; i++) {
+		expect(await seen('/forgot-password', forgetful, {})).toEqual(
+			await seen('/forgot-password', newEmail(), {})
 		);
 	}
 	// Wrong passwords from one IP, up to and over the limit of 10.
@@ -441,6 +557,18 @@ test.describe(() => {
 			expect(await app.post('/register', registration(email, secret))).toBe(303);
 			await owner.query('alter table notifications enable trigger refuse_message');
 			expect(await app.post('/login', { email, password: secret })).toBe(500);
+			// Asking for a reset link, and saving the new password.
+			expect(await app.post('/forgot-password', { email })).toBe(500);
+			// Saving the new password, for an account of its own: its address has had no emails.
+			const changing = `d${refused}`;
+			await owner.query('alter table notifications disable trigger refuse_message');
+			await account(changing);
+			expect(await app.post('/forgot-password', { email: changing })).toBe(303);
+			const token = await resetToken(changing);
+			await owner.query(`create trigger refuse_change before update on accounts
+				for each row execute function refuse_for_test('${refused}')`);
+			const values = { token, password: secret, confirmPassword: secret };
+			expect(await app.post(`/reset-password?token=${token}`, values)).toBe(500);
 		} finally {
 			await app.stop();
 			await owner.query('drop function refuse_for_test() cascade');
@@ -449,7 +577,12 @@ test.describe(() => {
 		const output = app.output();
 		for (const value of [refused, unsaved, secret, '$argon2', 'token=', 'params'])
 			expect(output).not.toContain(value);
-		for (const route of ['POST /(shop)/register', 'POST /(shop)/login'])
+		for (const route of [
+			'POST /(shop)/register',
+			'POST /(shop)/login',
+			'POST /(shop)/forgot-password',
+			'POST /(shop)/reset-password'
+		])
 			expect(output).toContain(route);
 		expect(output).toContain('[P0001]: refused by the test');
 	});

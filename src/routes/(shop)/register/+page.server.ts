@@ -26,7 +26,7 @@ export const actions: Actions = {
 			const minutes = minutesUntil(result.retryAt, visit.now);
 			return fail(429, { ...back, problem: result.status, minutes });
 		}
-		rememberSentTo(event.cookies, event.url, email);
+		rememberSentTo(event.cookies, event.url, email, '/verify-email');
 		redirect(303, '/verify-email');
 	}
 };

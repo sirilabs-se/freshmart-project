@@ -27,13 +27,21 @@ Each sample store has one customer who can sign in at `/login`. The email is the
 | FreshMart | `customer@example.com` | `FreshMart-1!` |
 | Åkes Livs | `customer@example.com` | `AkesLivs-2?` |
 
-Emails are not sent on your machine: what would be sent, such as the link to confirm a new account, is at `/dev/messages`.
+To try registration:
+
+1. Register at `/register` with any made-up address.
+2. Open `/dev/messages` (the message can take about 5 seconds) and follow the link.
+3. Enter your password. You are now signed in.
+
+For a forgotten password, follow "Forgot password?" on `/login`; the link is at `/dev/messages` too.
+
+After 3 emails to one address, or 10 from your machine, within an hour, nothing more is sent. That is the rate limit, not a fault.
 
 `npm run db:sample` can run again at any time: it puts the sample stores' values back and leaves everything else alone. `npm run db:setup` does not run it, so it never overwrites what you changed by hand.
 
 No email is sent in development. The messages the app would send show at `/dev/messages`, where a test message can be added. To send them over SMTP, set `EMAIL_PROVIDER=smtp`, `SMTP_URL` and `EMAIL_FROM` in `.env` (see `.env.example`).
 
-`npm run db:reset` deletes the local database and sets it up again, with the sample stores.
+`npm run db:reset` deletes the local database and sets it up again, with the sample stores. `docker compose down` stops the database and keeps its data.
 
 To run the built app:
 
@@ -49,6 +57,19 @@ To run every check, with the database running:
 ```sh
 npx playwright install chromium   # once, for the browser tests
 npm run verify
+```
+
+Or one part at a time:
+
+```sh
+npm run messages             # first, if you have run dev or build since the last check
+npm run test:unit            # no database needed
+npm run test:db
+npm run test:browser         # builds the app itself; ports 4173 to 4175 must be free
+npx playwright test sign-in  # one file of browser tests
+npm run check                # types
+npm run lint
+npm run lint:architecture
 ```
 
 The other commands are listed in [CLAUDE.md](CLAUDE.md#commands).
