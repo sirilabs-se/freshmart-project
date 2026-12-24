@@ -98,6 +98,26 @@ async function tenantTableProblems(db: pg.Client, schema: string): Promise<strin
 			problems.push(`${table}: foreign key ${name} to ${references} does not start with tenant_id`);
 	}
 
+	// An exclusion constraint is a unique rule too, so it must not compare rows across stores.
+	const { rows: exclusions } = await db.query<{
+		table: string;
+		name: string;
+		first: string | null;
+	}>(
+		`select t.relname as table, c.conname as name,
+			(select attname from pg_attribute where attrelid = c.conrelid and attnum = c.conkey[1]) as first
+		from pg_constraint c
+			join pg_class t on t.oid = c.conrelid
+			join pg_namespace n on n.oid = t.relnamespace
+		where n.nspname = $1 and c.contype = 'x'
+		order by t.relname, c.conname`,
+		[schema]
+	);
+	for (const { table, name, first } of exclusions) {
+		if (tenantTables.has(table) && first !== 'tenant_id')
+			problems.push(`${table}: exclusion constraint ${name} does not start with tenant_id`);
+	}
+
 	return problems;
 }
 
@@ -164,6 +184,9 @@ describe('the catalogue check', () => {
 				alter table ${schema}.tenant_id_may_be_empty force row level security;
 				${bothPolicies('tenant_id_may_be_empty')}
 
+				${tenantTable('exclusion_without_tenant', ', period daterange, constraint no_overlap exclude using gist (period with &&)')}
+				${bothPolicies('exclusion_without_tenant')}
+
 				${tenantTable('foreign_key_without_tenant', `, foreign key (parent_id) references ${schema}.complete (id)`)}
 				${bothPolicies('foreign_key_without_tenant')}
 			`);
@@ -181,7 +204,8 @@ describe('the catalogue check', () => {
 				'without_policies: no policy tenant_isolation',
 				'without_policies: no policy platform_access',
 				'unique_without_tenant: unique rule unique_without_tenant_name_key (name) does not start with tenant_id',
-				'foreign_key_without_tenant: foreign key foreign_key_without_tenant_parent_id_fkey to complete does not start with tenant_id'
+				'foreign_key_without_tenant: foreign key foreign_key_without_tenant_parent_id_fkey to complete does not start with tenant_id',
+				'exclusion_without_tenant: exclusion constraint no_overlap does not start with tenant_id'
 			]);
 		});
 	});

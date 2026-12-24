@@ -37,7 +37,7 @@ A platform where grocers each run their own branded online store. Customers pay 
 | `npm run db:setup` | Starts the local database, creates the roles and the database, runs the migrations. Safe to run again |
 | `npm run db:generate` | Generates a migration from the schema in `src/lib/server/db/` |
 | `npm run db:migrate` | Runs the migrations as `fm_owner` |
-| `npm run db:sample` | Adds the sample stores, or puts their values back: http://freshmart.localhost:5173 and http://akes-livs.localhost:5173. Safe to run again. Refuses any host other than `localhost` or `127.0.0.1` |
+| `npm run db:sample` | Adds the sample stores and their products, or puts their values back and moves the offers to today: http://freshmart.localhost:5173 and http://akes-livs.localhost:5173. Safe to run again. Refuses any host other than `localhost` or `127.0.0.1` |
 | `npm run db:reset` | Deletes the local database, then runs `db:setup` and `db:sample`. Refuses any host other than `localhost` or `127.0.0.1` |
 
 Node 26 is required (`.nvmrc`). The database commands need Docker with Compose and a `.env` copied from `.env.example`.

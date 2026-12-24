@@ -79,6 +79,24 @@ describe('an order with food and standard goods, 10% off and delivery', () => {
 	});
 });
 
+describe('a discount split between two equal shares', () => {
+	it('gives the leftover öre to the higher percentage', () => {
+		const lines = [
+			{ amountOre: 100, vatPercent: 25 },
+			{ amountOre: 100, vatPercent: 6 }
+		];
+		for (const order of [lines, lines.toReversed()]) {
+			const [low, high] = vatLines({
+				lines: order,
+				discountOre: 1,
+				deliveryOre: 0,
+				deliveryVatPercent: 25
+			});
+			expect([low.amountOre, high.amountOre]).toEqual([100, 99]);
+		}
+	});
+});
+
 describe('delivery', () => {
 	const order = (subtotal: number, freeFromOre: number | null, promoPercent = 0) =>
 		totals({

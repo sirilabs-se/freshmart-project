@@ -22,6 +22,13 @@
       "when": 1798075610942,
       "tag": "0002_vat-rates",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798076321203,
+      "tag": "0003_catalogue",
+      "breakpoints": true
     }
   ]
 }

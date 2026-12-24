@@ -1,0 +1,172 @@
+// Reads products with their prices. SQL only fetches rows; every price comes from domain/.
+// The branch and the current moment are arguments. Each function makes at most two queries,
+// however many products there are.
+import { and, asc, eq, gt, inArray, isNotNull, isNull, or, type SQL } from 'drizzle-orm';
+import type { AllergenCode } from '#lib/domain/allergens.ts';
+import {
+	comparisonPrice,
+	currentPrice,
+	offerToShow,
+	shopDate,
+	startOfShopDay,
+	type NetUnit,
+	type PricePeriod,
+	type PriceSetting
+} from '#lib/domain/prices.ts';
+import type { VatClass } from '#lib/domain/vat.ts';
+import type { TenantTx } from '#lib/server/db/index.ts';
+import { branchProducts, categories, priceHistory, products } from '#lib/server/db/schema/index.ts';
+
+export type Product = {
+	id: string;
+	slug: string;
+	name: string;
+	category: { slug: string; name: string };
+	type: string | null;
+	description: string | null;
+	storage: string | null;
+	ingredients: string | null;
+	/** Null: not stated. An empty list: contains no listed allergens. */
+	allergens: AllergenCode[] | null;
+	isSingleIngredient: boolean;
+	originCountry: string | null;
+	isOrganic: boolean;
+	isFeatured: boolean;
+	netQuantity: number;
+	netUnit: NetUnit;
+	vatClass: VatClass;
+	imageKey: string | null;
+	isAvailable: boolean;
+	/** What the customer pays now. */
+	priceOre: number;
+	comparisonPrice: { amountOre: number; per: 'kg' | 'l' | 'piece' };
+	/** Set only when there is an offer to show: the lowest price of the 30 days before it. */
+	offer: { beforeOre: number } | null;
+};
+
+/** Which branch's prices, and at what moment. */
+export type At = { branchId: string; now: Temporal.Instant };
+
+export function productsInCategory(tx: TenantTx, categorySlug: string, at: At) {
+	return read(tx, at, eq(categories.slug, categorySlug));
+}
+
+/** The collection "Organic". */
+export function organicProducts(tx: TenantTx, at: At) {
+	return read(tx, at, eq(products.isOrganic, true));
+}
+
+/** The collection "Weekly deals": only products shown as an offer. */
+export async function weeklyDeals(tx: TenantTx, at: At) {
+	const withOffer = await read(tx, at, isNotNull(branchProducts.offerPriceOre));
+	return withOffer.filter((product) => product.offer);
+}
+
+/** One active product, or null. */
+export async function productBySlug(tx: TenantTx, slug: string, at: At): Promise<Product | null> {
+	const [product] = await read(tx, at, eq(products.slug, slug));
+	return product ?? null;
+}
+
+/** Active products that have a price in the branch, by name. */
+async function read(tx: TenantTx, at: At, filter: SQL): Promise<Product[]> {
+	const rows = await tx
+		.select({ product: products, price: branchProducts, category: categories })
+		.from(products)
+		.innerJoin(
+			branchProducts,
+			and(eq(branchProducts.productId, products.id), eq(branchProducts.branchId, at.branchId))
+		)
+		.innerJoin(categories, eq(categories.id, products.categoryId))
+		.where(and(eq(products.status, 'active'), filter))
+		.orderBy(asc(products.name), asc(products.id));
+
+	const today = shopDate(at.now);
+	const priced = rows.map(({ product, price, category }) => {
+		const setting: PriceSetting = {
+			priceOre: price.priceOre,
+			offer:
+				price.offerPriceOre !== null && price.offerFrom && price.offerTo
+					? {
+							priceOre: price.offerPriceOre,
+							from: Temporal.PlainDate.from(price.offerFrom),
+							to: Temporal.PlainDate.from(price.offerTo)
+						}
+					: null
+		};
+		return { product, price, category, setting, current: currentPrice(setting, today) };
+	});
+
+	const history = await historyBeforeOffers(
+		tx,
+		priced.filter((row) => row.current.isOffer)
+	);
+
+	return priced.map(({ product, price, category, setting, current }) => {
+		const offer = offerToShow(setting, today, history.get(price.id) ?? []);
+		// The database requires both for an active product.
+		const netQuantity = product.netQuantity!;
+		const netUnit = product.netUnit as NetUnit;
+		return {
+			id: product.id,
+			slug: product.slug,
+			name: product.name,
+			category: { slug: category.slug, name: category.name },
+			type: product.type,
+			description: product.description,
+			storage: product.storage,
+			ingredients: product.ingredients,
+			allergens: product.allergens as AllergenCode[] | null,
+			isSingleIngredient: product.isSingleIngredient,
+			originCountry: product.originCountry,
+			isOrganic: product.isOrganic,
+			isFeatured: product.isFeatured,
+			netQuantity,
+			netUnit,
+			vatClass: product.vatClass as VatClass,
+			imageKey: product.imageKey,
+			isAvailable: price.isAvailable,
+			priceOre: current.priceOre,
+			comparisonPrice: comparisonPrice(current.priceOre, netQuantity, netUnit),
+			offer: offer && { beforeOre: offer.beforeOre }
+		};
+	});
+}
+
+/** The price history of the products on offer today, by branch product, in one query. */
+async function historyBeforeOffers(
+	tx: TenantTx,
+	onOffer: { price: { id: string }; setting: PriceSetting }[]
+): Promise<Map<string, PricePeriod[]>> {
+	const history = new Map<string, PricePeriod[]>();
+	if (onOffer.length === 0) return history;
+
+	// Nothing older than the 30 days before the earliest offer can count.
+	const [earliest] = onOffer
+		.map((row) => row.setting.offer!.from)
+		.sort((a, b) => Temporal.PlainDate.compare(a, b));
+	const since = new Date(startOfShopDay(earliest.subtract({ days: 30 })).epochMilliseconds);
+
+	const rows = await tx
+		.select()
+		.from(priceHistory)
+		.where(
+			and(
+				inArray(
+					priceHistory.branchProductId,
+					onOffer.map((row) => row.price.id)
+				),
+				or(isNull(priceHistory.validTo), gt(priceHistory.validTo, since))
+			)
+		);
+	for (const row of rows) {
+		const periods = history.get(row.branchProductId) ?? [];
+		periods.push({
+			priceOre: row.priceOre,
+			validFrom: Temporal.Instant.fromEpochMilliseconds(row.validFrom.getTime()),
+			validTo: row.validTo && Temporal.Instant.fromEpochMilliseconds(row.validTo.getTime())
+		});
+		history.set(row.branchProductId, periods);
+	}
+	return history;
+}
