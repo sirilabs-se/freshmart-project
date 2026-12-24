@@ -22,6 +22,8 @@ Then open the sample stores at http://freshmart.localhost:5173 and http://akes-l
 
 `npm run db:sample` can run again at any time: it puts the sample stores' values back and leaves everything else alone. `npm run db:setup` does not run it, so it never overwrites what you changed by hand.
 
+No email is sent in development. The messages the app would send show at `/dev/messages`, where a test message can be added. To send them over SMTP, set `EMAIL_PROVIDER=smtp`, `SMTP_URL` and `EMAIL_FROM` in `.env` (see `.env.example`).
+
 `npm run db:reset` deletes the local database and sets it up again, with the sample stores.
 
 To run the built app:

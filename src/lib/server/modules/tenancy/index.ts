@@ -4,6 +4,7 @@ import { createFindStore } from './find-store.ts';
 
 export { contentPage, contentPageList } from './content-pages.ts';
 export { defaultBranch, type Branch } from './branches.ts';
+export { listStores, messageStore } from './message-store.ts';
 export { storeSettings, type StoreSettings } from './settings.ts';
 export type { Store } from './find-store.ts';
 export { hostPlace, normalizeHostname } from './hostname.ts';

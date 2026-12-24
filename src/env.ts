@@ -21,6 +21,24 @@ export const variables = defineEnvVars({
 			'PostgreSQL address as fm_app, used by withTenant() and readPlatform(). Required to start, not to build.',
 		schema: required('DATABASE_APP_URL')
 	},
+	DATABASE_PLATFORM_URL: {
+		description:
+			'PostgreSQL address as fm_platform, used only by the notification worker. Required to start, not to build.',
+		schema: required('DATABASE_PLATFORM_URL')
+	},
+	EMAIL_PROVIDER: {
+		description:
+			'"preview" (the default) sends nothing; messages show on /dev/messages. "smtp" sends them over SMTP.',
+		schema: (value) => value ?? ''
+	},
+	SMTP_URL: {
+		description: 'Needed with EMAIL_PROVIDER=smtp: smtp://user:password@host:port or smtps://…',
+		schema: (value) => value ?? ''
+	},
+	EMAIL_FROM: {
+		description: 'Needed with EMAIL_PROVIDER=smtp: the address emails come from.',
+		schema: (value) => value ?? ''
+	},
 	PLATFORM_DOMAIN: {
 		description:
 			'Stores are at <slug>.PLATFORM_DOMAIN, and platform admin at admin.PLATFORM_DOMAIN. Required to start, not to build.',

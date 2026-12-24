@@ -28,6 +28,7 @@ Versions are the latest on 23 December 2026. Pin exact versions in the lock file
 | Database | PostgreSQL 18, Drizzle ORM 0.45, `pg` 8 driver |
 | Validation | Zod 4 |
 | Markdown | `markdown-it` 15 |
+| Email | `nodemailer` 11 or later, for SMTP; addresses are given as `{ name, address }`, never as one text |
 | Passwords | Argon2id, `@node-rs/argon2` |
 | Images | `sharp`, S3-compatible storage; a local folder in development |
 | Translations | Paraglide 3 |
@@ -138,7 +139,15 @@ The plain 404 and the closed page share one small template, `src/plain-page.html
 
 Pages under `/dev` work on every hostname when `DEV_PAGES` is on, because they need no store and no database.
 
-**Settings.** `PLATFORM_DOMAIN` and `DATABASE_APP_URL` are declared in `src/env.ts`. The app refuses to start without them and names the one missing; the build passes without them (`building` from `$app/env`). `ORIGIN` is never set, because it would give every request the same hostname. The app reads the protocol from `X-Forwarded-Proto` (`PROTOCOL_HEADER`), sent by the proxy; SvelteKit's own check then refuses a form posted from another hostname, another store's included.
+**Settings** are declared in `src/env.ts`. The app refuses to start without `PLATFORM_DOMAIN`, `DATABASE_APP_URL` and `DATABASE_PLATFORM_URL`, or with `EMAIL_PROVIDER=smtp` without `SMTP_URL` and `EMAIL_FROM`, and names the one missing; the build passes without them (`building` from `$app/env`). `ORIGIN` is never set, because it would give every request the same hostname. The app reads the protocol from `X-Forwarded-Proto` (`PROTOCOL_HEADER`), sent by the proxy; SvelteKit's own check then refuses a form posted from another hostname, another store's included.
+
+## Messages
+
+A message is added to the outbox with `addMessage(tx, …)` from `server/notifications/`, in the caller's transaction, so it is saved only with what it is about ([ADR 6](adr/0006-notifications.md)). Each template has a name and a payload checked with Zod, and is written when it is sent, in the message's language, with the store's name and colour.
+
+One worker runs in the app process, started from `init` in `hooks.server.ts`. Every 5 seconds it takes due messages one at a time: a short transaction with `for update skip locked` counts the attempt and sets the next one, then the message is sent outside any transaction, for at most 30 seconds. There are 5 attempts, with 1, 5, 15 and 30 minutes between them; an address the mail server refuses for good fails at once. A message can be sent twice if the app stops at the wrong moment. When the app stops, the worker takes no new message and finishes the one it is sending. Errors and logs hold a code and the message's id only.
+
+The sender is chosen with `EMAIL_PROVIDER`: `preview` sends nothing, `smtp` uses `SMTP_URL` and `EMAIL_FROM`. The sender name is the store's and replies go to the store's contact address. In development, `/dev/messages` shows the newest 50 messages.
 
 ## Keeping stores apart
 
@@ -175,6 +184,8 @@ The schema is in `src/lib/server/db/schema/`, one file per module. `tenantPolici
 | `fm_owner` | Migrations only | Owns the tables |
 | `fm_app` | All `(shop)` and `/admin` requests | One store at a time |
 | `fm_platform` | `/platform`, the notification worker, cleaning the tables that have no store | All stores |
+
+The worker's pool as `fm_platform` is made in `db/platform-pool.ts`, which only `server/notifications/` may import (checked by `lint:architecture`).
 
 The roles and the database are created by `scripts/db/setup.ts`, with names and passwords taken from the `DATABASE_*_URL` addresses. No role is a superuser, has `BYPASSRLS`, or may create roles or databases. `fm_app` and `fm_platform` may use the schema `public` but not create in it; each migration grants them access table by table, with no default privileges. Drizzle keeps its migration table in the schema `drizzle`, which only `fm_owner` can read.
 
