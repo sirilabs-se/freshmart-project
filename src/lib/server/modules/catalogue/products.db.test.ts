@@ -6,6 +6,7 @@ import { addCategory, addProduct } from '../../../../../tests/db/catalogue-data.
 import { appPool, platformPool } from '../../../../../tests/db/connections.ts';
 import { addStore, type TestStore } from '../../../../../tests/db/stores.ts';
 import {
+	homeProducts,
 	listCategories,
 	organicProducts,
 	productBySlug,
@@ -99,6 +100,9 @@ describe('two stores with the same slugs', () => {
 				`Fruit of ${store.slug}`,
 				'Goods'
 			]);
+			const home = await asStore(store, (tx) => homeProducts(tx, at(store)));
+			for (const product of Object.values(home).flat())
+				expect(seen.fruit.map((p) => p.id)).toContain(product.id);
 			expect(slugs(seen.fruit)).toEqual([`apples`, 'pears', 'plums']);
 			expect(seen.fruit[0].name).toBe(`Apples of ${store.slug}`);
 			expect(seen.organic).toEqual(seen.fruit);
@@ -120,7 +124,8 @@ describe('which products are returned', () => {
 			const all = [
 				...(await productsInCategory(tx, 'fruit', at(a))),
 				...(await organicProducts(tx, at(a))),
-				...(await weeklyDeals(tx, at(a)))
+				...(await weeklyDeals(tx, at(a))),
+				...Object.values(await homeProducts(tx, at(a))).flat()
 			];
 			expect(slugs(all)).not.toContain('draft');
 			expect(slugs(all)).not.toContain('archived');
@@ -172,11 +177,13 @@ describe('the number of queries', () => {
 			);
 		const count = async () => {
 			const counts: number[] = [];
-			for (const read of [
+			const reads: ((tx: TenantTx) => Promise<unknown>)[] = [
 				(tx: TenantTx) => productsInCategory(tx, 'fruit', at(many)),
 				(tx: TenantTx) => organicProducts(tx, at(many)),
-				(tx: TenantTx) => weeklyDeals(tx, at(many))
-			]) {
+				(tx: TenantTx) => weeklyDeals(tx, at(many)),
+				(tx: TenantTx) => homeProducts(tx, at(many))
+			];
+			for (const read of reads) {
 				statements.length = 0;
 				await asStore(many, read);
 				counts.push(statements.length);
@@ -184,12 +191,12 @@ describe('the number of queries', () => {
 			return counts;
 		};
 
-		await add(1);
-		const withOne = await count();
-		for (let n = 2; n <= 8; n++) await add(n);
-		expect(await count()).toEqual(withOne);
+		for (let n = 1; n <= 5; n++) await add(n);
+		const withFive = await count();
+		for (let n = 6; n <= 50; n++) await add(n);
+		expect(await count()).toEqual(withFive);
 		// begin, set the store, products, price history, commit.
-		expect(withOne).toEqual([5, 5, 5]);
-		expect(await asStore(many, (tx) => weeklyDeals(tx, at(many)))).toHaveLength(8);
+		expect(withFive).toEqual([5, 5, 5, 5]);
+		expect(await asStore(many, (tx) => weeklyDeals(tx, at(many)))).toHaveLength(50);
 	});
 });

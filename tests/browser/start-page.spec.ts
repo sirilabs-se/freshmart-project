@@ -19,7 +19,7 @@ test.afterAll(async () => {
 
 test('the store pages are in Swedish by default', async ({ page }) => {
 	await page.goto(at(`${store.slug}.localhost`));
-	await expect(page.getByRole('heading', { level: 1, name: store.name })).toBeVisible();
+	await expect(page.getByRole('banner')).toContainText(store.name);
 	await expect(page.locator('html')).toHaveAttribute('lang', 'sv');
 
 	await page.goto(at(`${store.slug}.localhost`, '/no-such-page'));
@@ -30,7 +30,7 @@ test('the store pages are in English with the language cookie', async ({ page, c
 	const url = at(`${store.slug}.localhost`);
 	await context.addCookies([{ name: 'PARAGLIDE_LOCALE', value: 'en', url }]);
 	await page.goto(url);
-	await expect(page.getByRole('heading', { level: 1, name: store.name })).toBeVisible();
+	await expect(page.getByRole('banner')).toContainText(store.name);
 	await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 
 	await page.goto(at(`${store.slug}.localhost`, '/no-such-page'));

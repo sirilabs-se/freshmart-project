@@ -15,7 +15,7 @@
 	<p class="mt-3 max-w-prose text-muted">{m.not_found_text()}</p>
 	<div class="mt-8 flex flex-wrap justify-center gap-3">
 		<a href={resolve('/(shop)')} class="btn btn-primary">{m.go_home()}</a>
-		<a href={resolve('/(shop)/[...path]', { path: 'c/deals' })} class="btn btn-secondary">
+		<a href={resolve('/(shop)/c/[category]', { category: 'deals' })} class="btn btn-secondary">
 			{m.weekly_deals()}
 		</a>
 	</div>

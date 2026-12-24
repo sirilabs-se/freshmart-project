@@ -34,9 +34,10 @@ const store = (s: TestStore) => `${s.slug}.localhost`;
 
 test('two stores on two hostnames each show their own name', async ({ page }) => {
 	await page.goto(at(store(a)));
-	await expect(page.getByRole('heading', { level: 1 })).toHaveText(a.name);
+	await expect(page.getByRole('banner')).toContainText(a.name);
 	await page.goto(at(store(b)));
-	await expect(page.getByRole('heading', { level: 1 })).toHaveText(b.name);
+	await expect(page.getByRole('banner')).toContainText(b.name);
+	await expect(page.getByRole('banner')).not.toContainText(a.name);
 });
 
 test('an unknown address inside a store gives 404 with the store name', async ({ page }) => {

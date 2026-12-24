@@ -1,6 +1,7 @@
 // Adds a sample store's categories and products, or puts their sample values back. Products are
 // found by slug, so ids stay. Their price history is replaced, so that offers always run now:
 // it is the only thing that is deleted, and only for the sample products.
+import { readdirSync } from 'node:fs';
 import { inArray } from 'drizzle-orm';
 import type { NodePgTransaction } from 'drizzle-orm/node-postgres';
 import type { ExtractTablesWithRelations } from 'drizzle-orm';
@@ -18,6 +19,11 @@ type Tx = NodePgTransaction<
 	ExtractTablesWithRelations<Record<string, never>>
 >;
 
+/** The drawings in static/sample/, by the name of their file. */
+const drawings = new Set(readdirSync('static/sample'));
+const sampleImage = (name: string | undefined) =>
+	name && drawings.has(`${name}.svg`) ? `sample/${name}.svg` : null;
+
 /** Offers run from this many days before today to this many days after. */
 const offerDays = { before: 7, after: 21 };
 const historyDays = 90;
@@ -33,7 +39,8 @@ export async function addSampleCatalogue(
 
 	const categoryIds = new Map<string, string>();
 	for (const [index, category] of catalogue.categories.entries()) {
-		const values = { ...category, sortOrder: index, imageKey: null };
+		const { picture, ...fields } = category;
+		const values = { ...fields, sortOrder: index, imageKey: sampleImage(picture) };
 		const [row] = await tx
 			.insert(categories)
 			.values({ tenantId, ...values })
@@ -61,7 +68,7 @@ export async function addSampleCatalogue(
 			netQuantity: sample.quantity[0],
 			netUnit: sample.quantity[1],
 			vatClass: sample.vatClass ?? 'food',
-			imageKey: null,
+			imageKey: sampleImage(sample.picture ?? sample.slug),
 			status: sample.status ?? 'active'
 		};
 		const [product] = await tx

@@ -44,11 +44,11 @@ Filters and sorting are kept in the address, so a filtered page can be shared.
 
 ## Page by page
 
-**Home, guest.** "Fresh picks" shows products marked as featured. The "20% off" block shows only if the store has an active first-order code, and uses its real code and percentage.
+**Home, guest.** The three facts are the delivery fee and free-delivery limit, the store's delivery text and "Pay on delivery". A section with nothing in it is left out. "Fresh picks" shows products marked as featured. The "20% off" block shows only if the store has an active first-order code, and uses its real code and percentage.
 
 **Home, signed in.** Keep the account links, categories, "Order again" (last delivered order) and deals. "Deals for you" becomes "Weekly deals". Hide "Order again" when there is no such order.
 
-**Product list.** Sort by "popular" means most ordered in the last 30 days.
+**Product list.** Sorting is by name, lowest price or highest price; "Most popular", the most ordered in the last 30 days, comes in task 4.3. Filters are in the address: `type`, `organic`, `swedish`, `offer`, `max` (kronor), `sort` and `show`. An offer shows the earlier price struck through, with a note that it is the lowest price of the 30 days before the offer, and the saving in percent, never rounded up.
 
 **Product.** Add "Ingredients" and "Allergens" to the facts. Show "Contains no listed allergens" only if staff chose that; otherwise a product without allergen data cannot be published. "You may also like" shows the same category.
 

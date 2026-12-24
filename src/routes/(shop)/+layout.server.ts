@@ -45,6 +45,7 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 			openingHours: branch?.openingHours ?? null,
 			deliveryText: branch?.deliveryText ?? null,
 			freeDeliveryFromOre: branch?.freeDeliveryFromOre ?? null,
+			deliveryFeeOre: branch?.deliveryFeeOre ?? null,
 			categories: categories.map(({ slug, name }) => ({ slug, name })),
 			year: new Date().getFullYear(),
 			pages: [...pages]

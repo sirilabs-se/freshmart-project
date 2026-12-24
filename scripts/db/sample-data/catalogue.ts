@@ -5,6 +5,8 @@ import type { AllergenCode } from '../../../src/lib/domain/allergens.ts';
 import type { NetUnit } from '../../../src/lib/domain/prices.ts';
 
 export type SampleProduct = {
+	/** A drawing in static/sample/, when it is not named like the slug. */
+	picture?: string;
 	slug: string;
 	name: string;
 	category: string;
@@ -27,7 +29,7 @@ export type SampleProduct = {
 	vatClass?: 'standard';
 };
 
-export type SampleCategory = { slug: string; name: string; intro: string };
+export type SampleCategory = { slug: string; name: string; intro: string; picture?: string };
 
 export type SampleCatalogue = { categories: SampleCategory[]; products: SampleProduct[] };
 
@@ -35,19 +37,36 @@ const freshmart: SampleCatalogue = {
 	categories: [
 		{
 			slug: 'produce',
+			picture: 'carrots',
 			name: 'Fresh produce',
 			intro: 'Fruit and vegetables, picked ripe and packed the same day.'
 		},
-		{ slug: 'meat', name: 'Meat & seafood', intro: 'From the counter, cut and packed to order.' },
+		{
+			slug: 'meat',
+			picture: 'salmon',
+			name: 'Meat & seafood',
+			intro: 'From the counter, cut and packed to order.'
+		},
 		{
 			slug: 'dairy',
+			picture: 'milk',
 			name: 'Dairy & eggs',
 			intro: 'Milk, yoghurt, cheese and eggs from Swedish farms.'
 		},
-		{ slug: 'bakery', name: 'Bakery', intro: 'Baked this morning in Stockholm.' },
-		{ slug: 'pantry', name: 'Pantry', intro: 'The basics worth keeping at home.' },
-		{ slug: 'beverages', name: 'Beverages', intro: 'Juice, water and soft drinks.' },
-		{ slug: 'frozen', name: 'Frozen', intro: 'Frozen within hours of harvest.' }
+		{ slug: 'bakery', picture: 'bread', name: 'Bakery', intro: 'Baked this morning in Stockholm.' },
+		{
+			slug: 'pantry',
+			picture: 'coffee',
+			name: 'Pantry',
+			intro: 'The basics worth keeping at home.'
+		},
+		{
+			slug: 'beverages',
+			picture: 'juice',
+			name: 'Beverages',
+			intro: 'Juice, water and soft drinks.'
+		},
+		{ slug: 'frozen', picture: 'peas', name: 'Frozen', intro: 'Frozen within hours of harvest.' }
 	],
 	products: [
 		{
@@ -346,13 +365,24 @@ const freshmart: SampleCatalogue = {
 
 const akesLivs: SampleCatalogue = {
 	categories: [
-		{ slug: 'gront', name: 'Grönt', intro: 'Frukt och grönsaker från gårdar i Uppland.' },
-		{ slug: 'mejeri', name: 'Mejeri och bröd', intro: 'Ost, fil och bröd från nära håll.' },
+		{
+			slug: 'gront',
+			picture: 'carrots',
+			name: 'Grönt',
+			intro: 'Frukt och grönsaker från gårdar i Uppland.'
+		},
+		{
+			slug: 'mejeri',
+			picture: 'milk',
+			name: 'Mejeri och bröd',
+			intro: 'Ost, fil och bröd från nära håll.'
+		},
 		{ slug: 'hushall', name: 'Hushåll', intro: 'Sådant som behövs i köket.' }
 	],
 	products: [
 		{
 			slug: 'applen',
+			picture: 'apples',
 			name: 'Äpplen Aroma',
 			category: 'gront',
 			type: 'Frukt',
@@ -407,6 +437,7 @@ const akesLivs: SampleCatalogue = {
 		},
 		{
 			slug: 'ragbrod',
+			picture: 'bread',
 			name: 'Rågbröd',
 			category: 'mejeri',
 			type: 'Bröd',

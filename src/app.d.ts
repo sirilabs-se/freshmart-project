@@ -13,7 +13,10 @@ declare global {
 			};
 		}
 		// interface PageData {}
-		// interface PageState {}
+		interface PageState {
+			/** This step of the history was made by the price slider. */
+			priceSlider?: boolean;
+		}
 		// interface Platform {}
 	}
 }

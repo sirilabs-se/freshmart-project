@@ -1,6 +1,8 @@
 // What every template receives. A new design gets the same data, so it needs no server work.
 import type { Component, Snippet } from 'svelte';
 import type { ContentSlug } from '#lib/domain/content-pages.ts';
+import type { NetUnit } from '#lib/domain/prices.ts';
+import type { ListOptions, ListQuery } from '#lib/domain/product-list.ts';
 
 export type Shop = {
 	name: string;
@@ -21,13 +23,66 @@ export type Shop = {
 	deliveryText: string | null;
 	/** In öre. Empty: delivery is never free. */
 	freeDeliveryFromOre: number | null;
+	deliveryFeeOre: number | null;
 	categories: { slug: string; name: string }[];
 	year: number;
 	/** The content pages this store has, in the page's language or the store's. */
 	pages: ContentSlug[];
 };
 
+/** A product as a list shows it. */
+export type ProductSummary = {
+	slug: string;
+	name: string;
+	/** The picture's address, or null for the placeholder. */
+	image: string | null;
+	netQuantity: number;
+	netUnit: NetUnit;
+	originCountry: string | null;
+	isOrganic: boolean;
+	isAvailable: boolean;
+	priceOre: number;
+	comparisonPrice: { amountOre: number; per: 'kg' | 'l' | 'piece' };
+	/** The lowest price of the 30 days before the offer, and the saving from it. */
+	offer: { beforeOre: number; savingPercent: number | null } | null;
+};
+
+/** A tile on the start page: a category or a collection. */
+export type CategoryTile = {
+	slug: string;
+	/** Null for a collection, whose name comes from the message files. */
+	name: string | null;
+	image: string | null;
+};
+
+export type HomeContent = {
+	tiles: CategoryTile[];
+	featured: ProductSummary[];
+	deals: ProductSummary[];
+};
+
+export type ProductList = {
+	/** The page's address without filters: `/c/fruit`. */
+	path: string;
+	/** `organic`, `deals` or a category's slug. */
+	slug: string;
+	/** Null for a collection. */
+	category: { name: string; intro: string | null } | null;
+	query: ListQuery;
+	options: ListOptions;
+	/** How many products pass the filters. */
+	total: number;
+	/** How many products there are without filters. */
+	all: number;
+	/** The first `query.show` of them. */
+	products: ProductSummary[];
+};
+
 export type Template = {
+	/** The start page. */
+	Home: Component<{ shop: Shop; content: HomeContent }>;
+	/** A category or a collection, with its filters. */
+	ProductList: Component<{ shop: Shop; list: ProductList }>;
 	/** Header, menu and footer around a page. */
 	Layout: Component<{ shop: Shop; children: Snippet }>;
 	/** A page with the store's own text: terms, privacy and so on. */
