@@ -1,6 +1,6 @@
 // Platform tables that belong to no single store. See docs/data-model.md, Platform.
 import { sql } from 'drizzle-orm';
-import { check, date, integer, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import { check, date, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 /**
  * VAT rates by class, from one day to another, both included; an empty end means until further
@@ -24,3 +24,14 @@ export const vatRates = pgTable(
 		check('vat_rates_period_check', sql`${t.validTo} >= ${t.validFrom}`)
 	]
 );
+
+/**
+ * How often something was tried, for the limits (src/lib/server/rate-limits.ts). The key is a
+ * hash, so no email or IP is stored. The table is unlogged; that is added by hand to the
+ * migration, because Drizzle cannot express it.
+ */
+export const rateLimits = pgTable('rate_limits', {
+	keyHash: text('key_hash').primaryKey(),
+	windowStart: timestamp('window_start', { withTimezone: true }).notNull(),
+	count: integer('count').notNull()
+});

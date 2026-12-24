@@ -1,5 +1,7 @@
 // Icon paths from docs/design/assets/components.js (ICONS). Each is drawn on a 24 x 24 grid.
 export const icons = {
+	mail: 'M4 5h16a1 1 0 011 1v12a1 1 0 01-1 1H4a1 1 0 01-1-1V6a1 1 0 011-1zM3.500 6.500L12 13l8.500-6.500',
+	lock: 'M6 11h12a1 1 0 011 1v8a1 1 0 01-1 1H6a1 1 0 01-1-1v-8a1 1 0 011-1zM8 11V7.500a4 4 0 018 0V11',
 	alert: 'M12 21a9 9 0 100-18 9 9 0 000 18zM12 7.500v5M12 16h.01',
 	key: 'M8 20a4 4 0 100-8 4 4 0 000 8zM11 13l9-9M15.500 8.500l3 3M18.500 5.500l2 2',
 	shield: 'M12 3l7 3v5c0 4.500-3 8-7 10-4-2-7-5.500-7-10V6z',

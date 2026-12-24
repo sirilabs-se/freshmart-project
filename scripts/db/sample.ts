@@ -5,7 +5,9 @@
 import { and, eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
+import { hashPassword } from '#lib/server/password-hash.ts';
 import {
+	accounts,
 	branches,
 	contentPages,
 	deliveryAreas,
@@ -17,7 +19,7 @@ import { databaseReason } from './reason.ts';
 import { addSampleCatalogue } from './sample-catalogue.ts';
 import { sampleCatalogues } from './sample-data/catalogue.ts';
 import { samplePages } from './sample-data/pages.ts';
-import { sampleStores } from './sample-data/stores.ts';
+import { sampleCustomerEmail, sampleStores } from './sample-data/stores.ts';
 
 export type SampledStore = { slug: string; name: string; tenantId: string };
 
@@ -99,6 +101,16 @@ export async function addSampleStores(
 					sampleCatalogues[sample.slug],
 					now
 				);
+
+				const customer = {
+					passwordHash: await hashPassword(sample.customerPassword),
+					role: 'customer',
+					emailVerifiedAt: new Date(now.epochMilliseconds)
+				};
+				await tx
+					.insert(accounts)
+					.values({ tenantId: tenant.id, email: sampleCustomerEmail, ...customer })
+					.onConflictDoUpdate({ target: [accounts.tenantId, accounts.email], set: customer });
 
 				added.push({ slug: sample.slug, name: sample.name, tenantId: tenant.id });
 			}

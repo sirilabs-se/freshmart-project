@@ -76,6 +76,23 @@ const tenantTables: TenantTable[] = [
 		newRow: (s) =>
 			sql`(tenant_id, channel, template, recipient, payload, locale) values (${s.tenantId}, 'email', 'confirm-address', 'new@example.com', '{}', 'sv')`,
 		change: sql`recipient = 'changed@example.com'`
+	},
+	{
+		name: 'accounts',
+		newRow: (s) => sql`(tenant_id, email) values (${s.tenantId}, 'new@example.com')`,
+		change: sql`first_name = 'changed'`
+	},
+	{
+		name: 'sessions',
+		newRow: (s) =>
+			sql`(tenant_id, account_id, token_hash, expires_at) values (${s.tenantId}, ${s.accountId}, 'new', '2100-01-01')`,
+		change: sql`expires_at = '2000-01-01'`
+	},
+	{
+		name: 'account_tokens',
+		newRow: (s) =>
+			sql`(tenant_id, account_id, purpose, token_hash, expires_at) values (${s.tenantId}, ${s.accountId}, 'verify_email', 'new', '2100-01-01')`,
+		change: sql`used_at = now()`
 	}
 ];
 
@@ -174,6 +191,18 @@ describe.each(tenantTables)('$name, with no store set', ({ name, newRow }) => {
 // A row of store A that points to something of store B. The foreign keys include the tenant, so
 // this fails for store A, and even for fm_platform, which row-level security does not stop.
 const crossStore: [string, string, () => SQL][] = [
+	[
+		"a session to another store's account",
+		'sessions_account_fk',
+		() =>
+			sql`insert into sessions (tenant_id, account_id, token_hash, expires_at) values (${a.tenantId}, ${b.accountId}, 'x', '2100-01-01')`
+	],
+	[
+		"a link to another store's account",
+		'account_tokens_account_fk',
+		() =>
+			sql`insert into account_tokens (tenant_id, account_id, purpose, token_hash, expires_at) values (${a.tenantId}, ${b.accountId}, 'verify_email', 'x', '2100-01-01')`
+	],
 	[
 		"a delivery area to another store's branch",
 		'delivery_areas_branch_fk',

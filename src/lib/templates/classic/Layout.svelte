@@ -1,12 +1,25 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import type { Shop } from '../types.ts';
+	import { page } from '$app/state';
+	import type { Account, Shop } from '../types.ts';
+	import AuthHeader from './AuthHeader.svelte';
 	import Footer from './Footer.svelte';
 	import Header from './Header.svelte';
 
-	let { shop, children }: { shop: Shop; children: Snippet } = $props();
+	type Props = { shop: Shop; account: Account | null; children: Snippet };
+
+	let { shop, account, children }: Props = $props();
+
+	// The pages for signing in have a short header and no footer, as in the design.
+	const authPage = $derived(page.data.authPage);
 </script>
 
-<Header {shop} />
+{#if authPage}
+	<AuthHeader {shop} {authPage} />
+{:else}
+	<Header {shop} {account} />
+{/if}
 <main id="main" tabindex="-1">{@render children()}</main>
-<Footer {shop} />
+{#if !authPage}
+	<Footer {shop} />
+{/if}

@@ -20,6 +20,15 @@ npm run dev
 
 Then open the sample stores at http://freshmart.localhost:5173 and http://akes-livs.localhost:5173. The hostname decides the store: a store is at `http://<slug>.localhost:5173`, platform admin at `http://admin.localhost:5173`, and `localhost` itself shows only "page not found". Browsers send every `*.localhost` address to your own machine. The components are at `/dev/components` on any of these.
 
+Each sample store has one customer who can sign in at `/login`. The email is the same and the password differs, because accounts belong to one store:
+
+| Store | Email | Password |
+| --- | --- | --- |
+| FreshMart | `customer@example.com` | `FreshMart-1!` |
+| Åkes Livs | `customer@example.com` | `AkesLivs-2?` |
+
+Emails are not sent on your machine: what would be sent, such as the link to confirm a new account, is at `/dev/messages`.
+
 `npm run db:sample` can run again at any time: it puts the sample stores' values back and leaves everything else alone. `npm run db:setup` does not run it, so it never overwrites what you changed by hand.
 
 No email is sent in development. The messages the app would send show at `/dev/messages`, where a test message can be added. To send them over SMTP, set `EMAIL_PROVIDER=smtp`, `SMTP_URL` and `EMAIL_FROM` in `.env` (see `.env.example`).
@@ -33,7 +42,7 @@ npm run build
 PROTOCOL_HEADER=x-forwarded-proto node --env-file=.env build
 ```
 
-The built app needs a proxy in front of it that sends `X-Forwarded-Proto` (in production, Caddy). Without the header it assumes `https`, so every form posted over plain `http` is refused as coming from another site. `ORIGIN` must not be set: it would give every request the same hostname. The browser tests send the header themselves.
+The built app needs a proxy in front of it that sends `X-Forwarded-Proto` (in production, Caddy). Without the header it assumes `https`, so every form posted over plain `http` is refused as coming from another site. `ORIGIN` must not be set: it would give every request the same hostname. Behind a proxy also set `ADDRESS_HEADER=x-forwarded-for` and `XFF_DEPTH=1`, or all visitors share one sign-in limit. The browser tests send the header themselves.
 
 To run every check, with the database running:
 

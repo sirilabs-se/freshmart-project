@@ -18,6 +18,9 @@ import {
 	type Locale
 } from '#lib/paraglide/runtime.js';
 import { paraglideMiddleware } from '#lib/paraglide/server.js';
+import { findSession } from '#lib/server/modules/accounts/index.ts';
+import { withTenant } from '#lib/server/db/index.ts';
+import { clearSessionCookie, sessionToken, setSessionCookie } from '#lib/server/session-cookie.ts';
 import { withoutEndSlash } from '#lib/server/same-site-path.ts';
 import { startOutbox } from '#lib/server/notifications/index.ts';
 import { findStore, hostPlace, normalizeHostname } from '#lib/server/modules/tenancy/index.ts';
@@ -92,7 +95,24 @@ const handleStore: Handle = async ({ event, resolve }) => {
 	if (address) return new Response(null, { status: 308, headers: { location: address } });
 
 	const { id, slug, name, defaultLocale } = store;
-	event.locals.store = { id, slug, name, defaultLocale };
+	// Links in emails use this name, whatever the request came with.
+	const mainHostname = store.primaryHostname ?? `${slug}.${normalizeHostname(PLATFORM_DOMAIN)}`;
+	event.locals.store = { id, slug, name, defaultLocale, mainHostname };
+	return resolve(event);
+};
+
+/** Looks up the session of the cookie inside the request's store. */
+const handleSession: Handle = async ({ event, resolve }) => {
+	const store = event.locals.store;
+	const token = sessionToken(event.cookies);
+	if (!store || !token) return resolve(event);
+
+	const session = await withTenant(store.id, (tx) => findSession(tx, token, new Date()));
+	if (!session) clearSessionCookie(event.cookies, event.url);
+	else {
+		event.locals.account = { id: session.accountId, role: session.role };
+		if (session.renewedFor) setSessionCookie(event.cookies, event.url, token, session.renewedFor);
+	}
 	return resolve(event);
 };
 
@@ -114,7 +134,7 @@ const handleParaglide: Handle = async ({ event, resolve }) => {
 	return response;
 };
 
-export const handle = sequence(handleStore, handleParaglide);
+export const handle = sequence(handleStore, handleSession, handleParaglide);
 
 /** Starts the notification worker with the app, never during the build. */
 export const init: ServerInit = () => {

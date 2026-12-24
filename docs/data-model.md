@@ -51,7 +51,7 @@ erDiagram
 | `platform_admins` | `email` unique, `password_hash` |
 | `platform_sessions` | `admin_id`, `token_hash`, `expires_at` |
 | `vat_rates` | `vat_class` (`food`, `standard`), `percent` (whole number), `valid_from`, `valid_to`: dates, both included, an empty `valid_to` means until further notice. An exclusion constraint stops two rates for the same class and day. Rates change through migrations; both app roles only read them |
-| `rate_limits` | `key_hash`, `window_start`, `count`. An unlogged table: it survives a normal restart, but PostgreSQL empties it after a crash, which is acceptable. The key is a hash of store, action and IP, account or phone |
+| `rate_limits` | `key_hash`, `window_start`, `count`. An unlogged table: it survives a normal restart, but PostgreSQL empties it after a crash, which is acceptable. The key is a hash of store, limit and IP, email or phone. A window starts at the first try and is counted before the work; a right password takes its count back |
 
 Task 1.1 makes `tenants` and `tenant_domains`; `vat_rates` comes in 2.1, `rate_limits` in 3.2, and `platform_admins` and `platform_sessions` in 7.1.
 
@@ -70,8 +70,8 @@ The app role may only read `tenants`, `tenant_domains` and `vat_rates`, may read
 
 | Table (all **T**) | Main columns |
 | --- | --- |
-| `accounts` | `email`, `password_hash` (null until an invite is accepted), `role` (`customer`, `staff`, `owner`), names, `phone`, `email_verified_at`, `last_active_at` (updated by any signed-in visit, at most once a day). Unique `(tenant_id, email)` |
-| `sessions` | `account_id`, `token_hash`, `expires_at` |
+| `accounts` | `email`, `password_hash` (null until an invite is accepted), `role` (`customer`, `staff`, `owner`), `first_name`, `last_name`, `phone`, `email_verified_at`, `last_active_at` (updated by any signed-in visit, at most once a day), `created_at` (moved forward when an unconfirmed account registers again). Unique `(tenant_id, email)` |
+| `sessions` | `account_id`, `token_hash`, `remembered` (extended while used), `expires_at` |
 | `account_tokens` | `account_id`, `purpose` (`verify_email`, `reset_password`, `invite`), `invite_role`, `token_hash`, `expires_at`, `used_at` |
 | `addresses` | `account_id`, `label`, `street`, `details`, `postcode`, `city`, `is_default` (one per account) |
 | `lists`, `list_items` | `account_id`, `name`; `product_id` unique per list |

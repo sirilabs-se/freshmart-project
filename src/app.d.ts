@@ -10,6 +10,13 @@ declare global {
 				slug: string;
 				name: string;
 				defaultLocale: 'sv' | 'en';
+				/** The hostname to use in links sent to customers. */
+				mainHostname: string;
+			};
+			/** Set when the request has a session of this store. */
+			account?: {
+				id: string;
+				role: 'customer' | 'staff' | 'owner';
 			};
 		}
 		interface PageData {
@@ -17,6 +24,8 @@ declare global {
 			list?: { query: { q?: string } };
 			/** Set by a page with a description of its own. */
 			description?: string;
+			/** Set by the pages for signing in, which have a header of their own. */
+			authPage?: 'sign-in' | 'register' | 'verify-email';
 		}
 		interface PageState {
 			/** This step of the history was made by the price slider. */
