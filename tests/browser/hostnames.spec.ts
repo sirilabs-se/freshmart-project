@@ -42,7 +42,7 @@ test('two stores on two hostnames each show their own name', async ({ page }) =>
 test('an unknown address inside a store gives 404 with the store name', async ({ page }) => {
 	const response = await page.goto(at(store(a), '/no-such-page'));
 	expect(response?.status()).toBe(404);
-	await expect(page.getByText(a.name)).toBeVisible();
+	await expect(page.getByRole('banner').getByText(a.name)).toBeVisible();
 	await expect(page.getByRole('heading', { name: 'Sidan finns inte' })).toBeVisible();
 });
 

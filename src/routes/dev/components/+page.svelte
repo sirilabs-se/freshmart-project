@@ -48,7 +48,7 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<main class="shell space-y-12 py-10">
+<main id="main" tabindex="-1" class="shell space-y-12 py-10">
 	<h1 class="text-3xl font-bold">Components</h1>
 
 	<section class="space-y-4" aria-labelledby="colours">

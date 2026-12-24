@@ -1,0 +1,42 @@
+<script lang="ts">
+	import { resolve } from '$app/paths';
+	import { seedlingPath } from '#lib/ui/seedling.ts';
+
+	type Props = {
+		name: string;
+		tagline: string | null;
+		/** The language of the tagline, when it differs from the page's. */
+		taglineLang?: string;
+		onDark?: boolean;
+	};
+
+	let { name, tagline, taglineLang, onDark = false }: Props = $props();
+</script>
+
+<a
+	href={resolve('/(shop)')}
+	class="flex min-h-11 w-fit max-w-full min-w-0 items-center gap-3 rounded-control {onDark
+		? 'text-white'
+		: 'text-brand-800'}"
+>
+	<span
+		class="grid size-10 shrink-0 place-items-center rounded-control md:size-12 {onDark
+			? 'bg-white text-brand-800'
+			: 'bg-brand-800 text-white'}"
+	>
+		<svg viewBox="0 0 512 512" class="size-5" aria-hidden="true" focusable="false">
+			<path fill="currentColor" d={seedlingPath} />
+		</svg>
+	</span>
+	<span class="min-w-0 wrap-anywhere">
+		<span class="block text-lg leading-tight font-bold md:text-2xl md:leading-7">{name}</span>
+		{#if tagline}
+			<span
+				class="hidden text-xs md:block {onDark ? 'text-brand-100' : 'text-muted'}"
+				lang={taglineLang}
+			>
+				{tagline}
+			</span>
+		{/if}
+	</span>
+</a>

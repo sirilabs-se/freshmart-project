@@ -68,7 +68,7 @@ export const sampleStores: SampleStore[] = [
 			tagline: 'Mat från gårdar nära dig',
 			defaultLocale: 'sv',
 			brandColor: '#7a2e1f',
-			accentColor: '#1f4e7a',
+			accentColor: '#8ecae6',
 			orderPrefix: 'AL',
 			legalName: 'Åkes Livs Exempel HB',
 			// Empty on purpose, so later pages are tested without them.

@@ -125,6 +125,13 @@ test('a toast shows above an open dialog and is read out', async ({ page }) => {
 	await expect(dialog.getByRole('status')).toHaveText('');
 });
 
+test('closing a toast moves the focus to the main content', async ({ page }) => {
+	await page.goto(page_);
+	await page.getByRole('button', { name: 'Show a message', exact: true }).click();
+	await page.getByRole('button', { name: 'Stäng meddelandet' }).click();
+	await expect(page.getByRole('main')).toBeFocused();
+});
+
 test('the same message twice is read out twice', async ({ page }) => {
 	await page.goto(page_);
 	const show = page.getByRole('button', { name: 'Show a message', exact: true });
