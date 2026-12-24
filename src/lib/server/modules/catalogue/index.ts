@@ -4,6 +4,7 @@ export {
 	homeProducts,
 	organicProducts,
 	productBySlug,
+	productPage,
 	productsInCategory,
 	searchProducts,
 	weeklyDeals,

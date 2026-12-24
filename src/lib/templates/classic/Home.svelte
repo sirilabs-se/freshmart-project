@@ -1,12 +1,10 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { formatAmount } from '#lib/domain/format-amount.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import Icon from '#lib/ui/Icon.svelte';
-	import type { IconName } from '#lib/ui/icons.ts';
 	import type { HomeContent, Shop } from '../types.ts';
-	import { freeDelivery } from './free-delivery.ts';
+	import { deliveryFacts } from './delivery-facts.ts';
 	import Picture from './Picture.svelte';
 	import ProductCard from './ProductCard.svelte';
 
@@ -20,30 +18,7 @@
 		[...new Set([...content.featured, ...content.deals].flatMap((p) => p.image ?? []))].slice(0, 6)
 	);
 
-	type Fact = { icon: IconName; title: string; text?: string; lang?: string };
-	const facts = $derived.by(() => {
-		const list: Fact[] = [];
-		const { deliveryFeeOre, freeDeliveryFromOre } = shop;
-		if (deliveryFeeOre !== null) {
-			const fee = formatAmount(deliveryFeeOre, getLocale(), { trimZeros: true });
-			const free = deliveryFeeOre === 0 ? m.free_delivery() : null;
-			const limit = freeDelivery(freeDeliveryFromOre, getLocale(), formatAmount);
-			list.push({
-				icon: 'truck',
-				title: free ?? limit ?? m.delivery_fee({ amount: fee }),
-				text: !free && limit && freeDeliveryFromOre ? m.otherwise_fee({ amount: fee }) : undefined
-			});
-		}
-		if (shop.deliveryText)
-			list.push({
-				icon: 'clock',
-				title: m.delivery_times(),
-				text: shop.deliveryText,
-				lang: storeLang
-			});
-		list.push({ icon: 'bag', title: m.pay_on_delivery(), text: m.card_or_cash() });
-		return list;
-	});
+	const facts = $derived(deliveryFacts(shop, storeLang));
 </script>
 
 {#snippet heading(id: string, title: string)}

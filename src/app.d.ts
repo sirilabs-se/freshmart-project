@@ -15,6 +15,8 @@ declare global {
 		interface PageData {
 			/** Set on pages with a list of products. */
 			list?: { query: { q?: string } };
+			/** Set by a page with a description of its own. */
+			description?: string;
 		}
 		interface PageState {
 			/** This step of the history was made by the price slider. */

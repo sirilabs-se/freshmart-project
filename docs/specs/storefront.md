@@ -52,7 +52,7 @@ Filters and sorting are kept in the address, so a filtered page can be shared.
 
 **Search.** `/search?q=` shows the same list, sorted by "Best match" unless another sorting is chosen: names with a word that starts with the text first, then the rest, each by name. Every word must be in the product's name, type or category; upper and lower case are the same, but `a` does not find `å`. Without a text it shows all products. The page is `noindex`. Suggestions start at the second character.
 
-**Product.** Add "Ingredients" and "Allergens" to the facts. Show "Contains no listed allergens" only if staff chose that; otherwise a product without allergen data cannot be published. "You may also like" shows the same category.
+**Product.** Add "Ingredients" and "Allergens" to the facts. Show "Contains no listed allergens" only if staff chose that; otherwise a product without allergen data cannot be published. "You may also like" shows up to 4 other products from the same category, available ones first, then by name. Allergens are named in the page's language, in the order of the regulation; in the ingredients they are written in CAPITALS by staff. When nothing is stated, the row is left out. A sharing picture is left out while the picture is an SVG drawing.
 
 **Out of stock.** The Add button is replaced by a grey "Out of stock" label. In the cart, such a line is marked and must be removed before checkout.
 

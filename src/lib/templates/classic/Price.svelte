@@ -6,10 +6,16 @@
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import type { ProductSummary } from '../types.ts';
 
-	let { product }: { product: ProductSummary } = $props();
+	type Props = {
+		product: ProductSummary;
+		/** On the product's own page. */
+		large?: boolean;
+	};
+
+	let { product, large = false }: Props = $props();
 </script>
 
-<p class="pt-2 text-lg font-bold tabular-nums">
+<p class="pt-2 font-bold tabular-nums {large ? 'text-3xl' : 'text-lg'}">
 	<span class={product.offer ? 'text-offer-800' : ''}>
 		{#if product.offer}<span class="sr-only">{m.price_now()} </span>{/if}
 		{formatAmount(product.priceOre, getLocale())}
