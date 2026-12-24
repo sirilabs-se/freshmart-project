@@ -6,6 +6,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { branches, deliveryAreas, tenantSettings, tenants } from '#lib/server/db/schema/index.ts';
 import { nonLocalProblem } from './local.ts';
+import { databaseReason } from './reason.ts';
 import { sampleStores } from './sample-data/stores.ts';
 
 export type SampledStore = { slug: string; name: string; tenantId: string };
@@ -92,9 +93,7 @@ if (import.meta.main) {
 		for (const store of stores) console.log(`  ${store.name}: ${at(store.slug)}`);
 		console.log(`  Platform admin: ${at('admin')}`);
 	} catch (error) {
-		console.error(
-			`Adding the sample stores failed: ${error instanceof Error ? error.message : String(error)}`
-		);
+		console.error(`Adding the sample stores failed: ${databaseReason(error)}`);
 		process.exitCode = 1;
 	}
 }

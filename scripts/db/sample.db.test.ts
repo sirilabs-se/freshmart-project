@@ -1,4 +1,5 @@
 // npm run db:sample: two sample stores, safe to run again, and other stores left alone.
+import { spawnSync } from 'node:child_process';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sql } from 'drizzle-orm';
 import type pg from 'pg';
@@ -7,6 +8,7 @@ import { appPool, platformPool } from '../../tests/db/connections.ts';
 import { testEnv } from '../../tests/db/env.ts';
 import { addStore, type TestStore } from '../../tests/db/stores.ts';
 import { addSampleStores } from './sample.ts';
+import { connectAdmin } from './setup.ts';
 import { sampleStores } from './sample-data/stores.ts';
 
 const platformUrl = testEnv.DATABASE_PLATFORM_URL!;
@@ -150,6 +152,38 @@ describe('db:sample', () => {
 			expect(seen.areas, store.slug).toHaveLength(sample.postcodePrefixes.length);
 			for (const row of [...seen.settings, ...seen.branches, ...seen.areas])
 				expect(row.tenant_id, store.slug).toBe(store.tenantId);
+		}
+	});
+
+	it("shows the database's own reason when a query fails", async () => {
+		// A database without migrations, so the table is missing.
+		const empty = 'freshmart_sample_empty';
+		const admin = await connectAdmin(testEnv, 2);
+		const toEmpty = (url: string | undefined) => {
+			const address = new URL(url!);
+			address.pathname = `/${empty}`;
+			return address.href;
+		};
+		try {
+			await admin.query(`drop database if exists ${empty} with (force)`);
+			await admin.query(`create database ${empty}`);
+			const result = spawnSync(process.execPath, ['scripts/db/sample.ts'], {
+				env: {
+					PATH: process.env.PATH,
+					DATABASE_ADMIN_URL: testEnv.DATABASE_ADMIN_URL,
+					DATABASE_OWNER_URL: toEmpty(testEnv.DATABASE_OWNER_URL),
+					DATABASE_APP_URL: toEmpty(testEnv.DATABASE_APP_URL),
+					DATABASE_PLATFORM_URL: toEmpty(testEnv.DATABASE_PLATFORM_URL)
+				},
+				encoding: 'utf8'
+			});
+			expect(result.status).toBe(1);
+			expect(result.stderr.trim()).toBe(
+				'Adding the sample stores failed: relation "tenants" does not exist'
+			);
+		} finally {
+			await admin.query(`drop database if exists ${empty} with (force)`);
+			await admin.end();
 		}
 	});
 });
