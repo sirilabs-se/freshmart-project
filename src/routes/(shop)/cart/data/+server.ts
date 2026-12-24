@@ -6,6 +6,7 @@ import {
 	cartToken,
 	clearCartCookie,
 	noteCartProblem,
+	noteCode,
 	setCartCookie
 } from '#lib/server/cart-cookie.ts';
 import { cartView, currentCart } from '#lib/server/cart.ts';
@@ -18,6 +19,7 @@ export const trailingSlash = 'ignore';
 
 const headers = { 'cache-control': 'no-store', 'x-robots-tag': 'noindex' };
 const done = ['added', 'changed', 'removed', 'cleared'];
+const ofProduct = ['add', 'less', 'remove'];
 
 export const GET: RequestHandler = async (event) => {
 	if (!event.locals.store) error(404);
@@ -29,11 +31,15 @@ export const POST: RequestHandler = async (event) => {
 	if (!locals.store) error(404);
 	const form = cartForm.safeParse(Object.fromEntries(await request.formData()));
 	if (!form.success) error(400, 'Bad request');
-	const { change, product, back } = form.data;
+	const { change, product, code, back } = form.data;
 	const productId = uuidOrNull(product);
-	if (change !== 'clear' && !productId) error(400, 'Bad request');
+	if (ofProduct.includes(change) && !productId) error(400, 'Bad request');
 	const wanted: Change =
-		change === 'clear' ? { kind: change } : { kind: change, productId: productId! };
+		change === 'code'
+			? { kind: change, code }
+			: change === 'clear' || change === 'uncode'
+				? { kind: change }
+				: { kind: change, productId: productId! };
 
 	const result = await changeCart(
 		{
@@ -54,6 +60,8 @@ export const POST: RequestHandler = async (event) => {
 	if (request.headers.get('accept') === 'application/json') {
 		return json({ outcome, name, quantity, cart: cartView(result.cart, readAt) }, { headers });
 	}
-	if (!done.includes(outcome)) noteCartProblem(cookies, url, outcome);
+	// The cart page shows what became of a code, at its field.
+	if (change === 'code' || change === 'uncode') noteCode(cookies, url, outcome, code);
+	else if (!done.includes(outcome)) noteCartProblem(cookies, url, outcome);
 	redirect(303, sameSitePath(back || '/cart', url));
 };

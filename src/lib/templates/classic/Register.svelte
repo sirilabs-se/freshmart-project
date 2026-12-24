@@ -6,7 +6,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import Button from '#lib/ui/Button.svelte';
-	import type { AccountForm, Shop } from '../types.ts';
+	import type { AccountForm, Offer, Shop } from '../types.ts';
 	import { enhanceAccountForm, fieldText, fieldError, formError } from './account-form.ts';
 	import AuthCard from './AuthCard.svelte';
 	import EmailField from './EmailField.svelte';
@@ -14,7 +14,9 @@
 	import NewPasswordFields from './NewPasswordFields.svelte';
 	import { freeDelivery } from './free-delivery.ts';
 
-	let { shop, form }: { shop: Shop; form: AccountForm | null } = $props();
+	type Props = { shop: Shop; form: AccountForm | null; offer: Offer | null };
+
+	let { shop, form, offer }: Props = $props();
 
 	let checked = $state<Problems | null>(null);
 	const problems = $derived(checked ?? form?.problems ?? {});
@@ -53,7 +55,7 @@
 
 <AuthCard
 	heading={m.join_store({ store: shop.name })}
-	text={m.join_text()}
+	text={offer ? m.join_text_offer(offer) : m.join_text()}
 	{points}
 	action={{
 		text: m.already_have_account(),

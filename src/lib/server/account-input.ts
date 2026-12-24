@@ -30,8 +30,9 @@ export const addressForm = z.object({
 });
 export const addressIdForm = z.object({ id: text });
 export const cartForm = z.object({
-	change: z.enum(['add', 'less', 'remove', 'clear']),
+	change: z.enum(['add', 'less', 'remove', 'clear', 'code', 'uncode']),
 	product: text,
+	code: text,
 	back: text
 });
 

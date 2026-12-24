@@ -1,12 +1,14 @@
 // Showing and changing a cart. Each function is made of its own transactions, because a new guest
 // cart is counted against a limit in one of its own.
 import { cartSums, maxLines, maxQuantity } from '#lib/domain/cart.ts';
+import { normalizedCode, promoProblem, type PromoProblem } from '#lib/domain/promo.ts';
 import type { TenantTx, WithTenant } from '#lib/server/db/tenant.ts';
 import { cartProducts, type At, type CartProduct } from '#lib/server/modules/catalogue/index.ts';
 import type { Branch } from '#lib/server/modules/tenancy/index.ts';
-import { take } from '#lib/server/rate-limits.ts';
+import { refund, take, type Hit } from '#lib/server/rate-limits.ts';
 import { newToken } from '#lib/server/tokens.ts';
 import * as carts from './cart.ts';
+import * as promos from './promo.ts';
 
 export type CartLine = Omit<CartProduct, 'id' | 'priceOre'> & {
 	productId: string;
@@ -21,6 +23,7 @@ export type Cart = {
 	/** How many items can be bought. */
 	count: number;
 	subtotalOre: number;
+	discountOre: number;
 	deliveryOre: number;
 	totalOre: number;
 	/** Null: delivery is never free. */
@@ -28,9 +31,23 @@ export type Cart = {
 	freeDeliveryFromOre: number | null;
 	/** A line must be removed before the checkout. */
 	blocked: boolean;
+	promo: CartPromo | null;
 };
 
-export type Change = { kind: 'add' | 'less' | 'remove'; productId: string } | { kind: 'clear' };
+/** The cart's promo code. With a problem it gives no discount. */
+export type CartPromo = {
+	code: string;
+	percent: number;
+	firstOrderOnly: boolean;
+	problem: PromoProblem | null;
+};
+
+export type Change =
+	| { kind: 'add' | 'less' | 'remove'; productId: string }
+	| { kind: 'clear' }
+	| { kind: 'uncode' }
+	/** What the customer typed. */
+	| { kind: 'code'; code: string };
 
 export type Outcome =
 	| 'added'
@@ -44,7 +61,16 @@ export type Outcome =
 	/** The line is not in the cart. */
 	| 'gone'
 	/** Too many new carts from this address. */
-	| 'too-many';
+	| 'too-many'
+	| 'code-added'
+	| 'code-removed'
+	/** Nothing was typed. */
+	| 'code-empty'
+	| `code-${PromoProblem}`
+	/** Too many refused codes from this address. */
+	| 'code-too-many'
+	/** There is no cart to add a code to. */
+	| 'no-cart';
 
 /** Who is shopping. The token is the guest cookie's, which a signed-in browser may still have. */
 export type Shopper = {
@@ -73,7 +99,12 @@ export type CartNeeds = {
 	defaultBranch: (tx: TenantTx) => Promise<Branch | null>;
 	/** False if the account is gone. */
 	lockAccount: (tx: TenantTx, accountId: string) => Promise<boolean>;
+	accountEmail: (tx: TenantTx, accountId: string) => Promise<string | null>;
+	hasEarlierOrder: (tx: TenantTx, accountId: string, email: string) => Promise<boolean>;
 };
+
+const refusals: Outcome[] = ['code-unknown', 'code-expired', 'code-sign-in', 'code-not-first'];
+const made: Outcome[] = ['added', 'changed', 'removed', 'cleared', 'code-added', 'code-removed'];
 
 const atBranch = (branch: Branch, now: Date): At => ({
 	branchId: branch.id,
@@ -83,39 +114,65 @@ const atBranch = (branch: Branch, now: Date): At => ({
 const noCart = (branch: Branch | null): Cart => ({
 	lines: [],
 	...cartSums([], { feeOre: 0, freeFromOre: branch?.freeDeliveryFromOre ?? null }),
-	freeDeliveryFromOre: branch?.freeDeliveryFromOre ?? null
+	freeDeliveryFromOre: branch?.freeDeliveryFromOre ?? null,
+	promo: null
 });
 
-async function cartOf(
-	tx: TenantTx,
-	cartId: string | null,
-	branch: Branch,
-	now: Date
-): Promise<Cart> {
-	const stored = cartId ? await carts.linesOf(tx, cartId) : [];
-	if (!stored.length) return noCart(branch);
-	const products = await cartProducts(
-		tx,
-		stored.map((line) => line.productId),
-		atBranch(branch, now)
-	);
-	const lines = stored.map(({ productId, quantity }) => {
-		const { name, slug, imageKey, netQuantity, netUnit, priceOre } = products.get(productId)!;
-		const about = { name, slug, imageKey, netQuantity, netUnit };
-		return { ...about, productId, quantity, unitPriceOre: priceOre };
-	});
-	const { lineTotalsOre, ...sums } = cartSums(lines, {
-		feeOre: branch.deliveryFeeOre,
-		freeFromOre: branch.freeDeliveryFromOre
-	});
-	return {
-		lines: lines.map((line, i) => ({ ...line, lineTotalOre: lineTotalsOre[i] })),
-		...sums,
-		freeDeliveryFromOre: branch.freeDeliveryFromOre
-	};
-}
+export function createCartFlows(needs: CartNeeds) {
+	const { withTenant, defaultBranch, lockAccount, accountEmail, hasEarlierOrder } = needs;
 
-export function createCartFlows({ withTenant, defaultBranch, lockAccount }: CartNeeds) {
+	/** Why the code gives this shopper no discount now, or null. */
+	async function problemOf(
+		tx: TenantTx,
+		promo: promos.PromoCode | null,
+		accountId: string | null,
+		now: Date
+	): Promise<PromoProblem | null> {
+		const problem = promoProblem(promo, now, !!accountId);
+		if (problem || !promo?.firstOrderOnly || !accountId) return problem;
+		const email = await accountEmail(tx, accountId);
+		return email && (await hasEarlierOrder(tx, accountId, email)) ? 'not-first' : null;
+	}
+
+	async function cartOf(
+		tx: TenantTx,
+		cartId: string | null,
+		branch: Branch,
+		accountId: string | null,
+		now: Date
+	): Promise<Cart> {
+		const stored = cartId ? await carts.linesOf(tx, cartId) : [];
+		if (!cartId || !stored.length) return noCart(branch);
+		const code = await promos.codeOfCart(tx, cartId);
+		const promo = code && {
+			code: code.code,
+			percent: code.percent,
+			firstOrderOnly: code.firstOrderOnly,
+			problem: await problemOf(tx, code, accountId, now)
+		};
+		const products = await cartProducts(
+			tx,
+			stored.map((line) => line.productId),
+			atBranch(branch, now)
+		);
+		const lines = stored.map(({ productId, quantity }) => {
+			const { name, slug, imageKey, netQuantity, netUnit, priceOre } = products.get(productId)!;
+			const about = { name, slug, imageKey, netQuantity, netUnit };
+			return { ...about, productId, quantity, unitPriceOre: priceOre };
+		});
+		const { lineTotalsOre, ...sums } = cartSums(
+			lines,
+			{ feeOre: branch.deliveryFeeOre, freeFromOre: branch.freeDeliveryFromOre },
+			promo && !promo.problem ? promo.percent : 0
+		);
+		return {
+			lines: lines.map((line, i) => ({ ...line, lineTotalOre: lineTotalsOre[i] })),
+			...sums,
+			freeDeliveryFromOre: branch.freeDeliveryFromOre,
+			promo
+		};
+	}
+
 	/** The cart to show. Looking makes nothing. */
 	function view(
 		storeId: string,
@@ -127,7 +184,8 @@ export function createCartFlows({ withTenant, defaultBranch, lockAccount }: Cart
 			const { accountId, token } = who;
 			const owner = accountId ? { accountId } : token ? { token } : null;
 			if (!branch || !owner) return noCart(branch);
-			return cartOf(tx, await carts.findCart(tx, owner, branch.id, now), branch, now);
+			const cartId = await carts.findCart(tx, owner, branch.id, now);
+			return cartOf(tx, cartId, branch, accountId, now);
 		});
 	}
 
@@ -164,11 +222,32 @@ export function createCartFlows({ withTenant, defaultBranch, lockAccount }: Cart
 		tx: TenantTx,
 		cartId: string | null,
 		change: Change,
-		at: At
+		at: At,
+		accountId: string | null,
+		now: Date
 	): Promise<{ outcome: Outcome; name: string | null; quantity: number }> {
+		const just = (outcome: Outcome) => ({ outcome, name: null, quantity: 0 });
 		if (change.kind === 'clear') {
-			if (cartId) await carts.removeLines(tx, cartId);
-			return { outcome: 'cleared', name: null, quantity: 0 };
+			if (cartId) {
+				await carts.removeLines(tx, cartId);
+				await carts.setCode(tx, cartId, null);
+			}
+			return just('cleared');
+		}
+		if (change.kind === 'uncode') {
+			if (cartId) await carts.setCode(tx, cartId, null);
+			return just('code-removed');
+		}
+		if (change.kind === 'code') {
+			// An empty cart shows no code, so none is added to it.
+			if (!cartId || !(await carts.linesOf(tx, cartId)).length) return just('no-cart');
+			const written = normalizedCode(change.code);
+			const promo = written ? await promos.findCode(tx, written) : null;
+			const problem = await problemOf(tx, promo, accountId, now);
+			if (problem) return just(`code-${problem}`);
+			// Only an accepted code replaces the one that is there.
+			await carts.setCode(tx, cartId, promo!.id);
+			return just('code-added');
 		}
 		const { kind, productId } = change;
 		const product = (await cartProducts(tx, [productId], at)).get(productId);
@@ -206,6 +285,24 @@ export function createCartFlows({ withTenant, defaultBranch, lockAccount }: Cart
 	}
 
 	async function change(shopper: Shopper, wanted: Change): Promise<Changed> {
+		if (wanted.kind !== 'code') return make(shopper, wanted);
+		const { storeId, ip, now } = shopper;
+		const nothing = { name: null, quantity: 0, keepToken: null, forgetToken: false };
+		if (!wanted.code.trim()) {
+			return { ...nothing, outcome: 'code-empty', cart: await view(storeId, shopper, now) };
+		}
+		// Counted before the code is looked at, so that requests at the same moment cannot all
+		// slip under the limit, and taken back unless the code is refused.
+		const hit: Hit = { limit: 'refusedCodeByIp', who: [ip] };
+		if (await take(withTenant, storeId, [hit], now)) {
+			return { ...nothing, outcome: 'code-too-many', cart: await view(storeId, shopper, now) };
+		}
+		const result = await make(shopper, wanted);
+		if (!refusals.includes(result.outcome)) await refund(withTenant, storeId, [hit]);
+		return result;
+	}
+
+	async function make(shopper: Shopper, wanted: Change): Promise<Changed> {
 		const { storeId, now, accountId } = shopper;
 		let token: string | null = shopper.token;
 
@@ -224,7 +321,8 @@ export function createCartFlows({ withTenant, defaultBranch, lockAccount }: Cart
 			const known = accountId ? await lockAccount(tx, accountId) : true;
 			const owner = accountId ? { accountId } : token ? { token } : null;
 			if (!branch || !known || !owner) {
-				const outcome: Outcome = wanted.kind === 'add' ? 'unavailable' : 'gone';
+				const outcome: Outcome =
+					wanted.kind === 'add' ? 'unavailable' : wanted.kind === 'code' ? 'no-cart' : 'gone';
 				const cart = noCart(branch);
 				return { outcome, name: null, quantity: 0, cart, keepToken: null, forgetToken: false };
 			}
@@ -236,12 +334,12 @@ export function createCartFlows({ withTenant, defaultBranch, lockAccount }: Cart
 				wanted.kind === 'add'
 					? await carts.lockOrAddCart(tx, owner, branch.id, now)
 					: await carts.lockCart(tx, owner, branch.id, now);
-			const done = await apply(tx, cartId, wanted, atBranch(branch, now));
-			const changed = ['added', 'changed', 'removed', 'cleared'].includes(done.outcome);
+			const done = await apply(tx, cartId, wanted, atBranch(branch, now), accountId, now);
+			const changed = made.includes(done.outcome);
 			if (changed && cartId) await carts.touch(tx, cartId, now);
 			return {
 				...done,
-				cart: await cartOf(tx, cartId, branch, now),
+				cart: await cartOf(tx, cartId, branch, accountId, now),
 				keepToken: changed && cartId && 'token' in owner ? (owner.token ?? null) : null,
 				forgetToken
 			};

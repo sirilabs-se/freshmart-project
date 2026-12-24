@@ -101,6 +101,11 @@ const tenantTables: TenantTable[] = [
 		change: sql`street = 'changed'`
 	},
 	{
+		name: 'promo_codes',
+		newRow: (s) => sql`(tenant_id, code, percent) values (${s.tenantId}, 'NEW', 5)`,
+		change: sql`percent = 50`
+	},
+	{
 		name: 'carts',
 		newRow: (s) =>
 			sql`(tenant_id, branch_id, token_hash, updated_at) values (${s.tenantId}, ${s.branchId}, 'new', now())`,
@@ -214,6 +219,12 @@ const crossStore: [string, string, () => SQL][] = [
 		'carts_account_fk',
 		() =>
 			sql`insert into carts (tenant_id, branch_id, account_id, updated_at) values (${a.tenantId}, ${a.branchId}, ${b.accountId}, now())`
+	],
+	[
+		"a cart to another store's promo code",
+		'carts_promo_code_fk',
+		() =>
+			sql`insert into carts (tenant_id, branch_id, token_hash, promo_code_id, updated_at) values (${a.tenantId}, ${a.branchId}, 'y', ${b.promoCodeId}, now())`
 	],
 	[
 		"a cart to another store's branch",

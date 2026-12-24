@@ -32,6 +32,21 @@ describe('the sums of a cart', () => {
 		expect(cartSums([lines[0]], delivery).blocked).toBe(false);
 	});
 
+	it('takes a discount off, and judges free delivery on the amount before it', () => {
+		const lines = [{ quantity: 1, unitPriceOre: 50000 }];
+		expect(cartSums(lines, delivery, 20)).toMatchObject({
+			subtotalOre: 50000,
+			discountOre: 10000,
+			deliveryOre: 0,
+			totalOre: 40000
+		});
+		expect(cartSums([{ quantity: 1, unitPriceOre: 49999 }], delivery, 100)).toMatchObject({
+			discountOre: 49999,
+			deliveryOre: 4900,
+			totalOre: 4900
+		});
+	});
+
 	it('charges nothing for an empty cart', () => {
 		expect(cartSums([], delivery)).toMatchObject({ count: 0, deliveryOre: 0, totalOre: 0 });
 	});

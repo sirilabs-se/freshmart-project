@@ -25,6 +25,26 @@ export async function currentCart({ locals, cookies }: RequestEvent) {
 	return cartView(cart, who.accountId || who.token ? now : 0);
 }
 
+const codeOutcomes = [
+	'code-added',
+	'code-removed',
+	'code-empty',
+	'code-unknown',
+	'code-expired',
+	'code-sign-in',
+	'code-not-first',
+	'code-too-many',
+	'no-cart'
+] as const;
+
+/** A note about a code, if it is one that this app writes. */
+export function codeNoteOf(note: unknown) {
+	if (!Array.isArray(note)) return null;
+	const outcome = codeOutcomes.find((known) => known === note[0]);
+	const typed: unknown = note[1];
+	return outcome && typeof typed === 'string' ? { outcome, typed } : null;
+}
+
 /**
  * Adds the guest cart to the account's after signing in. A failure does not stop the sign-in: the
  * cookie stays, and the cart is added at the next change.

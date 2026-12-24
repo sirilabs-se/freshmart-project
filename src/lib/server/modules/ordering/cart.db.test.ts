@@ -34,7 +34,14 @@ beforeAll(async () => {
 	platform = platformPool();
 	app = appPool();
 	withTenant = createWithTenant(app);
-	flows = createCartFlows({ withTenant, defaultBranch, lockAccount });
+	// Promo codes have tests of their own.
+	flows = createCartFlows({
+		withTenant,
+		defaultBranch,
+		lockAccount,
+		accountEmail: () => Promise.resolve(null),
+		hasEarlierOrder: () => Promise.resolve(false)
+	});
 	a = await addStore(platform, 'a');
 	b = await addStore(platform, 'b');
 	await platform.query(

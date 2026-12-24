@@ -35,6 +35,8 @@ To try registration:
 
 The sample customers have a name, a phone number and two addresses; see them under "Account" in the header.
 
+Sample promo codes for the cart: `FIRSTTIME20` (first order, so sign in first), `SAVE10` and the expired `SUMMER15` in FreshMart; `VÄLKOMMEN10` in Åkes Livs.
+
 For a forgotten password, follow "Forgot password?" on `/login`; the link is at `/dev/messages` too.
 
 After 3 emails to one address, or 10 from your machine, within an hour, nothing more is sent. That is the rate limit, not a fault.

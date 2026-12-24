@@ -89,14 +89,23 @@ export async function removeLines(tx: TenantTx, cartId: string) {
 	await tx.delete(cartItems).where(eq(cartItems.cartId, cartId));
 }
 
+export async function setCode(tx: TenantTx, cartId: string, promoCodeId: string | null) {
+	await tx.update(carts).set({ promoCodeId }).where(eq(carts.id, cartId));
+}
+
+const codeIdOf = async (tx: TenantTx, cartId: string) =>
+	(await tx.select({ id: carts.promoCodeId }).from(carts).where(eq(carts.id, cartId)))[0]?.id ??
+	null;
+
 /** Notes a change: the cart and its cookie last from here. */
 export async function touch(tx: TenantTx, cartId: string, now: Date) {
 	await tx.update(carts).set({ updatedAt: now }).where(eq(carts.id, cartId));
 }
 
 /**
- * Adds the guest's cart to the account's and deletes it: quantities are summed up to 99. A second
- * call with the same token finds nothing. The account must be locked.
+ * Adds the guest's cart to the account's and deletes it: quantities are summed up to 99. The
+ * account's cart keeps its own promo code, or takes the guest's if it has none. A second call with
+ * the same token finds nothing. The account must be locked.
  */
 export async function mergeInto(
 	tx: TenantTx,
@@ -108,7 +117,8 @@ export async function mergeInto(
 	const guest = await lockCart(tx, { token }, branchId, now);
 	if (!guest) return;
 	const added = await linesOf(tx, guest);
-	if (added.length) {
+	const code = await codeIdOf(tx, guest);
+	if (added.length || code) {
 		const cart = await lockOrAddCart(tx, { accountId }, branchId, now);
 		const have = new Map((await linesOf(tx, cart)).map((l) => [l.productId, l.quantity]));
 		for (const { productId, quantity } of added) {
@@ -120,6 +130,7 @@ export async function mergeInto(
 				have.set(productId, quantity);
 			}
 		}
+		if (code && !(await codeIdOf(tx, cart))) await setCode(tx, cart, code);
 		await touch(tx, cart, now);
 	}
 	await tx.delete(carts).where(eq(carts.id, guest));
