@@ -1,5 +1,6 @@
-// Adds the two sample stores, or puts their sample values back. Safe to run again: stores are
-// found by slug, ids stay, next_order_number is never changed, and nothing is deleted.
+// Adds the two sample stores with their products, or puts their sample values back. Safe to run
+// again: stores and products are found by slug, ids stay, next_order_number is never changed, and
+// nothing is deleted but the price history of the sample products (sample-catalogue.ts).
 // Runs as fm_platform, which may reach every store. Never runs in production.
 import { and, eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
@@ -7,12 +8,17 @@ import pg from 'pg';
 import { branches, deliveryAreas, tenantSettings, tenants } from '#lib/server/db/schema/index.ts';
 import { nonLocalProblem } from './local.ts';
 import { databaseReason } from './reason.ts';
+import { addSampleCatalogue } from './sample-catalogue.ts';
+import { sampleCatalogues } from './sample-data/catalogue.ts';
 import { sampleStores } from './sample-data/stores.ts';
 
 export type SampledStore = { slug: string; name: string; tenantId: string };
 
 /** Adds or restores the sample stores in one transaction, so a failure leaves nothing half done. */
-export async function addSampleStores(platformUrl: string): Promise<SampledStore[]> {
+export async function addSampleStores(
+	platformUrl: string,
+	now = Temporal.Now.instant()
+): Promise<SampledStore[]> {
 	const client = new pg.Client({ connectionString: platformUrl });
 	await client.connect();
 	try {
@@ -69,6 +75,13 @@ export async function addSampleStores(platformUrl: string): Promise<SampledStore
 						}))
 					)
 					.onConflictDoNothing();
+
+				await addSampleCatalogue(
+					tx,
+					{ tenantId: tenant.id, branchId },
+					sampleCatalogues[sample.slug],
+					now
+				);
 
 				added.push({ slug: sample.slug, name: sample.name, tenantId: tenant.id });
 			}

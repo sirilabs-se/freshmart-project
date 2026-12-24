@@ -41,6 +41,29 @@ const tenantTables: TenantTable[] = [
 		newRow: (s) =>
 			sql`(tenant_id, branch_id, postcode_prefix) values (${s.tenantId}, ${s.branchId}, '99')`,
 		change: sql`postcode_prefix = '98'`
+	},
+	{
+		name: 'categories',
+		newRow: (s) => sql`(tenant_id, slug, name) values (${s.tenantId}, 'new', 'New')`,
+		change: sql`name = 'changed'`
+	},
+	{
+		name: 'products',
+		newRow: (s) =>
+			sql`(tenant_id, category_id, slug, name, vat_class) values (${s.tenantId}, ${s.categoryId}, 'new', 'New', 'food')`,
+		change: sql`name = 'changed'`
+	},
+	{
+		name: 'branch_products',
+		newRow: (s) =>
+			sql`(tenant_id, branch_id, product_id, price_ore) values (${s.tenantId}, ${s.branchId}, ${s.productId}, 200)`,
+		change: sql`price_ore = 1`
+	},
+	{
+		name: 'price_history',
+		newRow: (s) =>
+			sql`(tenant_id, branch_product_id, price_ore, valid_from, valid_to) values (${s.tenantId}, ${s.branchProductId}, 100, '2024-01-01', '2024-02-01')`,
+		change: sql`price_ore = 1`
 	}
 ];
 
@@ -136,15 +159,46 @@ describe.each(tenantTables)('$name, with no store set', ({ name, newRow }) => {
 	});
 });
 
-describe('delivery areas', () => {
-	it("cannot point to another store's branch, as store A or even as fm_platform", async () => {
-		const pointToB = sql`insert into delivery_areas (tenant_id, branch_id, postcode_prefix)
-			values (${a.tenantId}, ${b.branchId}, '77')`;
-		const asStoreA = await failure(withTenant(a.tenantId, (tx) => tx.execute(pointToB)));
-		expect(asStoreA).toMatch(/violates foreign key constraint "delivery_areas_branch_fk"/);
+// A row of store A that points to something of store B. The foreign keys include the tenant, so
+// this fails for store A, and even for fm_platform, which row-level security does not stop.
+const crossStore: [string, string, () => SQL][] = [
+	[
+		"a delivery area to another store's branch",
+		'delivery_areas_branch_fk',
+		() =>
+			sql`insert into delivery_areas (tenant_id, branch_id, postcode_prefix) values (${a.tenantId}, ${b.branchId}, '77')`
+	],
+	[
+		"a product to another store's category",
+		'products_category_fk',
+		() =>
+			sql`insert into products (tenant_id, category_id, slug, name, vat_class) values (${a.tenantId}, ${b.categoryId}, 'x', 'X', 'food')`
+	],
+	[
+		"a price to another store's product",
+		'branch_products_product_fk',
+		() =>
+			sql`insert into branch_products (tenant_id, branch_id, product_id, price_ore) values (${a.tenantId}, ${a.branchId}, ${b.productId}, 1)`
+	],
+	[
+		"a price to another store's branch",
+		'branch_products_branch_fk',
+		() =>
+			sql`insert into branch_products (tenant_id, branch_id, product_id, price_ore) values (${a.tenantId}, ${b.branchId}, ${a.productId}, 1)`
+	],
+	[
+		"a past price to another store's price",
+		'price_history_branch_product_fk',
+		() =>
+			sql`insert into price_history (tenant_id, branch_product_id, price_ore, valid_from) values (${a.tenantId}, ${b.branchProductId}, 1, '2030-01-01')`
+	]
+];
 
-		const asPlatform = await failure(drizzle(platform).execute(pointToB));
-		expect(asPlatform).toMatch(/violates foreign key constraint "delivery_areas_branch_fk"/);
+describe.each(crossStore)('pointing %s', (_name, constraint, query) => {
+	it('fails, as store A and as fm_platform', async () => {
+		const expected = new RegExp(`violates foreign key constraint "${constraint}"`);
+		expect(await failure(withTenant(a.tenantId, (tx) => tx.execute(query())))).toMatch(expected);
+		expect(await failure(drizzle(platform).execute(query()))).toMatch(expected);
 	});
 });
 

@@ -81,11 +81,19 @@ The app role may only read `tenants`, `tenant_domains` and `vat_rates`, may read
 
 | Table (all **T**) | Main columns |
 | --- | --- |
-| `categories` | `slug` unique per store, `name`, `intro`, `sort_order`, `image_key` |
-| `products` | `slug` unique per store, `category_id`, `name`, `type`, `description`, `storage`, `ingredients`, `allergens`, `origin_country`, `is_organic`, `is_featured`, `net_quantity`, `net_unit` (`g`, `ml`, `piece`), `vat_class`, `image_key`, `status` (`draft`, `active`, `archived`) |
-| `branch_products` | `branch_id`, `product_id`, `price_ore`, `offer_price_ore`, `offer_from`, `offer_to`, `is_available`, `popularity` (units ordered in 30 days, updated nightly). Unique `(tenant_id, branch_id, product_id)` |
-| `price_history` | `branch_product_id`, `price_ore`, `valid_from`, `valid_to`. The price that applied, offers included |
+| `categories` | `slug` unique per store, and not `organic` or `deals` (those addresses are collections); `name`, `intro`, `sort_order`, `image_key` |
+| `products` | `slug` unique per store, `category_id` (required; a category with products cannot be deleted), `name`, `type`, `description`, `storage`, `ingredients`, `allergens`, `origin_country` (two capital letters, or empty), `is_organic`, `is_featured`, `is_single_ingredient` (for goods such as apples), `net_quantity` (above 0), `net_unit` (`g`, `ml`, `piece`), `vat_class`, `image_key`, `status` (`draft`, `active`, `archived`) |
+| `branch_products` | `branch_id`, `product_id`, `price_ore` (above 0), `offer_price_ore` (above 0), `offer_from`, `offer_to` (dates; the three offer columns are all filled in or all empty, and an offer does not end before it starts), `is_available`, `popularity` (units ordered in 30 days, updated nightly). Unique `(tenant_id, branch_id, product_id)` |
+| `price_history` | `branch_product_id`, `price_ore` (above 0), `valid_from`, `valid_to` (empty: until further notice; otherwise after `valid_from`). The price that applied, offers included. An exclusion constraint on `tenant_id`, `branch_product_id` and the period stops overlaps |
 | `promo_codes` | `code` (upper case, unique per store), `percent` (1–100), `starts_at`, `ends_at`, `first_order_only`, `is_active` |
+
+Slugs are lower case letters, digits and single hyphens.
+
+**Allergens** are a list of the 14 in EU regulation 1169/2011, stored as short codes: `gluten`, `crustaceans`, `eggs`, `fish`, `peanuts`, `soy`, `milk`, `nuts`, `celery`, `mustard`, `sesame`, `sulphites`, `lupin`, `molluscs`. Empty (`null`) means not stated; an empty list means "contains no listed allergens".
+
+**Active products.** An `active` product has a quantity with its unit. If its `vat_class` is `food`, it also has an allergen choice, and either ingredients or `is_single_ingredient`. Goods that are not food need no allergen choice. A draft may lack all of these.
+
+The `catalogue` module returns only active products with a price in the branch, and only "Weekly deals" products that are shown as an offer.
 
 ### Cart and orders
 
@@ -132,7 +140,7 @@ If the offer price is lowered while the offer runs, `offer_from` stays, so the p
 
 The current and future rows are worked out from the price, the offer and the current moment, without gaps or overlaps; neighbouring periods with the same price become one.
 
-Rows for the past are never changed. Periods for one product must not overlap; an exclusion constraint enforces it (it needs the `btree_gist` extension).
+Rows for the past are never changed. Periods for one product in a branch must not overlap; an exclusion constraint enforces it (it needs the `btree_gist` extension).
 
 **Comparison price.** The current price divided by `net_quantity`, per kg, litre or piece, rounded to whole öre. The result is an amount and a unit, not a text.
 

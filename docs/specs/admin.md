@@ -41,7 +41,7 @@ Made for a phone in one hand.
 - Search, and filters for category and status.
 - The form has four parts: basics; contents (quantity, unit, ingredients, allergens, origin, storage); price (price, offer price, offer dates); picture.
 - The comparison price and the "was" price are shown while typing and cannot be edited. If the offer is not below the lowest 30-day price, explain why it will not be shown as an offer.
-- To publish, a product needs a price, quantity, category, picture, ingredients and an allergen choice. Fresh single-ingredient goods can tick "Single ingredient".
+- To publish, a product needs a price, quantity, category and picture. Food also needs ingredients and an allergen choice; fresh single-ingredient goods can tick "Single ingredient" instead of listing ingredients. Goods that are not food need no allergen choice.
 - "Archive" replaces deletion.
 
 ### Import, `/admin/products/import` (owner)

@@ -6,8 +6,10 @@ import type pg from 'pg';
 import { createWithTenant } from '#lib/server/db/tenant.ts';
 import { appPool, platformPool } from '../../tests/db/connections.ts';
 import { testEnv } from '../../tests/db/env.ts';
+import { weeklyDeals } from '#lib/server/modules/catalogue/index.ts';
 import { addStore, type TestStore } from '../../tests/db/stores.ts';
 import { addSampleStores } from './sample.ts';
+import { sampleCatalogues } from './sample-data/catalogue.ts';
 import { connectAdmin } from './setup.ts';
 import { sampleStores } from './sample-data/stores.ts';
 
@@ -55,7 +57,11 @@ async function rowsOfStore(tenantId: string) {
 		'tenant_domains',
 		'tenant_settings',
 		'branches',
-		'delivery_areas'
+		'delivery_areas',
+		'categories',
+		'products',
+		'branch_products',
+		'price_history'
 	]) {
 		const column = table === 'tenants' ? 'id' : 'tenant_id';
 		rows[table] = (
@@ -84,6 +90,69 @@ describe('db:sample', () => {
 			'freshmart 11',
 			'freshmart 12'
 		]);
+	});
+
+	it('run again later, gives the same products and ids, and offers that run on that date', async () => {
+		const withTenant = createWithTenant(app);
+		/** The ids of the sample categories, products and prices, and what runs on a date. */
+		const catalogueOn = async (date: string) => {
+			const now = Temporal.Instant.from(`${date}T10:00:00Z`);
+			const stores = await addSampleStores(platformUrl, now);
+			const ids = await platform.query<Row>(
+				`select t.slug as store, c.id as category, p.id as product, p.slug, b.id as price
+				from tenants t
+					join products p on p.tenant_id = t.id
+					join categories c on c.id = p.category_id
+					join branch_products b on b.product_id = p.id
+				where t.slug = any($1) order by t.slug, p.slug`,
+				[slugs]
+			);
+			const seen: Record<string, { deals: string[]; products: number; periods: number }> = {};
+			for (const store of stores) {
+				seen[store.slug] = await withTenant(store.tenantId, async (tx) => {
+					const branch = await tx.execute<{ id: string }>(
+						sql`select id from branches where is_default`
+					);
+					const branchId = branch.rows[0].id;
+					const count = async (table: string) =>
+						Number(
+							(
+								await tx.execute<{ n: string }>(
+									sql`select count(*) as n from ${sql.identifier(table)}`
+								)
+							).rows[0].n
+						);
+					return {
+						deals: (await weeklyDeals(tx, { branchId, now })).map((p) => p.slug).sort(),
+						products: await count('products'),
+						periods: await count('price_history')
+					};
+				});
+			}
+			return { ids: ids.rows, seen };
+		};
+
+		const first = await catalogueOn('2026-06-01');
+		// Long after the first offers ended.
+		const second = await catalogueOn('2027-03-15');
+
+		expect(second.ids).toEqual(first.ids);
+		expect(second.seen).toEqual(first.seen);
+		expect(second.seen.freshmart.deals).toEqual([
+			'apples',
+			'coffee',
+			'juice',
+			'peppers',
+			'strawberries'
+		]);
+		expect(second.seen['akes-livs'].deals).toEqual(['applen']);
+		for (const slug of slugs) {
+			const catalogue = sampleCatalogues[slug];
+			const offers = catalogue.products.filter((p) => p.wasOre).length;
+			// No duplicates: one period for each price, and two more for each offer.
+			expect(second.seen[slug].products).toBe(catalogue.products.length);
+			expect(second.seen[slug].periods).toBe(catalogue.products.length + 2 * offers);
+		}
 	});
 
 	it('puts the sample values back and opens the store, but keeps next_order_number', async () => {

@@ -90,7 +90,9 @@ src/
 
 `notifications/` is a shared helper: any module may add a message to the outbox.
 
-The sample data command (`npm run db:sample`, `scripts/db/sample.ts`, with the stores in `scripts/db/sample-data/`) may write to every table, because it never runs in production. It connects as `fm_platform`, refuses a database that is not on this machine, and works in one transaction. Run again, it finds each sample store by its slug and puts the sample values back, status included; it never changes `next_order_number`, leaves other stores alone and deletes nothing.
+The sample data command (`npm run db:sample`, `scripts/db/sample.ts`, with the stores and their products in `scripts/db/sample-data/`) may write to every table, because it never runs in production. It connects as `fm_platform`, refuses a database that is not on this machine, and works in one transaction. Run again, it finds each sample store by its slug and puts the sample values back, status included; it never changes `next_order_number` and leaves other stores alone. The only thing it deletes is the price history of the sample products, which it writes again so that their offers always run now.
+
+`catalogue` reads with a `TenantTx`, and takes the branch and the current moment as arguments. It gets rows with SQL and works out every price with `domain/`, in at most two queries however many products there are. The default branch comes from `tenancy`.
 
 Two places where a loop is tempting: sorting by popularity uses a number that `ordering` hands to `catalogue` every night, and deleting an account lets the database empty `orders.account_id`.
 
@@ -150,7 +152,7 @@ With no store set, no rows are visible.
 
 `withTenant()` and the `TenantTx` type are in `src/lib/server/db/`. It uses a pool as `fm_app`, from the setting `DATABASE_APP_URL`. The same pool serves the one other way in, `readPlatform()`: a read-only transaction with no store set, for the platform tables before the store is known. Its type, `PlatformReadTx`, does not fit `TenantTx`, nor the other way round. `TenantTx` is its own type: neither the pool nor a plain Drizzle transaction fits it. The pool is not exported, and only `src/lib/server/db/` may import `pg` or `drizzle-orm/node-postgres` (tests excepted).
 
-The schema is in `src/lib/server/db/schema/`, one file per module. `tenantPolicies()` adds both policies to a **T** table, so nobody writes them by hand. Drizzle Kit generates the policies but not the rest, so **each migration with a new T table gets these lines by hand**: `force row level security` on the table, and its rights (`fm_app`: select, insert, update and delete; `fm_platform`: the same). Platform tables get their rights by hand too. The first such migration also took `connect` and `temporary` on the database away from `public`, and gave `connect` to `fm_app` and `fm_platform`.
+The schema is in `src/lib/server/db/schema/`, one file per module. `tenantPolicies()` adds both policies to a **T** table, so nobody writes them by hand. Drizzle Kit generates the policies but not the rest, so **each migration with a new T table gets these lines by hand**: `force row level security` on the table, and its rights (`fm_app`: select, insert, update and delete; `fm_platform`: the same). Exclusion constraints are added by hand too. Platform tables get their rights by hand too. The first such migration also took `connect` and `temporary` on the database away from `public`, and gave `connect` to `fm_app` and `fm_platform`.
 
 | Database role | Used by | Access |
 | --- | --- | --- |
@@ -160,7 +162,7 @@ The schema is in `src/lib/server/db/schema/`, one file per module. `tenantPolici
 
 The roles and the database are created by `scripts/db/setup.ts`, with names and passwords taken from the `DATABASE_*_URL` addresses. No role is a superuser, has `BYPASSRLS`, or may create roles or databases. `fm_app` and `fm_platform` may use the schema `public` but not create in it; each migration grants them access table by table, with no default privileges. Drizzle keeps its migration table in the schema `drizzle`, which only `fm_owner` can read.
 
-A test reads the database catalogue. The platform tables are listed in it by name; it names every other table that has no `tenant_id` or lets it be empty, and every table with `tenant_id` that lacks forced row-level security, either policy with the exact condition, or `tenant_id` first in its unique rules (the primary key `id` excepted) and in its foreign keys to other **T** tables. The only exception is `tenant_domains`.
+A test reads the database catalogue. The platform tables are listed in it by name; it names every other table that has no `tenant_id` or lets it be empty, and every table with `tenant_id` that lacks forced row-level security, either policy with the exact condition, or `tenant_id` first in its unique rules (the primary key `id` excepted) and in its foreign keys to other **T** tables; its exclusion constraints must begin with `tenant_id` too. The only exception is `tenant_domains`.
 
 Caches and file storage must also be split: cache keys and image keys start with the tenant id, and responses that depend on the hostname are never shared between hosts.
 

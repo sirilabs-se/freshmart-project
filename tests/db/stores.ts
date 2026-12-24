@@ -4,7 +4,11 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import type pg from 'pg';
 import {
 	branches,
+	branchProducts,
+	categories,
 	deliveryAreas,
+	priceHistory,
+	products,
 	tenantDomains,
 	tenantSettings,
 	tenants
@@ -16,11 +20,14 @@ export type TestStore = {
 	name: string;
 	branchId: string;
 	deliveryAreaId: string;
+	categoryId: string;
+	productId: string;
+	branchProductId: string;
 };
 
 /**
  * Adds a store with settings, an unverified domain `<slug>.example.se`, a default branch and one
- * delivery area. The slug is the label with a random ending, so each test file has its own stores.
+ * delivery area, and a category with one draft product, its price and one past price. The slug is the label with a random ending, so each test file has its own stores.
  */
 export async function addStore(platform: pg.Pool, label: string): Promise<TestStore> {
 	const db = drizzle(platform);
@@ -40,7 +47,35 @@ export async function addStore(platform: pg.Pool, label: string): Promise<TestSt
 			.insert(deliveryAreas)
 			.values({ tenantId: tenant.id, branchId: branch.id, postcodePrefix: '123' })
 			.returning();
+		const [category] = await tx
+			.insert(categories)
+			.values({ tenantId: tenant.id, slug: 'goods', name: 'Goods' })
+			.returning();
+		const [product] = await tx
+			.insert(products)
+			.values({
+				tenantId: tenant.id,
+				categoryId: category.id,
+				slug: 'thing',
+				name: 'Thing',
+				vatClass: 'food'
+			})
+			.returning();
+		const [branchProduct] = await tx
+			.insert(branchProducts)
+			.values({ tenantId: tenant.id, branchId: branch.id, productId: product.id, priceOre: 100 })
+			.returning();
+		await tx.insert(priceHistory).values({
+			tenantId: tenant.id,
+			branchProductId: branchProduct.id,
+			priceOre: 100,
+			validFrom: new Date('2025-01-01T00:00:00Z'),
+			validTo: new Date('2025-02-01T00:00:00Z')
+		});
 		return {
+			categoryId: category.id,
+			productId: product.id,
+			branchProductId: branchProduct.id,
 			tenantId: tenant.id,
 			slug,
 			name: tenant.name,
