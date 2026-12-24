@@ -50,6 +50,7 @@ test('platform admin is only on admin.PLATFORM_DOMAIN', async ({ page }) => {
 	const response = await page.goto(at('admin.localhost'));
 	expect(response?.url()).toBe(at('admin.localhost', '/platform'));
 	await expect(page.getByRole('heading', { name: 'Plattformsadministration' })).toBeVisible();
+	expect((await request('admin.localhost', '/platform/')).status).toBe(200);
 
 	expect((await request(store(a), '/platform')).status).toBe(404);
 	for (const path of ['/admin', '/no-such-page', '/a?x=1'])
@@ -91,9 +92,15 @@ test.describe('the plain 404', () => {
 		expect(reply.body).toContain('Page not found');
 	});
 
-	test('is also what /platform gives on a store hostname', async () => {
-		const reply = await request(store(a), '/platform');
-		expect(reply.body).toBe((await request('localhost')).body);
+	test('is also what /platform gives, with or without a slash at the end', async () => {
+		const plain = (await request('localhost')).body;
+		for (const host of [store(a), `nobody-${randomUUID().slice(0, 8)}.localhost`]) {
+			for (const path of ['/platform', '/platform/']) {
+				const reply = await request(host, path);
+				expect(reply.status, `${host}${path}`).toBe(404);
+				expect(reply.body, `${host}${path}`).toBe(plain);
+			}
+		}
 	});
 });
 

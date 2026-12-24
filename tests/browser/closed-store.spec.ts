@@ -24,7 +24,7 @@ test('a suspended store is closed on every address, and opens again within 60 se
 	test.setTimeout(90_000);
 	const host = `${store.slug}.localhost`;
 
-	for (const path of ['/', '/admin', '/no-such-page']) {
+	for (const path of ['/', '/admin', '/no-such-page', '/platform/']) {
 		const reply = await request(host, path);
 		expect(reply.status, path).toBe(503);
 		expect(reply.headers['cache-control'], path).toBe('no-store');
