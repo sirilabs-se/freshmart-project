@@ -11,4 +11,4 @@
 
 <svelte:head><title>{m.cart_title()} | {data.shop.name}</title></svelte:head>
 
-<data.template.Cart shop={data.shop} confirmClear={data.confirmClear} />
+<data.template.Cart shop={data.shop} confirmClear={data.confirmClear} codeNote={data.codeNote} />

@@ -6,4 +6,4 @@
 	const Register = $derived(data.template.Register);
 </script>
 
-<Register shop={data.shop} {form} />
+<Register shop={data.shop} {form} offer={data.offer} />

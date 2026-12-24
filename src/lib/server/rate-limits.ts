@@ -15,7 +15,9 @@ export const limits = {
 	emailByAddress: { max: 3, windowMs: 60 * minute },
 	emailByIp: { max: 10, windowMs: 60 * minute },
 	/** Carts that guests start. */
-	newCartByIp: { max: 100, windowMs: 60 * minute }
+	newCartByIp: { max: 100, windowMs: 60 * minute },
+	/** Promo codes that were refused. */
+	refusedCodeByIp: { max: 20, windowMs: 15 * minute }
 } as const;
 
 export type LimitName = keyof typeof limits;

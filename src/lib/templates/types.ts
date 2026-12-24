@@ -53,6 +53,7 @@ export type CartView = {
 	lines: CartLine[];
 	count: number;
 	subtotalOre: number;
+	discountOre: number;
 	deliveryOre: number;
 	totalOre: number;
 	/** Null: delivery is never free. */
@@ -60,9 +61,27 @@ export type CartView = {
 	freeDeliveryFromOre: number | null;
 	/** A line must be removed before the checkout. */
 	blocked: boolean;
+	promo: CartPromo | null;
 };
 
-export type CartChange = 'add' | 'less' | 'remove' | 'clear';
+export type CartChange = 'add' | 'less' | 'remove' | 'clear' | 'code' | 'uncode';
+
+/** Why a promo code gives no discount. */
+export type PromoProblem = 'unknown' | 'expired' | 'sign-in' | 'not-first';
+
+export type CartPromo = {
+	code: string;
+	percent: number;
+	firstOrderOnly: boolean;
+	/** With a problem it gives no discount. */
+	problem: PromoProblem | null;
+};
+
+/** What became of adding or removing a code without JavaScript. */
+export type CodeNote = { outcome: CartOutcome; typed: string };
+
+/** A first-order code that works now. */
+export type Offer = { code: string; percent: number };
 
 export type CartOutcome =
 	| 'added'
@@ -73,7 +92,13 @@ export type CartOutcome =
 	| 'full'
 	| 'unavailable'
 	| 'gone'
-	| 'too-many';
+	| 'too-many'
+	| 'code-added'
+	| 'code-removed'
+	| 'code-empty'
+	| `code-${PromoProblem}`
+	| 'code-too-many'
+	| 'no-cart';
 
 /** What a change of the cart answers. */
 export type CartAnswer = {
@@ -197,6 +222,8 @@ export type HomeContent = {
 	tiles: CategoryTile[];
 	featured: ProductSummary[];
 	deals: ProductSummary[];
+	/** Null for someone signed in, and when there is no such code. */
+	offer: Offer | null;
 };
 
 export type ProductList = {
@@ -246,9 +273,9 @@ export type Template = {
 		children: Snippet;
 	}>;
 	/** The cart's own page. `confirmClear`: it asks before the cart is cleared. */
-	Cart: Component<{ shop: Shop; confirmClear: boolean }>;
+	Cart: Component<{ shop: Shop; confirmClear: boolean; codeNote: CodeNote | null }>;
 	SignIn: Component<{ shop: Shop; form: AccountForm | null; next: string }>;
-	Register: Component<{ shop: Shop; form: AccountForm | null }>;
+	Register: Component<{ shop: Shop; form: AccountForm | null; offer: Offer | null }>;
 	/** Check your email, enter the password, or ask for a new link. */
 	VerifyEmail: Component<{ shop: Shop; form: AccountForm | null; page: VerifyEmailView }>;
 	/** A page with the store's own text: terms, privacy and so on. */

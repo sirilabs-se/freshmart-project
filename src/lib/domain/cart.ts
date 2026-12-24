@@ -17,13 +17,18 @@ export type CartLineInput = {
 };
 
 /** The sums of a cart. Lines that cannot be bought are not counted, and block the checkout. */
-export function cartSums(lines: readonly CartLineInput[], delivery: DeliveryCharge) {
+export function cartSums(
+	lines: readonly CartLineInput[],
+	delivery: DeliveryCharge,
+	promoPercent = 0
+) {
 	const counted = lines.flatMap(({ quantity, unitPriceOre }) =>
 		unitPriceOre === null ? [] : [{ quantity, unitPriceOre }]
 	);
-	const { subtotalOre, deliveryOre, totalOre, untilFreeDeliveryOre } = totals({
+	const { subtotalOre, discountOre, deliveryOre, totalOre, untilFreeDeliveryOre } = totals({
 		lines: counted,
-		delivery
+		delivery,
+		promoPercent
 	});
 	return {
 		lineTotalsOre: lines.map(({ quantity, unitPriceOre }) =>
@@ -31,6 +36,7 @@ export function cartSums(lines: readonly CartLineInput[], delivery: DeliveryChar
 		),
 		count: counted.reduce((sum, line) => sum + line.quantity, 0),
 		subtotalOre,
+		discountOre,
 		deliveryOre,
 		totalOre,
 		untilFreeDeliveryOre,

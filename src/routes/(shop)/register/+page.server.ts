@@ -1,14 +1,18 @@
-import { fail, redirect } from '@sveltejs/kit';
+import { error, fail, redirect } from '@sveltejs/kit';
 import { registerProblems } from '#lib/domain/account.ts';
 import { normalizedEmail, registerForm, withEmailCheck } from '#lib/server/account-input.ts';
+import { withTenant } from '#lib/server/db/index.ts';
 import { register } from '#lib/server/modules/accounts/index.ts';
+import { firstOrderOffer } from '#lib/server/modules/ordering/index.ts';
 import { rememberSentTo } from '#lib/server/sent-to.ts';
 import { minutesUntil, visitOf } from '#lib/server/visit.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = ({ locals }) => {
+export const load: PageServerLoad = async ({ locals }) => {
 	if (locals.account) redirect(303, '/');
-	return { authPage: 'register' as const };
+	if (!locals.store) error(404);
+	const offer = await withTenant(locals.store.id, (tx) => firstOrderOffer(tx, new Date()));
+	return { authPage: 'register' as const, offer };
 };
 
 export const actions: Actions = {

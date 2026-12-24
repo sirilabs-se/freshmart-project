@@ -15,6 +15,7 @@ import {
 	deliveryAreas,
 	notifications,
 	priceHistory,
+	promoCodes,
 	products,
 	sessions,
 	tenantDomains,
@@ -33,11 +34,12 @@ export type TestStore = {
 	branchProductId: string;
 	accountId: string;
 	cartId: string;
+	promoCodeId: string;
 };
 
 /**
  * Adds a store with settings, an unverified domain `<slug>.example.se`, a default branch and one
- * delivery area, a category with one draft product, its price and one past price, and an account with a session, a link, an address and a cart with the product. The slug is the label with a random ending, so each test file has its own stores.
+ * delivery area, a category with one draft product, its price and one past price, and an account with a session, a link, an address a cart with the product and a promo code, WELCOME. The slug is the label with a random ending, so each test file has its own stores.
  */
 export async function addStore(platform: pg.Pool, label: string): Promise<TestStore> {
 	const db = drizzle(platform);
@@ -109,12 +111,17 @@ export async function addStore(platform: pg.Pool, label: string): Promise<TestSt
 			city: 'Town',
 			isDefault: true
 		});
+		const [promoCode] = await tx
+			.insert(promoCodes)
+			.values({ tenantId: tenant.id, code: 'WELCOME', percent: 10 })
+			.returning();
 		const [cart] = await tx
 			.insert(carts)
 			.values({
 				tenantId: tenant.id,
 				branchId: branch.id,
 				accountId: account.id,
+				promoCodeId: promoCode.id,
 				updatedAt: new Date()
 			})
 			.returning();
@@ -135,6 +142,7 @@ export async function addStore(platform: pg.Pool, label: string): Promise<TestSt
 		return {
 			accountId: account.id,
 			cartId: cart.id,
+			promoCodeId: promoCode.id,
 			categoryId: category.id,
 			productId: product.id,
 			branchProductId: branchProduct.id,

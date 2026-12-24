@@ -12,6 +12,7 @@ import {
 	branches,
 	contentPages,
 	deliveryAreas,
+	promoCodes,
 	tenantSettings,
 	tenants
 } from '#lib/server/db/schema/index.ts';
@@ -124,6 +125,19 @@ export async function addSampleStores(
 					sampleCatalogues[sample.slug],
 					now
 				);
+
+				for (const { expired, ...code } of sample.promoCodes) {
+					const values = {
+						...code,
+						startsAt: null,
+						endsAt: expired ? new Date(now.epochMilliseconds - 24 * 60 * 60_000) : null,
+						isActive: true
+					};
+					await tx
+						.insert(promoCodes)
+						.values({ tenantId: tenant.id, ...values })
+						.onConflictDoUpdate({ target: [promoCodes.tenantId, promoCodes.code], set: values });
+				}
 
 				const { addresses: sampleAddresses, ...details } = sample.customer;
 				const customer = {

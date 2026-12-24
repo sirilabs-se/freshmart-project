@@ -5,6 +5,7 @@
 	import Icon from '#lib/ui/Icon.svelte';
 	import type { HomeContent, Shop } from '../types.ts';
 	import { deliveryFacts } from './delivery-facts.ts';
+	import FirstOrderOffer from './FirstOrderOffer.svelte';
 	import Picture from './Picture.svelte';
 	import ProductCard from './ProductCard.svelte';
 
@@ -128,6 +129,10 @@
 				{/each}
 			</ul>
 		</section>
+	{/if}
+
+	{#if content.offer}
+		<FirstOrderOffer offer={content.offer} />
 	{/if}
 
 	{#if hasDeals}

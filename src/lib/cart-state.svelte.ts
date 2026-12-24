@@ -32,10 +32,11 @@ export class CartState {
 	}
 
 	/** Null: the change may not have been made. */
-	change(change: CartChange, productId = '') {
+	change(change: CartChange, productId = '', code = '') {
 		const body = new FormData();
 		body.set('change', change);
 		body.set('product', productId);
+		body.set('code', code);
 		return this.#sync.ask(() => this.#fetch({ method: 'POST', body }));
 	}
 

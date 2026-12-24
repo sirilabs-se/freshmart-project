@@ -44,7 +44,7 @@ Filters and sorting are kept in the address, so a filtered page can be shared.
 
 ## Page by page
 
-**Home, guest.** The three facts are the delivery fee and free-delivery limit, the store's delivery text and "Pay on delivery". A section with nothing in it is left out. "Fresh picks" shows products marked as featured. The "20% off" block shows only if the store has an active first-order code, and uses its real code and percentage.
+**Home, guest.** The three facts are the delivery fee and free-delivery limit, the store's delivery text and "Pay on delivery". A section with nothing in it is left out. "Fresh picks" shows products marked as featured. The "20% off" block shows only to visitors who are not signed in, when the store has a first-order code that works now, and uses its real code and percentage: with several, the highest percentage, then the first code in the alphabet. The text beside "Create account" mentions the code under the same condition.
 
 **Home, signed in.** Keep the account links, categories, "Order again" (last delivered order) and deals. "Deals for you" becomes "Weekly deals". Hide "Order again" when there is no such order.
 
@@ -58,7 +58,7 @@ Filters and sorting are kept in the address, so a filtered page can be shared.
 
 **Cart.** A visitor gets a cart with the first product added. "Add" becomes one less and one more; one less at 1 removes the product. At 99 of a product, or 100 products, it says so. A product that has become unavailable or archived stays as a marked line, is not counted, can only be removed, and blocks the checkout. The header's button shows the number of items and, on wider screens, the subtotal; it opens the drawer, or without JavaScript the cart page. "Clear cart" asks first. The button to the checkout comes with the checkout.
 
-Promo errors: unknown code, expired, only for a first order, sign in to use it.
+Promo errors: nothing typed, unknown code, expired, sign in to use it (with a link to sign in that comes back to the cart), only for a first order, too many refused codes. The error is at the field and what was typed stays. An applied code shows as "CODE: 20% off your first order" with "Remove", and the field is hidden. A code that has stopped working stays, says why and that there is no discount, and another can be typed. The sums, also in the drawer, have a "Discount" row when there is a discount. Free delivery is judged on the amount before it.
 
 **Checkout.**
 1. Address first, because the postcode decides whether delivery is possible. Outside the area: "We do not deliver to 123 45 yet", and the order button is off.

@@ -5,16 +5,17 @@
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import Button from '#lib/ui/Button.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
-	import type { Shop } from '../types.ts';
+	import type { CodeNote, Shop } from '../types.ts';
 	import CartForm from './CartForm.svelte';
 	import CartLines from './CartLines.svelte';
 	import CartSums from './CartSums.svelte';
 	import DeliveryProgress from './DeliveryProgress.svelte';
 	import EmptyCart from './EmptyCart.svelte';
+	import PromoCode from './PromoCode.svelte';
 
-	type Props = { shop: Shop; confirmClear: boolean };
+	type Props = { shop: Shop; confirmClear: boolean; codeNote: CodeNote | null };
 
-	let { shop, confirmClear }: Props = $props();
+	let { shop, confirmClear, codeNote }: Props = $props();
 
 	const cart = getCart();
 	const count = $derived(cart.view.count);
@@ -90,6 +91,7 @@
 				<div class="p-5 sm:p-6">
 					<h2 id="summary-title" class="mb-4 text-xl font-bold">{m.cart_summary()}</h2>
 					<CartSums />
+					<PromoCode note={codeNote} />
 					<p class="mt-4 text-center text-sm text-muted">{m.cart_pay_on_delivery()}</p>
 				</div>
 			</section>

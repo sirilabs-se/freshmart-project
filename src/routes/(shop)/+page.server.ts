@@ -1,6 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { withTenant } from '#lib/server/db/index.ts';
 import { homeProducts, listCategories } from '#lib/server/modules/catalogue/index.ts';
+import { firstOrderOffer } from '#lib/server/modules/ordering/index.ts';
 import { defaultBranch } from '#lib/server/modules/tenancy/index.ts';
 import { productSummary } from '#lib/server/product-summary.ts';
 import { imageUrl } from '#lib/server/storage/image-url.ts';
@@ -13,13 +14,15 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const store = locals.store;
 	if (!store) error(404);
 
-	const { categories, products } = await withTenant(store.id, async (tx) => {
+	const { categories, products, offer } = await withTenant(store.id, async (tx) => {
 		const branch = await defaultBranch(tx);
 		return {
 			categories: await listCategories(tx),
 			products: branch
 				? await homeProducts(tx, { branchId: branch.id, now: Temporal.Now.instant() })
-				: { featured: [], deals: [], organic: [] }
+				: { featured: [], deals: [], organic: [] },
+			// Only visitors who are not signed in are told about the first-order code.
+			offer: locals.account ? null : await firstOrderOffer(tx, new Date())
 		};
 	});
 
@@ -46,7 +49,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 				}))
 			],
 			featured: products.featured.slice(0, mostFeatured).map(productSummary),
-			deals: products.deals.slice(0, mostDeals).map(productSummary)
+			deals: products.deals.slice(0, mostDeals).map(productSummary),
+			offer
 		}
 	};
 };

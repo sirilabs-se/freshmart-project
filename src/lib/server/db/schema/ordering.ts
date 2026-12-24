@@ -1,6 +1,7 @@
-// Carts. See docs/data-model.md, Cart and orders.
+// Promo codes and carts. See docs/data-model.md, Cart and orders.
 import { sql } from 'drizzle-orm';
 import {
+	boolean,
 	check,
 	foreignKey,
 	index,
@@ -25,6 +26,30 @@ const tenantId = () =>
 		.notNull()
 		.references(() => tenants.id);
 
+export const promoCodes = pgTable(
+	'promo_codes',
+	{
+		id: id(),
+		tenantId: tenantId(),
+		/** In upper case. */
+		code: text('code').notNull(),
+		percent: integer('percent').notNull(),
+		/** It works from here until just before `endsAt`. Empty: no limit. */
+		startsAt: timestamp('starts_at', { withTimezone: true }),
+		endsAt: timestamp('ends_at', { withTimezone: true }),
+		firstOrderOnly: boolean('first_order_only').notNull().default(false),
+		isActive: boolean('is_active').notNull().default(true)
+	},
+	(t) => [
+		unique('promo_codes_tenant_id_id_unique').on(t.tenantId, t.id),
+		unique('promo_codes_tenant_id_code_unique').on(t.tenantId, t.code),
+		check('promo_codes_code_check', sql`${t.code} ~ '^[A-ZÅÄÖ0-9-]{3,30}$'`),
+		check('promo_codes_percent_check', sql`${t.percent} between 1 and 100`),
+		check('promo_codes_dates_check', sql`${t.endsAt} > ${t.startsAt}`),
+		...tenantPolicies()
+	]
+);
+
 /** Of an account, or of a guest who holds its token, never both. No prices are stored. */
 export const carts = pgTable(
 	'carts',
@@ -35,6 +60,7 @@ export const carts = pgTable(
 		accountId: uuid('account_id'),
 		/** SHA-256 of the token in the guest's cookie. */
 		tokenHash: text('token_hash'),
+		promoCodeId: uuid('promo_code_id'),
 		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull()
 	},
 	(t) => [
@@ -51,6 +77,12 @@ export const carts = pgTable(
 			columns: [t.tenantId, t.accountId],
 			foreignColumns: [accounts.tenantId, accounts.id]
 		}).onDelete('cascade'),
+		// The migration empties only promo_code_id when a code is deleted, which Drizzle cannot say.
+		foreignKey({
+			name: 'carts_promo_code_fk',
+			columns: [t.tenantId, t.promoCodeId],
+			foreignColumns: [promoCodes.tenantId, promoCodes.id]
+		}),
 		check('carts_owner_check', sql`num_nonnulls(${t.accountId}, ${t.tokenHash}) = 1`),
 		...tenantPolicies()
 	]

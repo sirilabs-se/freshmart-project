@@ -26,6 +26,8 @@ export type SampleStore = {
 			city: string;
 		}[];
 	};
+	/** An expired code ended a day before the data was added. */
+	promoCodes: { code: string; percent: number; firstOrderOnly: boolean; expired: boolean }[];
 	slug: string;
 	name: string;
 	settings: {
@@ -56,6 +58,11 @@ export type SampleStore = {
 export const sampleStores: SampleStore[] = [
 	{
 		slug: 'freshmart',
+		promoCodes: [
+			{ code: 'FIRSTTIME20', percent: 20, firstOrderOnly: true, expired: false },
+			{ code: 'SAVE10', percent: 10, firstOrderOnly: false, expired: false },
+			{ code: 'SUMMER15', percent: 15, firstOrderOnly: false, expired: true }
+		],
 		customerPassword: 'FreshMart-1!',
 		customer: {
 			firstName: 'Anna',
@@ -107,6 +114,7 @@ export const sampleStores: SampleStore[] = [
 	},
 	{
 		slug: 'akes-livs',
+		promoCodes: [{ code: 'VÄLKOMMEN10', percent: 10, firstOrderOnly: false, expired: false }],
 		customerPassword: 'AkesLivs-2?',
 		customer: {
 			firstName: 'Erik',
