@@ -4,6 +4,7 @@ import pg from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { fileURLToPath } from 'node:url';
+import { databaseReason } from './reason.ts';
 
 // fileURLToPath, not .pathname, so a space in the folder path is not turned into %20.
 const migrationsFolder = fileURLToPath(
@@ -17,9 +18,7 @@ export async function migrateDatabase(ownerUrl: string) {
 	try {
 		await migrate(drizzle(client), { migrationsFolder });
 	} catch (error) {
-		// The reason is usually on the cause, such as "function nope() does not exist".
-		const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
-		throw new Error(`Migration failed: ${cause instanceof Error ? cause.message : String(cause)}`, {
+		throw new Error(`Migration failed: ${databaseReason(error)}`, {
 			cause: error
 		});
 	} finally {

@@ -90,7 +90,7 @@ src/
 
 `notifications/` is a shared helper: any module may add a message to the outbox.
 
-The sample data command may write to every table, because it never runs in production.
+The sample data command (`npm run db:sample`, `scripts/db/sample.ts`, with the stores in `scripts/db/sample-data/`) may write to every table, because it never runs in production. It connects as `fm_platform`, refuses a database that is not on this machine, and works in one transaction. Run again, it finds each sample store by its slug and puts the sample values back, status included; it never changes `next_order_number`, leaves other stores alone and deletes nothing.
 
 Two places where a loop is tempting: sorting by popularity uses a number that `ordering` hands to `catalogue` every night, and deleting an account lets the database empty `orders.account_id`.
 
@@ -118,7 +118,7 @@ The hostname lookup is kept in memory for 60 seconds, "not found" included, for 
 
 The plain 404 and the closed page share one small template, `src/plain-page.html`, which `handle` fills in and sends itself, because `error()` in `handle` drops headers. They name no store and not the platform, have no logo or favicon, take their texts from the message files with the right `lang`, and are sent with `Cache-Control: no-store`. `src/error.html`, which SvelteKit shows when everything else fails (for example with the database down), names nobody either. A 404 inside a store uses `+error.svelte`, with the store's name.
 
-Pages under `/dev` work on every hostname when `DEV_PAGES` is on.
+Pages under `/dev` work on every hostname when `DEV_PAGES` is on, because they need no store and no database.
 
 **Settings.** `PLATFORM_DOMAIN` and `DATABASE_APP_URL` are declared in `src/env.ts`. The app refuses to start without them and names the one missing; the build passes without them (`building` from `$app/env`). `ORIGIN` is never set, because it would give every request the same hostname. The app reads the protocol from `X-Forwarded-Proto` (`PROTOCOL_HEADER`), sent by the proxy; SvelteKit's own check then refuses a form posted from another hostname, another store's included.
 

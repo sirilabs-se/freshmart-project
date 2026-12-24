@@ -1,0 +1,99 @@
+// Adds the two sample stores, or puts their sample values back. Safe to run again: stores are
+// found by slug, ids stay, next_order_number is never changed, and nothing is deleted.
+// Runs as fm_platform, which may reach every store. Never runs in production.
+import { and, eq } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import pg from 'pg';
+import { branches, deliveryAreas, tenantSettings, tenants } from '#lib/server/db/schema/index.ts';
+import { nonLocalProblem } from './local.ts';
+import { databaseReason } from './reason.ts';
+import { sampleStores } from './sample-data/stores.ts';
+
+export type SampledStore = { slug: string; name: string; tenantId: string };
+
+/** Adds or restores the sample stores in one transaction, so a failure leaves nothing half done. */
+export async function addSampleStores(platformUrl: string): Promise<SampledStore[]> {
+	const client = new pg.Client({ connectionString: platformUrl });
+	await client.connect();
+	try {
+		return await drizzle(client).transaction(async (tx) => {
+			const added: SampledStore[] = [];
+			for (const sample of sampleStores) {
+				const [tenant] = await tx
+					.insert(tenants)
+					.values({ slug: sample.slug, name: sample.name, status: 'active' })
+					.onConflictDoUpdate({
+						target: tenants.slug,
+						set: { name: sample.name, status: 'active' }
+					})
+					.returning({ id: tenants.id });
+
+				const settings = {
+					template: 'classic',
+					logoKey: null,
+					faviconKey: null,
+					...sample.settings
+				};
+				// next_order_number is left out, so it keeps its value: order numbers are never reused.
+				await tx
+					.insert(tenantSettings)
+					.values({ tenantId: tenant.id, ...settings })
+					.onConflictDoUpdate({ target: tenantSettings.tenantId, set: settings });
+
+				const [existing] = await tx
+					.select({ id: branches.id })
+					.from(branches)
+					.where(and(eq(branches.tenantId, tenant.id), eq(branches.isDefault, true)));
+				const branchId = existing
+					? (
+							await tx
+								.update(branches)
+								.set(sample.branch)
+								.where(eq(branches.id, existing.id))
+								.returning({ id: branches.id })
+						)[0].id
+					: (
+							await tx
+								.insert(branches)
+								.values({ tenantId: tenant.id, isDefault: true, ...sample.branch })
+								.returning({ id: branches.id })
+						)[0].id;
+
+				await tx
+					.insert(deliveryAreas)
+					.values(
+						sample.postcodePrefixes.map((postcodePrefix) => ({
+							tenantId: tenant.id,
+							branchId,
+							postcodePrefix
+						}))
+					)
+					.onConflictDoNothing();
+
+				added.push({ slug: sample.slug, name: sample.name, tenantId: tenant.id });
+			}
+			return added;
+		});
+	} finally {
+		await client.end();
+	}
+}
+
+if (import.meta.main) {
+	const problem = nonLocalProblem(process.env);
+	if (problem) {
+		console.error(`Refusing to add the sample stores: ${problem}`);
+		process.exit(1);
+	}
+	try {
+		const stores = await addSampleStores(process.env.DATABASE_PLATFORM_URL!);
+		const domain = process.env.PLATFORM_DOMAIN || 'localhost';
+		const at = (host: string) => `http://${host}.${domain}:5173`;
+		console.log('Sample stores ready (with npm run dev):');
+		for (const store of stores) console.log(`  ${store.name}: ${at(store.slug)}`);
+		console.log(`  Platform admin: ${at('admin')}`);
+	} catch (error) {
+		console.error(`Adding the sample stores failed: ${databaseReason(error)}`);
+		process.exitCode = 1;
+	}
+}

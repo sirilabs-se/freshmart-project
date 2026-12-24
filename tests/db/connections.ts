@@ -1,6 +1,7 @@
 // Connections for integration tests. Tests act as fm_app or fm_platform, and prepare data as
 // fm_platform: with forced row-level security, fm_owner cannot write store data.
 import pg from 'pg';
+import { databaseReason } from '../../scripts/db/reason.ts';
 import { testEnv } from './env.ts';
 
 async function connect(name: string): Promise<pg.Client> {
@@ -25,8 +26,7 @@ export async function failure(query: PromiseLike<unknown>): Promise<string> {
 	try {
 		await query;
 	} catch (error) {
-		const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
-		return cause instanceof Error ? cause.message : String(cause);
+		return databaseReason(error);
 	}
 	throw new Error('Expected the query to fail, but it succeeded.');
 }

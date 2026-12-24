@@ -34,7 +34,7 @@ function plainPage(event: RequestEvent, kind: 'not-found' | 'closed'): Response 
 /** Decides from the hostname which store, if any, the request belongs to. */
 const handleStore: Handle = async ({ event, resolve }) => {
 	const routeId = event.route.id;
-	// The sample stores come in task 1.3; until then the development pages work everywhere.
+	// The development pages need no store and no database, so they work on every hostname.
 	if (DEV_PAGES && under(routeId, '/dev')) return resolve(event);
 
 	const place = hostPlace(event.url.hostname, PLATFORM_DOMAIN);
