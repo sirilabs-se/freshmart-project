@@ -4,7 +4,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { formatAmount } from '#lib/domain/format-amount.ts';
-	import { listSearch, pageSize, sortOrders, type ListQuery } from '#lib/domain/product-list.ts';
+	import { listSearch, pageSize, sortChoices, type ListQuery } from '#lib/domain/product-list.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import Icon from '#lib/ui/Icon.svelte';
@@ -18,16 +18,23 @@
 	const formId = `${uid}-filters`;
 
 	const storeLang = $derived(getLocale() === shop.defaultLocale ? undefined : shop.defaultLocale);
+	const searched = $derived(list.query.q);
 	const title = $derived(
-		list.category?.name ?? (list.slug === 'organic' ? m.organic() : m.weekly_deals())
+		searched !== undefined
+			? searched
+				? m.results_for({ query: searched })
+				: m.all_products()
+			: (list.category?.name ?? (list.slug === 'organic' ? m.organic() : m.weekly_deals()))
 	);
 	const titleLang = $derived(list.category ? storeLang : undefined);
 	const intro = $derived(
-		list.category
-			? list.category.intro
-			: list.slug === 'organic'
-				? m.organic_intro()
-				: m.deals_intro()
+		searched !== undefined
+			? null
+			: list.category
+				? list.category.intro
+				: list.slug === 'organic'
+					? m.organic_intro()
+					: m.deals_intro()
 	);
 	const count = $derived(
 		list.total === 1 ? m.product_count_one() : m.product_count({ count: String(list.total) })
@@ -47,7 +54,9 @@
 
 	/** The page's address with these filters. */
 	const address = (query: ListQuery) =>
-		resolve('/(shop)/c/[category]', { category: list.slug }) + listSearch(query);
+		(query.q === undefined
+			? resolve('/(shop)/c/[category]', { category: list.slug })
+			: resolve('/(shop)/search')) + listSearch(query);
 
 	/** Shows the list for `query` without moving the page or the focus. */
 	async function show(query: ListQuery, slider = false) {
@@ -64,6 +73,7 @@
 		const max = Number(data.get('max') || NaN);
 		void show(
 			{
+				q: list.query.q,
 				types: data.getAll('type').map(String),
 				organic: data.has('organic'),
 				swedish: data.has('swedish'),
@@ -145,6 +155,7 @@
 	}
 
 	const sortNames = $derived({
+		match: m.sort_match(),
 		name: m.sort_name(),
 		price: m.sort_price(),
 		'price-desc': m.sort_price_desc()
@@ -183,7 +194,20 @@
 		<p class="mt-2 max-w-prose wrap-anywhere text-muted" lang={titleLang}>{intro}</p>
 	{/if}
 
-	{#if list.all === 0}
+	{#if list.all === 0 && searched}
+		<div class="mt-8 rounded-card border border-line bg-white px-6 py-16 text-center">
+			<p class="text-xl font-bold wrap-anywhere">{m.nothing_found({ query: searched })}</p>
+			<p class="mt-2 text-muted">{m.nothing_found_text()}</p>
+			{#if shop.categories[0]}
+				<a
+					href={resolve('/(shop)/c/[category]', { category: shop.categories[0].slug })}
+					class="btn btn-primary mt-6 max-w-full"
+				>
+					<span class="min-w-0 wrap-anywhere" lang={storeLang}>{shop.categories[0].name}</span>
+				</a>
+			{/if}
+		</div>
+	{:else if list.all === 0}
 		<p
 			class="mt-8 rounded-card border border-line bg-white px-6 py-16 text-center text-xl font-bold"
 		>
@@ -225,7 +249,7 @@
 									})}
 								class="field appearance-none pr-10"
 							>
-								{#each sortOrders as order (order)}
+								{#each sortChoices(list.query) as order (order)}
 									<option value={order} selected={order === list.query.sort}>
 										{sortNames[order]}
 									</option>

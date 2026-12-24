@@ -42,3 +42,19 @@ describe('parseListQuery', () => {
 		expect(listSearch(parse('sort=name&max=100'))).toBe('');
 	});
 });
+
+describe('parseListQuery in a search', () => {
+	const search = (address: string, q: string) =>
+		parseListQuery(new URLSearchParams(address), options, {}, q);
+
+	it('sorts by best match unless told otherwise, and keeps the text', () => {
+		expect(search('', 'ap')).toEqual({ ...nothing, q: 'ap', sort: 'match' });
+		expect(search('sort=name', 'ap').sort).toBe('name');
+		expect(listSearch(search('', 'ap'))).toBe('?q=ap');
+		expect(listSearch(search('sort=name', ''))).toBe('?q=&sort=name');
+	});
+
+	it('knows no best match outside a search', () => {
+		expect(parse('sort=match').sort).toBe('name');
+	});
+});

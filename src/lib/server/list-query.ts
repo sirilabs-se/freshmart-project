@@ -2,7 +2,7 @@
 import { z } from 'zod';
 import {
 	pageSize,
-	sortOrders,
+	sortChoices,
 	type ListOptions,
 	type ListQuery
 } from '#lib/domain/product-list.ts';
@@ -25,18 +25,22 @@ const wholeNumber = z
 export function parseListQuery(
 	params: URLSearchParams,
 	options: ListOptions,
-	without: Without = {}
+	without: Without = {},
+	/** The search text of the search page, already cleaned. */
+	q?: string
 ): ListQuery {
+	const sorts = sortChoices({ q });
 	const max = wholeNumber.safeParse(params.get('max') ?? undefined);
 	const show = wholeNumber.safeParse(params.get('show') ?? undefined);
 	return {
+		...(q !== undefined && { q }),
 		types: options.types.filter((type) => params.getAll('type').includes(type)),
 		organic: !without.organic && flag.parse(params.get('organic')),
 		swedish: flag.parse(params.get('swedish')),
 		offer: !without.offer && flag.parse(params.get('offer')),
 		// From the top of the slider up, nothing is left out, so it is no filter.
 		max: max.success && max.data < options.maxLimit ? max.data : null,
-		sort: z.enum(sortOrders).catch('name').parse(params.get('sort')),
+		sort: z.enum(sorts).catch(sorts[0]).parse(params.get('sort')),
 		show:
 			show.success && show.data > pageSize
 				? Math.min(Math.ceil(show.data / pageSize) * pageSize, mostShown)

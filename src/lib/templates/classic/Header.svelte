@@ -11,6 +11,7 @@
 	import type { Shop } from '../types.ts';
 	import { freeDelivery } from './free-delivery.ts';
 	import Logo from './Logo.svelte';
+	import SearchBox from './SearchBox.svelte';
 
 	let { shop }: { shop: Shop } = $props();
 
@@ -88,7 +89,7 @@
 			</div>
 		</div>
 	{/if}
-	<div class="shell flex items-center gap-2 py-2.5 lg:py-4">
+	<div class="shell flex flex-wrap items-center gap-x-2 py-2.5 lg:flex-nowrap lg:gap-x-6 lg:py-4">
 		<!-- Without JavaScript the panel cannot open: the categories are listed below instead. -->
 		<IconButton
 			icon="menu"
@@ -98,6 +99,10 @@
 			onclick={() => (menuOpen = true)}
 		/>
 		<Logo name={shop.name} tagline={shop.tagline} taglineLang={storeLang} />
+		<!-- In a row of its own on small screens. -->
+		<div class="w-full pt-2.5 lg:w-auto lg:min-w-0 lg:grow lg:pt-0">
+			<SearchBox {storeLang} />
+		</div>
 	</div>
 	<noscript>
 		<style>

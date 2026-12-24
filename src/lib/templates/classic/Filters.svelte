@@ -46,6 +46,9 @@
 		onchange(event.currentTarget, false);
 	}}
 >
+	{#if list.query.q !== undefined}
+		<input type="hidden" name="q" value={list.query.q} />
+	{/if}
 	{#if list.options.types.length}
 		<fieldset>
 			<legend class="mb-1 font-bold">{m.filter_type()}</legend>
