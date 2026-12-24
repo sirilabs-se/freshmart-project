@@ -74,7 +74,9 @@
 		active = -1;
 	}
 
-	afterNavigate(() => {
+	afterNavigate(({ type }) => {
+		// It also runs on the first load, when someone may already have typed.
+		if (type === 'enter') return;
 		clear();
 		text = searched;
 	});

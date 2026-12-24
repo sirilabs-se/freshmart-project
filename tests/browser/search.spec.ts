@@ -214,6 +214,23 @@ test('a slow, old answer never replaces a newer one, and a failure leaves the se
 	await expect(page).toHaveURL(at(host, '/search?q=sparris'));
 });
 
+test('text typed before the JavaScript is ready stays', async ({ page }) => {
+	let release = () => {};
+	const held = new Promise<void>((resolve) => (release = resolve));
+	await page.route('**/*.js', async (route) => {
+		await held;
+		await route.continue();
+	});
+	await page.goto(at(host), { waitUntil: 'commit' });
+	const input = page.locator('input[name="q"]');
+	await input.fill('apples');
+	await expect(page.getByRole('combobox', { name: 'Sök bland matvarorna' })).toHaveCount(0);
+	release();
+	await expect(field(page)).toBeVisible();
+	await page.waitForLoadState('networkidle');
+	await expect(field(page)).toHaveValue('apples');
+});
+
 test.describe('without JavaScript', () => {
 	test.use({ javaScriptEnabled: false });
 
