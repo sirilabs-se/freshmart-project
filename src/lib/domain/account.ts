@@ -54,6 +54,21 @@ function found(problems: Problems): Problems {
 export const signInProblems = (input: { email: string; password: string }): Problems =>
 	found({ email: emailProblem(input.email), password: givenPasswordProblem(input.password) });
 
+function repeatProblem(password: string, repeated: string): Problem | undefined {
+	if (!repeated) return 'empty';
+	return repeated === password ? undefined : 'mismatch';
+}
+
+/** A password that is being chosen, typed twice. */
+export const newPasswordProblems = (input: {
+	password: string;
+	confirmPassword: string;
+}): Problems =>
+	found({
+		password: newPasswordProblem(input.password),
+		confirmPassword: repeatProblem(input.password, input.confirmPassword)
+	});
+
 export function registerProblems(input: {
 	email: string;
 	password: string;
@@ -64,11 +79,7 @@ export function registerProblems(input: {
 	return found({
 		email: emailProblem(email),
 		password: newPasswordProblem(password),
-		confirmPassword: !confirmPassword
-			? 'empty'
-			: confirmPassword !== password
-				? 'mismatch'
-				: undefined,
+		confirmPassword: repeatProblem(password, confirmPassword),
 		terms: terms ? undefined : 'unaccepted'
 	});
 }

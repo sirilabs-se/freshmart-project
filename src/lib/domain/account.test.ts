@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	emailProblem,
 	givenPasswordProblem,
+	newPasswordProblems,
 	passwordStrength,
 	registerProblems,
 	signInProblems
@@ -56,6 +57,15 @@ describe('the forms', () => {
 	it('accepts good input', () => {
 		expect(registerProblems(good)).toEqual({});
 		expect(signInProblems({ email: ' Anna@Example.com ', password: 'old' })).toEqual({});
+	});
+
+	it('checks a new password as registration does', () => {
+		const { password, confirmPassword } = good;
+		expect(newPasswordProblems({ password, confirmPassword })).toEqual({});
+		expect(newPasswordProblems({ password: 'short', confirmPassword: 'other' })).toEqual({
+			password: 'weak',
+			confirmPassword: 'mismatch'
+		});
 	});
 
 	it('names every field with a problem', () => {

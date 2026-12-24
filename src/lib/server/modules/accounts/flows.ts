@@ -1,20 +1,24 @@
-// Register, sign in, confirm and ask for a new link. Each is made of short transactions with the
+// Register, sign in, confirm, ask for a new link and reset a forgotten password. Each is made of short transactions with the
 // slow password work between them, so these take `withTenant` and not a transaction.
 //
 // Nothing here may tell whether an email has an account: known and unknown addresses get the same
 // answer, count against the same limits and cost a password check or hash alike.
-import { and, eq, gt, isNull, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, ne, sql } from 'drizzle-orm';
 import type { Role } from '#lib/domain/account.ts';
 import type { TenantTx, WithTenant } from '#lib/server/db/tenant.ts';
-import { accounts, accountTokens } from '#lib/server/db/schema/index.ts';
+import { accounts, accountTokens, sessions } from '#lib/server/db/schema/index.ts';
 import { addMessage } from '#lib/server/notifications/outbox.ts';
-import { refund, take, type Hit } from '#lib/server/rate-limits.ts';
+import { clear, refund, take, type Hit } from '#lib/server/rate-limits.ts';
 import { hashPassword, passwordMatches } from '#lib/server/password-hash.ts';
 import { createSession, deleteSession, type NewSession } from './sessions.ts';
 import { hashToken, newToken } from './tokens.ts';
 
 /** How long a link to confirm an address works. */
 const linkLife = 24 * 60 * 60_000;
+/** How long a link to choose a new password works. */
+const resetLinkLife = 60 * 60_000;
+
+type Purpose = 'verify_email' | 'reset_password';
 
 /** Who is asking, and in which store. */
 export type Visit = {
@@ -45,21 +49,22 @@ export function createFlows(withTenant: WithTenant) {
 		return (await take(withTenant, storeId, [hit], now)) ? 'keep' : 'send';
 	}
 
-	/** A new link to confirm the address; older ones stop working. */
-	async function sendLink(tx: TenantTx, visit: Visit, accountId: string, email: string) {
+	/** A new token for the account; older ones for the same purpose stop working. */
+	async function newLinkToken(tx: TenantTx, accountId: string, purpose: Purpose, expiresAt: Date) {
 		await tx
 			.delete(accountTokens)
-			.where(
-				and(eq(accountTokens.accountId, accountId), eq(accountTokens.purpose, 'verify_email'))
-			);
+			.where(and(eq(accountTokens.accountId, accountId), eq(accountTokens.purpose, purpose)));
 		const token = newToken();
-		await tx.insert(accountTokens).values({
-			tenantId: tenant,
-			accountId,
-			purpose: 'verify_email',
-			tokenHash: hashToken(token),
-			expiresAt: new Date(visit.now.getTime() + linkLife)
-		});
+		await tx
+			.insert(accountTokens)
+			.values({ tenantId: tenant, accountId, purpose, tokenHash: hashToken(token), expiresAt });
+		return token;
+	}
+
+	/** A new link to confirm the address. */
+	async function sendLink(tx: TenantTx, visit: Visit, accountId: string, email: string) {
+		const expiresAt = new Date(visit.now.getTime() + linkLife);
+		const token = await newLinkToken(tx, accountId, 'verify_email', expiresAt);
 		await addMessage(tx, {
 			template: 'confirm-address',
 			recipient: email,
@@ -131,6 +136,27 @@ export function createFlows(withTenant: WithTenant) {
 		return { status: 'ok' };
 	}
 
+	/** Sends a link to choose a new password, if the address has an account with one. */
+	async function requestReset(visit: Visit, email: string): Promise<{ status: 'ok' } | TooMany> {
+		const counted = await countEmail(visit, email);
+		if (typeof counted !== 'string') return counted;
+		if (counted === 'send') {
+			await withTenant(visit.storeId, async (tx) => {
+				const account = await lockAccount(tx, email);
+				if (!account?.passwordHash) return;
+				const expiresAt = new Date(visit.now.getTime() + resetLinkLife);
+				const token = await newLinkToken(tx, account.id, 'reset_password', expiresAt);
+				await addMessage(tx, {
+					template: 'reset-password',
+					recipient: email,
+					payload: { link: `${visit.origin}/reset-password?token=${token}` },
+					locale: visit.locale
+				});
+			});
+		}
+		return { status: 'ok' };
+	}
+
 	const passwordHits = (visit: Visit, email: string): Hit[] => [
 		{ limit: 'passwordByAccount', who: [email, visit.ip] },
 		{ limit: 'passwordByIp', who: [visit.ip] }
@@ -170,20 +196,25 @@ export function createFlows(withTenant: WithTenant) {
 			const sent = await newLink(visit, input.email);
 			return sent.status === 'ok' ? { status: 'unconfirmed' } : sent;
 		}
-		const session = await withTenant(storeId, (tx) =>
-			startSession(
-				tx,
-				{ id: account.id, role: account.role as Role },
-				input.remember,
-				now,
-				previous
-			)
-		);
-		return { status: 'ok', session };
+		return withTenant(storeId, async (tx) => {
+			// The password may have been changed since it was checked. The lock holds a reset back
+			// until the session is made, and the reset then ends it.
+			const [unchanged] = await tx
+				.select({ role: accounts.role })
+				.from(accounts)
+				.where(and(eq(accounts.id, account.id), eq(accounts.passwordHash, account.passwordHash!)))
+				.for('share');
+			if (!unchanged) return { status: 'wrong' as const };
+			const signedIn = { id: account.id, role: unchanged.role as Role };
+			return {
+				status: 'ok' as const,
+				session: await startSession(tx, signedIn, input.remember, now, previous)
+			};
+		});
 	}
 
 	/** The account a link is for, if the link still works. Changes nothing. */
-	async function findLink(storeId: string, token: string, now: Date) {
+	async function findLink(storeId: string, purpose: Purpose, token: string, now: Date) {
 		const [found] = await withTenant(storeId, (tx) =>
 			tx
 				.select({
@@ -198,7 +229,7 @@ export function createFlows(withTenant: WithTenant) {
 				.where(
 					and(
 						eq(accountTokens.tokenHash, hashToken(token)),
-						eq(accountTokens.purpose, 'verify_email'),
+						eq(accountTokens.purpose, purpose),
 						isNull(accountTokens.usedAt),
 						gt(accountTokens.expiresAt, now)
 					)
@@ -214,7 +245,7 @@ export function createFlows(withTenant: WithTenant) {
 		previous?: string
 	): Promise<{ status: 'ok'; session: NewSession } | { status: 'wrong' | 'bad-link' } | TooMany> {
 		const { storeId, now } = visit;
-		const link = await findLink(storeId, input.token, now);
+		const link = await findLink(storeId, 'verify_email', input.token, now);
 		const hits: Hit[] = link
 			? passwordHits(visit, link.email)
 			: [{ limit: 'passwordByIp', who: [visit.ip] }];
@@ -251,11 +282,79 @@ export function createFlows(withTenant: WithTenant) {
 		});
 	}
 
+	/** Changes the password of the account a reset link is for. Signs nobody in. */
+	async function resetPassword(
+		visit: Visit,
+		input: { token: string; password: string }
+	): Promise<{ status: 'ok'; accountId: string } | { status: 'bad-link' } | TooMany> {
+		const { storeId, now } = visit;
+		const link = await findLink(storeId, 'reset_password', input.token, now);
+		if (!link) {
+			// Counted like a wrong password, and without the cost of a hash.
+			const hit: Hit = { limit: 'passwordByIp', who: [visit.ip] };
+			const retryAt = await take(withTenant, storeId, [hit], now);
+			return retryAt ? tooMany(retryAt) : { status: 'bad-link' };
+		}
+		const passwordHash = await hashPassword(input.password);
+
+		const changed = await withTenant(storeId, async (tx) => {
+			// The account before the link, as everywhere else.
+			await tx
+				.select({ id: accounts.id })
+				.from(accounts)
+				.where(eq(accounts.id, link.accountId))
+				.for('update');
+			const used = await tx
+				.update(accountTokens)
+				.set({ usedAt: now })
+				.where(and(eq(accountTokens.id, link.tokenId), isNull(accountTokens.usedAt)))
+				.returning({ id: accountTokens.id });
+			if (!used.length) return false;
+			await tx
+				.update(accounts)
+				.set({
+					passwordHash,
+					// The link proves the address.
+					emailVerifiedAt: sql`coalesce(${accounts.emailVerifiedAt}, ${now.toISOString()}::timestamptz)`
+				})
+				.where(eq(accounts.id, link.accountId));
+			await tx.delete(sessions).where(eq(sessions.accountId, link.accountId));
+			await tx
+				.delete(accountTokens)
+				.where(
+					and(
+						eq(accountTokens.accountId, link.accountId),
+						inArray(accountTokens.purpose, ['verify_email', 'reset_password']),
+						ne(accountTokens.id, link.tokenId)
+					)
+				);
+			return true;
+		});
+		if (!changed) return { status: 'bad-link' };
+
+		// Someone who tried too often can sign in right away.
+		const [byAccount] = passwordHits(visit, link.email);
+		await clear(withTenant, storeId, byAccount);
+		return { status: 'ok', accountId: link.accountId };
+	}
+
 	const linkWorks = async (storeId: string, token: string, now: Date) =>
-		!!(await findLink(storeId, token, now));
+		!!(await findLink(storeId, 'verify_email', token, now));
+	const resetLinkWorks = async (storeId: string, token: string, now: Date) =>
+		!!(await findLink(storeId, 'reset_password', token, now));
 
 	const signOut = (storeId: string, token: string) =>
 		withTenant(storeId, (tx) => deleteSession(tx, token));
 
-	return { register, newLink, signIn, signOut, confirm, linkWorks };
+	return {
+		register,
+		newLink,
+		requestReset,
+		signIn,
+		signOut,
+		confirm,
+		resetPassword,
+		linkWorks,
+		resetLinkWorks
+	};
 }

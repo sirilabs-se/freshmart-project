@@ -15,6 +15,7 @@ export const registerForm = z.object({
 });
 export const confirmForm = z.object({ token: text, password: text });
 export const emailForm = z.object({ email: text });
+export const resetForm = z.object({ token: text, password: text, confirmPassword: text });
 
 /** The rule for the outbox too, so an address that passes here can be sent to. */
 const address = z.string().trim().toLowerCase().max(254).pipe(z.email());

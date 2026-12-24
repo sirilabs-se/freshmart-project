@@ -25,7 +25,7 @@ declare global {
 			/** Set by a page with a description of its own. */
 			description?: string;
 			/** Set by the pages for signing in, which have a header of their own. */
-			authPage?: 'sign-in' | 'register' | 'verify-email';
+			authPage?: 'sign-in' | 'register' | 'verify-email' | 'forgot-password' | 'reset-password';
 		}
 		interface PageState {
 			/** This step of the history was made by the price slider. */

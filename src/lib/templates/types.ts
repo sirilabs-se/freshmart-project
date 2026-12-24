@@ -53,6 +53,8 @@ export type VerifyEmailView =
 	| { view: 'sent'; email: string }
 	| { view: 'bad-link' | 'new-link' };
 
+export type ResetPasswordView = { view: 'password'; token: string } | { view: 'bad-link' | 'done' };
+
 /** A product as a list shows it. */
 export type ProductSummary = {
 	slug: string;
@@ -145,4 +147,8 @@ export type Template = {
 	}>;
 	/** The store's own 404 page. */
 	NotFound: Component<{ shop: Shop }>;
+	/** Ask for a reset link; `sentTo` is set right after one was asked for. */
+	ForgotPassword: Component<{ shop: Shop; form: AccountForm | null; sentTo: string | null }>;
+	/** Choose a new password with a reset link. */
+	ResetPassword: Component<{ shop: Shop; form: AccountForm | null; page: ResetPasswordView }>;
 };

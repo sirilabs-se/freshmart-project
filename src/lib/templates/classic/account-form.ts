@@ -66,8 +66,11 @@ export function enhanceAccountForm(
 			await update({ reset: false });
 			done();
 			if (result.type !== 'failure') return;
-			for (const input of formElement.querySelectorAll<HTMLInputElement>('[data-password] input'))
+			for (const input of formElement.querySelectorAll<HTMLInputElement>('[data-password] input')) {
 				input.value = '';
+				// For what follows the value, such as the strength of a new password.
+				input.dispatchEvent(new Event('input', { bubbles: true }));
+			}
 			await tick();
 			focusProblem(formElement);
 		};

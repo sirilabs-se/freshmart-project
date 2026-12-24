@@ -42,6 +42,15 @@ export const templates = {
 			m.email_registered_ignore({}, { locale })
 		],
 		link: { label: m.sign_in({}, { locale }), url: link }
+	})),
+	'reset-password': template(z.strictObject({ link: webLink }), ({ link }, store, locale) => ({
+		subject: m.email_reset_subject({ store }, { locale }),
+		paragraphs: [
+			m.email_reset_text({ store }, { locale }),
+			m.link_one_hour({}, { locale }),
+			m.email_reset_ignore({}, { locale })
+		],
+		link: { label: m.reset_password({}, { locale }), url: link }
 	}))
 };
 

@@ -2,18 +2,22 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import Icon from '#lib/ui/Icon.svelte';
+	import type { IconName } from '#lib/ui/icons.ts';
 	import { seedlingPath } from '#lib/ui/seedling.ts';
 
 	type Props = {
 		heading: string;
 		text: string;
 		points?: string[];
+		/** Instead of the store's seedling. */
+		icon?: IconName;
+		note?: { title: string; text: string };
 		/** A question and a link below it. */
 		action?: { text: string; label: string; href: string };
 		children: Snippet;
 	};
 
-	let { heading, text, points = [], action, children }: Props = $props();
+	let { heading, text, points = [], icon, note, action, children }: Props = $props();
 </script>
 
 <div class="shell grid justify-items-center py-4">
@@ -24,9 +28,13 @@
 			class="hidden flex-col items-center justify-center bg-brand-800 bg-linear-to-br from-brand-800 to-brand-600 p-8 text-center text-white md:flex [&_:focus-visible]:outline-white"
 		>
 			<span class="grid size-16 place-items-center rounded-full bg-white text-brand-800">
-				<svg viewBox="0 0 512 512" class="size-7" aria-hidden="true" focusable="false">
-					<path fill="currentColor" d={seedlingPath} />
-				</svg>
+				{#if icon}
+					<Icon name={icon} class="size-7" />
+				{:else}
+					<svg viewBox="0 0 512 512" class="size-7" aria-hidden="true" focusable="false">
+						<path fill="currentColor" d={seedlingPath} />
+					</svg>
+				{/if}
 			</span>
 			<p class="mt-5 text-3xl font-bold tracking-tight text-balance wrap-anywhere">{heading}</p>
 			<p class="mt-3 max-w-sm text-balance text-brand-100">{text}</p>
@@ -43,6 +51,14 @@
 						</li>
 					{/each}
 				</ul>
+			{/if}
+			{#if note}
+				<div class="mt-7 w-full max-w-sm rounded-card bg-brand-700 p-4 text-sm">
+					<p class="mb-2 flex items-center justify-center gap-2 font-semibold">
+						<Icon name="shield" class="size-4 shrink-0" />{note.title}
+					</p>
+					<p class="text-brand-100">{note.text}</p>
+				</div>
 			{/if}
 			{#if action}
 				<div class="mt-7 w-full max-w-sm rounded-card bg-brand-700 p-4">

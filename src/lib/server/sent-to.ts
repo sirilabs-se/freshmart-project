@@ -3,11 +3,12 @@
 import type { Cookies } from '@sveltejs/kit';
 
 const name = 'sent_to';
-const path = '/verify-email';
+/** Each page that sends a link has a cookie of its own. */
+type Page = '/verify-email' | '/forgot-password';
 
 export const sentTo = (cookies: Cookies) => cookies.get(name) ?? null;
 
-export function rememberSentTo(cookies: Cookies, url: URL, email: string) {
+export function rememberSentTo(cookies: Cookies, url: URL, email: string, path: Page) {
 	cookies.set(name, email, {
 		path,
 		maxAge: 60 * 60,
@@ -17,6 +18,6 @@ export function rememberSentTo(cookies: Cookies, url: URL, email: string) {
 	});
 }
 
-export function forgetSentTo(cookies: Cookies, url: URL) {
+export function forgetSentTo(cookies: Cookies, url: URL, path: Page) {
 	cookies.delete(name, { path, secure: url.protocol === 'https:' });
 }

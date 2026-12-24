@@ -86,7 +86,9 @@ The design marks an order that is out as two finished steps; use the table above
 
 **Confirm.** The link opens a page that asks for the password; with it the address is confirmed and the customer is signed in. This replaces "Your email is confirmed". A wrong, used or old link says so and offers a new one, without telling whether an account exists. The page sends `noindex` and `Referrer-Policy: strict-origin`.
 
-**Sign in.** One message for an unknown email and a wrong password. "Forgot password?" comes with task 3.3. After signing in the customer is back where they were.
+**Forgotten password.** "Check your email" says that the link works for 1 hour, instead of the design's countdown. A new password confirms an address that was not confirmed, ends all sessions, and does not sign the customer in. A wrong, used or old link offers a new one.
+
+**Sign in.** One message for an unknown email and a wrong password. After signing in the customer is back where they were.
 
 **Account menu.** The email and "Sign out"; links are added as their pages are built.
 

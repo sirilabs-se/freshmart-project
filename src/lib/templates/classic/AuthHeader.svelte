@@ -6,7 +6,7 @@
 	import type { Shop } from '../types.ts';
 	import Logo from './Logo.svelte';
 
-	let { shop, authPage }: { shop: Shop; authPage: 'sign-in' | 'register' | 'verify-email' } =
+	let { shop, authPage }: { shop: Shop; authPage: NonNullable<App.PageData['authPage']> } =
 		$props();
 
 	const storeLang = $derived(getLocale() === shop.defaultLocale ? undefined : shop.defaultLocale);
@@ -29,6 +29,8 @@
 				<Button href={resolve('/(shop)/register')}>{m.create_account()}</Button>
 			{:else if authPage === 'register'}
 				<Button href={resolve('/(shop)/login')}>{m.sign_in()}</Button>
+			{:else if authPage !== 'verify-email'}
+				<Button href={resolve('/(shop)/login')}>{m.back_to_sign_in()}</Button>
 			{/if}
 		</div>
 	</div>
