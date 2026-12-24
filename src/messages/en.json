@@ -257,6 +257,7 @@
 	"last_name_empty": "Enter your last name",
 	"phone_empty": "Enter your phone number",
 	"phone_invalid": "Enter a Swedish phone number like 070 123 45 67",
+	"text_invalid": "This contains characters that cannot be used",
 	"text_too_long": "At most {max} characters",
 	"change_password": "Change password",
 	"current_password": "Current password",

@@ -184,6 +184,7 @@
 					<div data-password>
 						<Field
 							label={m.current_password()}
+							icon="lock"
 							name="current"
 							type="password"
 							autocomplete="current-password"
@@ -224,6 +225,7 @@
 						<div data-password>
 							<Field
 								label={m.delete_password()}
+								icon="lock"
 								name="deletePassword"
 								type="password"
 								autocomplete="current-password"

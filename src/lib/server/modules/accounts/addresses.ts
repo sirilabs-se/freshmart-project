@@ -1,7 +1,12 @@
 // The addresses of an account. There is one default as long as there are any. Every change locks
 // the account first, so that changes at the same moment are made one after the other.
 import { and, asc, eq, sql } from 'drizzle-orm';
-import { maxAddresses, normalizedPostcode, type AddressInput } from '#lib/domain/account.ts';
+import {
+	isBlank,
+	maxAddresses,
+	normalizedPostcode,
+	type AddressInput
+} from '#lib/domain/account.ts';
 import type { TenantTx } from '#lib/server/db/tenant.ts';
 import { accounts, addresses } from '#lib/server/db/schema/index.ts';
 
@@ -60,7 +65,7 @@ async function lockAccount(tx: TenantTx, accountId: string) {
 const values = (input: AddressInput) => ({
 	label: input.label.trim(),
 	street: input.street.trim(),
-	details: input.details.trim() || null,
+	details: isBlank(input.details) ? null : input.details.trim(),
 	postcode: normalizedPostcode(input.postcode)!,
 	city: input.city.trim()
 });

@@ -140,3 +140,41 @@ describe('the profile and address forms', () => {
 		);
 	});
 });
+
+describe('the texts of the profile and addresses', () => {
+	const details = { firstName: 'Anna', lastName: 'Exempel', phone: '0701740605' };
+	const address = {
+		label: 'Home',
+		street: 'Street 1',
+		details: '',
+		postcode: '12345',
+		city: 'Town'
+	};
+
+	it.each(['A\u0000', 'A\r\nBcc: x', 'A\tB', 'A\u007f', 'A\u2028B'])(
+		'refuses the control characters in %j',
+		(text) => {
+			expect(detailsProblems({ ...details, firstName: text, lastName: text })).toEqual({
+				firstName: 'invalid',
+				lastName: 'invalid'
+			});
+			expect(
+				addressProblems({ ...address, label: text, street: text, details: text, city: text })
+			).toEqual({ label: 'invalid', street: 'invalid', details: 'invalid', city: 'invalid' });
+		}
+	);
+
+	it.each(['\u200b', '\u200b \u2060', '\u3164', '\u2800', '\u00ad'])(
+		'counts %j as empty',
+		(text) => {
+			expect(detailsProblems({ ...details, firstName: text })).toEqual({ firstName: 'empty' });
+			expect(addressProblems({ ...address, street: text, details: text })).toEqual({
+				street: 'empty'
+			});
+		}
+	);
+
+	it('keeps a text that has something to show', () => {
+		expect(detailsProblems({ ...details, firstName: ' Åsa-Maria\u200d ' })).toEqual({});
+	});
+});

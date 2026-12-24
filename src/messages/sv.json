@@ -257,6 +257,7 @@
 	"last_name_empty": "Ange ditt efternamn",
 	"phone_empty": "Ange ditt telefonnummer",
 	"phone_invalid": "Ange ett svenskt telefonnummer, till exempel 070 123 45 67",
+	"text_invalid": "Innehåller tecken som inte kan användas",
 	"text_too_long": "Högst {max} tecken",
 	"change_password": "Byt lösenord",
 	"current_password": "Nuvarande lösenord",

@@ -123,6 +123,14 @@ export const maxLengths = {
 	city: 50
 } as const;
 
+/** Line breaks and other control characters. PostgreSQL refuses some, and none belong in a text. */
+const control = /[\p{Cc}\p{Zl}\p{Zp}]/u;
+/** Spaces, characters that are not drawn, and the empty Braille pattern. */
+const unseen = /^[\s\p{Cf}\p{Default_Ignorable_Code_Point}\u2800]*$/u;
+
+/** True if a text would look empty. */
+export const isBlank = (value: string) => unseen.test(value);
+
 /** A text that must be there, unless it is optional. Spaces around it do not count. */
 function textProblem(
 	value: string,
@@ -130,7 +138,8 @@ function textProblem(
 	optional = false
 ): Problem | undefined {
 	const text = value.trim();
-	if (!text) return optional ? undefined : 'empty';
+	if (control.test(text)) return 'invalid';
+	if (isBlank(text)) return optional ? undefined : 'empty';
 	return text.length > maxLengths[field] ? 'too-long' : undefined;
 }
 

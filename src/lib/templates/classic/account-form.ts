@@ -31,7 +31,8 @@ export function fieldError(problems: Problems, field: Field, newPassword = false
 		case 'invalid':
 			if (field === 'phone') return m.phone_invalid();
 			if (field === 'postcode') return m.postcode_invalid();
-			return m.email_invalid();
+			if (field === 'email') return m.email_invalid();
+			return m.text_invalid();
 		case 'wrong':
 			return m.current_wrong();
 		case 'weak':

@@ -329,6 +329,29 @@ test("another account's address is not found, and stays as it was", async () => 
 	expect(await addressRows(owner.email)).toEqual(before);
 });
 
+test('control characters and invisible texts are refused, not stored', async () => {
+	const { email, cookie } = await account();
+	const details = { firstName: 'Anna', lastName: 'Exempel', phone: '0701740605' };
+	const before = await accountRows(email);
+	for (const firstName of ['A\u0000', 'A\r\nBcc: x', '\u200b']) {
+		const reply = await form('/account/profile?/details', { ...details, firstName }, cookie);
+		expect([firstName, reply.status]).toEqual([firstName, 400]);
+	}
+	for (const street of ['A\u0000', 'A\r\nBcc: x', '\u200b']) {
+		const reply = await form('/account/addresses?/save', { ...address, street }, cookie);
+		expect([street, reply.status]).toEqual([street, 400]);
+	}
+	expect([await accountRows(email), await addressRows(email)]).toEqual([before, []]);
+
+	// An optional text with nothing to show is left out.
+	await form('/account/addresses?/save', { ...address, details: '\u200b' }, cookie);
+	const { rows } = await platform.query(
+		'select a.details from addresses a join accounts c on c.id = a.account_id where c.email = $1',
+		[email]
+	);
+	expect(rows).toEqual([{ details: null }]);
+});
+
 for (const role of ['staff', 'owner']) {
 	test(`an account with the role ${role} cannot delete itself`, async ({ page }) => {
 		const { email, cookie } = await account();
