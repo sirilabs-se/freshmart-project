@@ -7,6 +7,7 @@ export {
 	productBySlug,
 	productPage,
 	productsInCategory,
+	savePopularity,
 	searchProducts,
 	weeklyDeals,
 	type At,

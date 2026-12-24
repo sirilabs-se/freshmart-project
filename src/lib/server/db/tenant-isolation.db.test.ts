@@ -106,6 +106,24 @@ const tenantTables: TenantTable[] = [
 		change: sql`percent = 50`
 	},
 	{
+		name: 'orders',
+		newRow: (s) =>
+			sql`(tenant_id, branch_id, number, idempotency_key, link_token_hash, placed_at, name, street, postcode, city, subtotal_ore, discount_ore, delivery_fee_ore, total_ore, vat_lines, locale) values (${s.tenantId}, ${s.branchId}, 'NEW', 'new', 'new', now(), 'N', 'S', '12345', 'C', 1, 0, 0, 1, '[]', 'sv')`,
+		change: sql`note = 'x'`
+	},
+	{
+		name: 'order_items',
+		newRow: (s) =>
+			sql`(tenant_id, order_id, product_id, name, size_text, unit_price_ore, vat_class, vat_percent, quantity_ordered, quantity) values (${s.tenantId}, ${s.orderId}, ${s.productId}, 'N', '1', 1, 'food', 12, 1, 1)`,
+		change: sql`quantity = 0`
+	},
+	{
+		name: 'order_events',
+		newRow: (s) =>
+			sql`(tenant_id, order_id, type, created_at) values (${s.tenantId}, ${s.orderId}, 'placed', now())`,
+		change: sql`type = 'x'`
+	},
+	{
 		name: 'carts',
 		newRow: (s) =>
 			sql`(tenant_id, branch_id, token_hash, updated_at) values (${s.tenantId}, ${s.branchId}, 'new', now())`,
@@ -225,6 +243,48 @@ const crossStore: [string, string, () => SQL][] = [
 		'carts_promo_code_fk',
 		() =>
 			sql`insert into carts (tenant_id, branch_id, token_hash, promo_code_id, updated_at) values (${a.tenantId}, ${a.branchId}, 'y', ${b.promoCodeId}, now())`
+	],
+	[
+		"an order to another store's branch",
+		'orders_branch_fk',
+		() =>
+			sql`insert into orders (tenant_id, branch_id, number, idempotency_key, link_token_hash, placed_at, name, street, postcode, city, subtotal_ore, discount_ore, delivery_fee_ore, total_ore, vat_lines, locale) values (${a.tenantId}, ${b.branchId}, 'NEW', 'new', 'new', now(), 'N', 'S', '12345', 'C', 1, 0, 0, 1, '[]', 'sv')`
+	],
+	[
+		"an order to another store's account",
+		'orders_account_fk',
+		() =>
+			sql`insert into orders (tenant_id, branch_id, number, idempotency_key, link_token_hash, placed_at, name, street, postcode, city, subtotal_ore, discount_ore, delivery_fee_ore, total_ore, vat_lines, locale, account_id) values (${a.tenantId}, ${a.branchId}, 'NEW', 'new', 'new', now(), 'N', 'S', '12345', 'C', 1, 0, 0, 1, '[]', 'sv', ${b.accountId})`
+	],
+	[
+		"an order paid to another store's account",
+		'orders_collected_by_fk',
+		() =>
+			sql`insert into orders (tenant_id, branch_id, number, idempotency_key, link_token_hash, placed_at, name, street, postcode, city, subtotal_ore, discount_ore, delivery_fee_ore, total_ore, vat_lines, locale, collected_by) values (${a.tenantId}, ${a.branchId}, 'NEW', 'new', 'new', now(), 'N', 'S', '12345', 'C', 1, 0, 0, 1, '[]', 'sv', ${b.accountId})`
+	],
+	[
+		"an order line to another store's order",
+		'order_items_order_fk',
+		() =>
+			sql`insert into order_items (tenant_id, order_id, product_id, name, size_text, unit_price_ore, vat_class, vat_percent, quantity_ordered, quantity) values (${a.tenantId}, ${b.orderId}, ${a.productId}, 'N', '1', 1, 'food', 12, 1, 1)`
+	],
+	[
+		"an order line to another store's product",
+		'order_items_product_fk',
+		() =>
+			sql`insert into order_items (tenant_id, order_id, product_id, name, size_text, unit_price_ore, vat_class, vat_percent, quantity_ordered, quantity) values (${a.tenantId}, ${a.orderId}, ${b.productId}, 'N', '1', 1, 'food', 12, 1, 1)`
+	],
+	[
+		"an event of another store's order",
+		'order_events_order_fk',
+		() =>
+			sql`insert into order_events (tenant_id, order_id, type, created_at) values (${a.tenantId}, ${b.orderId}, 'placed', now())`
+	],
+	[
+		"an event by another store's account",
+		'order_events_actor_fk',
+		() =>
+			sql`insert into order_events (tenant_id, order_id, type, actor_account_id, created_at) values (${a.tenantId}, ${a.orderId}, 'placed', ${b.accountId}, now())`
 	],
 	[
 		"a cart to another store's branch",

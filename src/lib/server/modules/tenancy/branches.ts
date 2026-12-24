@@ -1,7 +1,7 @@
 // Every store has one default branch (TEN-6).
-import { eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { TenantTx } from '#lib/server/db/index.ts';
-import { branches } from '#lib/server/db/schema/index.ts';
+import { branches, deliveryAreas } from '#lib/server/db/schema/index.ts';
 
 export type Branch = {
 	id: string;
@@ -27,4 +27,19 @@ export async function defaultBranch(tx: TenantTx): Promise<Branch | null> {
 		.from(branches)
 		.where(eq(branches.isDefault, true));
 	return branch ?? null;
+}
+
+/** True if the branch delivers to this postcode, five digits. Without areas it delivers nowhere. */
+export async function deliversTo(tx: TenantTx, branchId: string, postcode: string) {
+	const [area] = await tx
+		.select({ id: deliveryAreas.id })
+		.from(deliveryAreas)
+		.where(
+			and(
+				eq(deliveryAreas.branchId, branchId),
+				sql`starts_with(${postcode}, ${deliveryAreas.postcodePrefix})`
+			)
+		)
+		.limit(1);
+	return !!area;
 }

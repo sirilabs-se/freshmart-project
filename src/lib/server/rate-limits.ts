@@ -1,8 +1,9 @@
-// Every limit on how often something may be tried, and the counting of it (rate_limits). Each
-// count is a transaction of its own, so it stays whatever happens to the request afterwards.
+// Every limit on how often something may be tried, and the counting of it (rate_limits). A
+// count is a transaction of its own, so it stays whatever happens to the request afterwards,
+// except for limits on what succeeds (`count`).
 import { createHash } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
-import type { WithTenant } from '#lib/server/db/tenant.ts';
+import type { TenantTx, WithTenant } from '#lib/server/db/tenant.ts';
 import { rateLimits } from '#lib/server/db/schema/index.ts';
 
 const minute = 60_000;
@@ -17,7 +18,10 @@ export const limits = {
 	/** Carts that guests start. */
 	newCartByIp: { max: 100, windowMs: 60 * minute },
 	/** Promo codes that were refused. */
-	refusedCodeByIp: { max: 20, windowMs: 15 * minute }
+	refusedCodeByIp: { max: 20, windowMs: 15 * minute },
+	/** Orders that were placed. */
+	orderByPhone: { max: 5, windowMs: 60 * minute },
+	orderByIp: { max: 20, windowMs: 60 * minute }
 } as const;
 
 export type LimitName = keyof typeof limits;
@@ -32,7 +36,7 @@ const keyOf = (storeId: string, { limit, who }: Hit) =>
 		.digest('hex');
 
 /** Thrown to roll the counting back. */
-class OverLimit extends Error {
+export class OverLimit extends Error {
 	constructor(readonly retryAt: Date) {
 		super('Over a limit');
 	}
@@ -53,30 +57,36 @@ export async function take(
 	now: Date
 ): Promise<Date | null> {
 	try {
-		await withTenant(storeId, async (tx) => {
-			for (const hit of hits) {
-				const { max, windowMs } = limits[hit.limit];
-				const at = now.toISOString();
-				const over = new Date(now.getTime() - windowMs).toISOString();
-				const ended = sql`${rateLimits.windowStart} <= ${over}::timestamptz`;
-				const [row] = await tx
-					.insert(rateLimits)
-					.values({ keyHash: keyOf(storeId, hit), windowStart: now, count: 1 })
-					.onConflictDoUpdate({
-						target: rateLimits.keyHash,
-						set: {
-							count: sql`case when ${ended} then 1 else ${rateLimits.count} + 1 end`,
-							windowStart: sql`case when ${ended} then ${at}::timestamptz else ${rateLimits.windowStart} end`
-						}
-					})
-					.returning();
-				if (row.count > max) throw new OverLimit(new Date(row.windowStart.getTime() + windowMs));
-			}
-		});
+		await withTenant(storeId, (tx) => count(tx, storeId, hits, now));
 		return null;
 	} catch (error) {
 		if (error instanceof OverLimit) return error.retryAt;
 		throw error;
+	}
+}
+
+/**
+ * Counts in the caller's own transaction, for limits on what succeeds: nothing is counted if that
+ * transaction is rolled back. Throws `OverLimit`, which must roll it back.
+ */
+export async function count(tx: TenantTx, storeId: string, hits: Hit[], now: Date): Promise<void> {
+	for (const hit of hits) {
+		const { max, windowMs } = limits[hit.limit];
+		const at = now.toISOString();
+		const over = new Date(now.getTime() - windowMs).toISOString();
+		const ended = sql`${rateLimits.windowStart} <= ${over}::timestamptz`;
+		const [row] = await tx
+			.insert(rateLimits)
+			.values({ keyHash: keyOf(storeId, hit), windowStart: now, count: 1 })
+			.onConflictDoUpdate({
+				target: rateLimits.keyHash,
+				set: {
+					count: sql`case when ${ended} then 1 else ${rateLimits.count} + 1 end`,
+					windowStart: sql`case when ${ended} then ${at}::timestamptz else ${rateLimits.windowStart} end`
+				}
+			})
+			.returning();
+		if (row.count > max) throw new OverLimit(new Date(row.windowStart.getTime() + windowMs));
 	}
 }
 

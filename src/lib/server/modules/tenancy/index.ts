@@ -3,8 +3,9 @@ import { readPlatform, withTenant } from '#lib/server/db/index.ts';
 import { createFindStore } from './find-store.ts';
 
 export { contentPage, contentPageList } from './content-pages.ts';
-export { defaultBranch, type Branch } from './branches.ts';
+export { defaultBranch, deliversTo, type Branch } from './branches.ts';
 export { listStores, messageStore } from './message-store.ts';
+export { nextOrderNumber } from './order-number.ts';
 export { storeSettings, type StoreSettings } from './settings.ts';
 export type { Store } from './find-store.ts';
 export { hostPlace, normalizeHostname } from './hostname.ts';

@@ -105,7 +105,7 @@ test('a shared address shows the same list, and wrong values are ignored', async
 	expect(await names(page)).toEqual(['Äpple']);
 	await expect(page.getByRole('checkbox', { name: 'Från Sverige' })).toBeChecked();
 
-	const response = await page.goto(at(host, '/c/fruit?type=Nope&max=abc&sort=popular&show=-1'));
+	const response = await page.goto(at(host, '/c/fruit?type=Nope&max=abc&sort=rating&show=-1'));
 	expect(response?.status()).toBe(200);
 	await expect(count(page)).toHaveText('36 produkter');
 });

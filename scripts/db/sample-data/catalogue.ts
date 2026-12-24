@@ -21,6 +21,8 @@ export type SampleProduct = {
 	quantity: [number, NetUnit];
 	priceOre: number;
 	wasOre?: number;
+	/** Units ordered in 30 days, so that "Most popular" shows something. */
+	popularity?: number;
 	isOrganic?: boolean;
 	isFeatured?: boolean;
 	isOutOfStock?: boolean;
@@ -86,6 +88,7 @@ const freshmart: SampleCatalogue = {
 		},
 		{
 			slug: 'spinach',
+			popularity: 9,
 			name: 'Baby spinach',
 			category: 'produce',
 			type: 'Vegetables',
@@ -113,6 +116,7 @@ const freshmart: SampleCatalogue = {
 		},
 		{
 			slug: 'tomatoes',
+			popularity: 31,
 			name: 'Vine tomatoes',
 			category: 'produce',
 			type: 'Vegetables',
@@ -164,6 +168,7 @@ const freshmart: SampleCatalogue = {
 		},
 		{
 			slug: 'bananas',
+			popularity: 42,
 			name: 'Bananas',
 			category: 'produce',
 			type: 'Fruit',
@@ -191,6 +196,7 @@ const freshmart: SampleCatalogue = {
 		},
 		{
 			slug: 'potatoes',
+			popularity: 18,
 			name: 'New potatoes',
 			category: 'produce',
 			type: 'Vegetables',
@@ -451,6 +457,7 @@ const akesLivs: SampleCatalogue = {
 		},
 		{
 			slug: 'servetter',
+			popularity: 25,
 			name: 'Servetter, 50-pack',
 			category: 'hushall',
 			type: 'Pappersvaror',
@@ -462,6 +469,7 @@ const akesLivs: SampleCatalogue = {
 		},
 		{
 			slug: 'glogg',
+			popularity: 14,
 			name: 'Alkoholfri glögg',
 			category: 'mejeri',
 			type: 'Dryck',
@@ -473,6 +481,7 @@ const akesLivs: SampleCatalogue = {
 		},
 		{
 			slug: 'julmust',
+			popularity: 6,
 			name: 'Julmust',
 			category: 'mejeri',
 			type: 'Dryck',

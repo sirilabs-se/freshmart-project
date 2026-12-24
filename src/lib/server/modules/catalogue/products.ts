@@ -44,6 +44,8 @@ export type Product = {
 	comparisonPrice: { amountOre: number; per: 'kg' | 'l' | 'piece' };
 	/** Set only when there is an offer to show: the lowest price of the 30 days before it. */
 	offer: { beforeOre: number } | null;
+	/** Units ordered in the last 30 days, as the nightly job saved them. */
+	popularity: number;
 };
 
 /** Which branch's prices, and at what moment. */
@@ -115,6 +117,7 @@ export type CartProduct = {
 	netUnit: NetUnit | null;
 	/** What one costs now, or null if it cannot be bought. */
 	priceOre: number | null;
+	vatClass: VatClass;
 };
 
 /**
@@ -129,16 +132,18 @@ export async function cartProducts(
 	const found = new Map<string, CartProduct>();
 	if (!ids.length) return found;
 	for (const product of await read(tx, at, inArray(products.id, ids))) {
-		const { id, name, slug, imageKey, netQuantity, netUnit, isAvailable, priceOre } = product;
-		const price = isAvailable ? priceOre : null;
-		found.set(id, { id, name, slug, imageKey, netQuantity, netUnit, priceOre: price });
+		const { id, name, slug, imageKey, netQuantity, netUnit, vatClass } = product;
+		const priceOre = product.isAvailable ? product.priceOre : null;
+		found.set(id, { id, name, slug, imageKey, netQuantity, netUnit, vatClass, priceOre });
 	}
 	const rest = ids.filter((id) => !found.has(id));
 	if (rest.length) {
 		for (const row of await tx.select().from(products).where(inArray(products.id, rest))) {
 			const { id, name, imageKey, netQuantity } = row;
 			const netUnit = row.netUnit as NetUnit | null;
-			found.set(id, { id, name, slug: null, imageKey, netQuantity, netUnit, priceOre: null });
+			const vatClass = row.vatClass as VatClass;
+			const about = { id, name, imageKey, netQuantity, netUnit, vatClass };
+			found.set(id, { ...about, slug: null, priceOre: null });
 		}
 	}
 	return found;
@@ -220,7 +225,8 @@ async function read(tx: TenantTx, at: At, filter?: SQL): Promise<Product[]> {
 			isAvailable: price.isAvailable,
 			priceOre: current.priceOre,
 			comparisonPrice: comparisonPrice(current.priceOre, netQuantity, netUnit),
-			offer: offer && { beforeOre: offer.beforeOre }
+			offer: offer && { beforeOre: offer.beforeOre },
+			popularity: price.popularity
 		};
 	});
 }
@@ -261,4 +267,19 @@ async function historyBeforeOffers(
 		history.set(row.branchProductId, periods);
 	}
 	return history;
+}
+
+/**
+ * Saves how many units of each product were ordered in the last 30 days, for "Most popular". A
+ * product that is not in the map has none.
+ */
+export async function savePopularity(tx: TenantTx, branchId: string, units: Map<string, number>) {
+	const inBranch = eq(branchProducts.branchId, branchId);
+	await tx.update(branchProducts).set({ popularity: 0 }).where(inBranch);
+	for (const [productId, popularity] of units) {
+		await tx
+			.update(branchProducts)
+			.set({ popularity })
+			.where(and(inBranch, eq(branchProducts.productId, productId)));
+	}
 }

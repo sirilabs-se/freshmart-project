@@ -71,6 +71,13 @@
       "when": 1798150972279,
       "tag": "0009_promo_codes",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798153132613,
+      "tag": "0010_orders",
+      "breakpoints": true
     }
   ]
 }

@@ -1,7 +1,7 @@
 // Showing and changing a cart. Each function is made of its own transactions, because a new guest
 // cart is counted against a limit in one of its own.
 import { cartSums, maxLines, maxQuantity } from '#lib/domain/cart.ts';
-import { normalizedCode, promoProblem, type PromoProblem } from '#lib/domain/promo.ts';
+import { normalizedCode, type PromoProblem } from '#lib/domain/promo.ts';
 import type { TenantTx, WithTenant } from '#lib/server/db/tenant.ts';
 import { cartProducts, type At, type CartProduct } from '#lib/server/modules/catalogue/index.ts';
 import type { Branch } from '#lib/server/modules/tenancy/index.ts';
@@ -9,8 +9,9 @@ import { refund, take, type Hit } from '#lib/server/rate-limits.ts';
 import { newToken } from '#lib/server/tokens.ts';
 import * as carts from './cart.ts';
 import * as promos from './promo.ts';
+import { atBranch, createCartReader } from './read-cart.ts';
 
-export type CartLine = Omit<CartProduct, 'id' | 'priceOre'> & {
+export type CartLine = Omit<CartProduct, 'id' | 'priceOre' | 'vatClass'> & {
 	productId: string;
 	quantity: number;
 	/** Both null when the product cannot be bought: the line is not counted. */
@@ -106,11 +107,6 @@ export type CartNeeds = {
 const refusals: Outcome[] = ['code-unknown', 'code-expired', 'code-sign-in', 'code-not-first'];
 const made: Outcome[] = ['added', 'changed', 'removed', 'cleared', 'code-added', 'code-removed'];
 
-const atBranch = (branch: Branch, now: Date): At => ({
-	branchId: branch.id,
-	now: Temporal.Instant.fromEpochMilliseconds(now.getTime())
-});
-
 const noCart = (branch: Branch | null): Cart => ({
 	lines: [],
 	...cartSums([], { feeOre: 0, freeFromOre: branch?.freeDeliveryFromOre ?? null }),
@@ -119,20 +115,8 @@ const noCart = (branch: Branch | null): Cart => ({
 });
 
 export function createCartFlows(needs: CartNeeds) {
-	const { withTenant, defaultBranch, lockAccount, accountEmail, hasEarlierOrder } = needs;
-
-	/** Why the code gives this shopper no discount now, or null. */
-	async function problemOf(
-		tx: TenantTx,
-		promo: promos.PromoCode | null,
-		accountId: string | null,
-		now: Date
-	): Promise<PromoProblem | null> {
-		const problem = promoProblem(promo, now, !!accountId);
-		if (problem || !promo?.firstOrderOnly || !accountId) return problem;
-		const email = await accountEmail(tx, accountId);
-		return email && (await hasEarlierOrder(tx, accountId, email)) ? 'not-first' : null;
-	}
+	const { withTenant, defaultBranch, lockAccount } = needs;
+	const { problemOf, readCart } = createCartReader(needs);
 
 	async function cartOf(
 		tx: TenantTx,
@@ -141,35 +125,23 @@ export function createCartFlows(needs: CartNeeds) {
 		accountId: string | null,
 		now: Date
 	): Promise<Cart> {
-		const stored = cartId ? await carts.linesOf(tx, cartId) : [];
-		if (!cartId || !stored.length) return noCart(branch);
-		const code = await promos.codeOfCart(tx, cartId);
-		const promo = code && {
-			code: code.code,
-			percent: code.percent,
-			firstOrderOnly: code.firstOrderOnly,
-			problem: await problemOf(tx, code, accountId, now)
-		};
-		const products = await cartProducts(
-			tx,
-			stored.map((line) => line.productId),
-			atBranch(branch, now)
-		);
-		const lines = stored.map(({ productId, quantity }) => {
-			const { name, slug, imageKey, netQuantity, netUnit, priceOre } = products.get(productId)!;
-			const about = { name, slug, imageKey, netQuantity, netUnit };
-			return { ...about, productId, quantity, unitPriceOre: priceOre };
+		const read = cartId ? await readCart(tx, cartId, branch, accountId, now) : null;
+		if (!read?.lines.length) return noCart(branch);
+		const lines = read.lines.map(({ product, quantity, unitPriceOre, lineTotalOre }) => {
+			const { id: productId, name, slug, imageKey, netQuantity, netUnit } = product;
+			const about = { productId, name, slug, imageKey, netQuantity, netUnit };
+			return { ...about, quantity, unitPriceOre, lineTotalOre };
 		});
-		const { lineTotalsOre, ...sums } = cartSums(
-			lines,
-			{ feeOre: branch.deliveryFeeOre, freeFromOre: branch.freeDeliveryFromOre },
-			promo && !promo.problem ? promo.percent : 0
-		);
 		return {
-			lines: lines.map((line, i) => ({ ...line, lineTotalOre: lineTotalsOre[i] })),
-			...sums,
+			lines,
+			...read.sums,
 			freeDeliveryFromOre: branch.freeDeliveryFromOre,
-			promo
+			promo: read.promo && {
+				code: read.promo.code,
+				percent: read.promo.percent,
+				firstOrderOnly: read.promo.firstOrderOnly,
+				problem: read.promo.problem
+			}
 		};
 	}
 
