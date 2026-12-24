@@ -11,7 +11,7 @@ import { addMessage } from '#lib/server/notifications/outbox.ts';
 import { clear, refund, take, type Hit } from '#lib/server/rate-limits.ts';
 import { hashPassword, passwordMatches } from '#lib/server/password-hash.ts';
 import { createSession, deleteSession, type NewSession } from './sessions.ts';
-import { hashToken, newToken } from './tokens.ts';
+import { hashToken, newToken } from '#lib/server/tokens.ts';
 
 /** How long a link to confirm an address works. */
 const linkLife = 24 * 60 * 60_000;
@@ -179,7 +179,9 @@ export function createFlows(withTenant: WithTenant) {
 		input: { email: string; password: string; remember: boolean },
 		previous?: string
 	): Promise<
-		{ status: 'ok'; session: NewSession } | { status: 'wrong' | 'unconfirmed' } | TooMany
+		| { status: 'ok'; session: NewSession; accountId: string }
+		| { status: 'wrong' | 'unconfirmed' }
+		| TooMany
 	> {
 		const { storeId, now } = visit;
 		const hits = passwordHits(visit, input.email);
@@ -208,6 +210,7 @@ export function createFlows(withTenant: WithTenant) {
 			const signedIn = { id: account.id, role: unchanged.role as Role };
 			return {
 				status: 'ok' as const,
+				accountId: account.id,
 				session: await startSession(tx, signedIn, input.remember, now, previous)
 			};
 		});
@@ -243,7 +246,11 @@ export function createFlows(withTenant: WithTenant) {
 		visit: Visit,
 		input: { token: string; password: string },
 		previous?: string
-	): Promise<{ status: 'ok'; session: NewSession } | { status: 'wrong' | 'bad-link' } | TooMany> {
+	): Promise<
+		| { status: 'ok'; session: NewSession; accountId: string }
+		| { status: 'wrong' | 'bad-link' }
+		| TooMany
+	> {
 		const { storeId, now } = visit;
 		const link = await findLink(storeId, 'verify_email', input.token, now);
 		const hits: Hit[] = link
@@ -277,6 +284,7 @@ export function createFlows(withTenant: WithTenant) {
 			const account = { id: link.accountId, role: link.role as Role };
 			return {
 				status: 'ok' as const,
+				accountId: link.accountId,
 				session: await startSession(tx, account, false, now, previous)
 			};
 		});

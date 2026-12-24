@@ -10,9 +10,11 @@
 		/** The side it slides in from. */
 		side?: 'left' | 'right';
 		children: Snippet;
+		/** Stays at the bottom while the rest scrolls. */
+		footer?: Snippet;
 	};
 
-	let { open = $bindable(false), title, side = 'right', children }: Props = $props();
+	let { open = $bindable(false), title, side = 'right', children, footer }: Props = $props();
 	const titleId = $props.id();
 </script>
 
@@ -22,6 +24,7 @@
 			<h2 id={titleId} class="text-xl font-bold wrap-anywhere">{title}</h2>
 			<IconButton icon="close" label={m.close()} onclick={() => (open = false)} />
 		</div>
-		<div class="grow overflow-y-auto overscroll-contain p-5">{@render children()}</div>
+		<div class="min-h-0 grow overflow-y-auto overscroll-contain p-5">{@render children()}</div>
+		{#if footer}<div class="border-t border-line p-5">{@render footer()}</div>{/if}
 	</div>
 </ModalBase>

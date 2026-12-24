@@ -5,7 +5,7 @@ import { createFlows } from './flows.ts';
 export { cleanUp } from './clean-up.ts';
 export type { TooMany, Visit } from './flows.ts';
 export { findSession, type NewSession } from './sessions.ts';
-export { headerAccount, profileOf, saveDetails, type Profile } from './profile.ts';
+export { headerAccount, lockAccount, profileOf, saveDetails, type Profile } from './profile.ts';
 export {
 	addAddress,
 	changeAddress,

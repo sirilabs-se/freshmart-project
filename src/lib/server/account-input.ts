@@ -29,6 +29,11 @@ export const addressForm = z.object({
 	city: text
 });
 export const addressIdForm = z.object({ id: text });
+export const cartForm = z.object({
+	change: z.enum(['add', 'less', 'remove', 'clear']),
+	product: text,
+	back: text
+});
 
 /** An id from a form or an address: the database refuses anything that is not one. */
 export const uuidOrNull = (value: string) => z.guid().safeParse(value).data ?? null;

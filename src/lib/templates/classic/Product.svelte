@@ -12,6 +12,7 @@
 	import Picture from './Picture.svelte';
 	import Price from './Price.svelte';
 	import ProductCard from './ProductCard.svelte';
+	import QuantityControl from './QuantityControl.svelte';
 
 	type Props = { shop: Shop; product: ProductDetails; related: ProductSummary[] };
 
@@ -96,7 +97,11 @@
 			</h1>
 			<p class="mt-1 text-muted">{[size, country].filter(Boolean).join(', ')}</p>
 			<div class="mt-2"><Price {product} large /></div>
-			{#if !product.isAvailable}
+			{#if product.isAvailable}
+				<div class="mt-4 max-w-xs">
+					{#key product.id}<QuantityControl {product} />{/key}
+				</div>
+			{:else}
 				<p class="mt-4"><OutOfStock /></p>
 			{/if}
 			{#if product.description}

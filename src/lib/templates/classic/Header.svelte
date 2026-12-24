@@ -10,6 +10,7 @@
 	import Panel from '#lib/ui/Panel.svelte';
 	import type { Account, Shop } from '../types.ts';
 	import AccountMenu from './AccountMenu.svelte';
+	import CartButton from './CartButton.svelte';
 	import { freeDelivery } from './free-delivery.ts';
 	import Logo from './Logo.svelte';
 	import SearchBox from './SearchBox.svelte';
@@ -104,8 +105,9 @@
 		<div class="order-last w-full pt-2.5 lg:order-none lg:w-auto lg:min-w-0 lg:grow lg:pt-0">
 			<SearchBox {storeLang} />
 		</div>
-		<div class="ml-auto">
+		<div class="ml-auto flex items-center gap-1">
 			<AccountMenu {account} />
+			<CartButton {shop} />
 		</div>
 	</div>
 	<noscript>

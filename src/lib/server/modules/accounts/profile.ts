@@ -27,6 +27,19 @@ export async function profileOf(tx: TenantTx, accountId: string): Promise<Profil
 	return found ? { ...found, role: found.role as Role } : null;
 }
 
+/**
+ * Locks the account until the transaction ends, so that whatever else changes its data waits.
+ * False if it is gone. Not as strong as a change of the account itself needs.
+ */
+export async function lockAccount(tx: TenantTx, accountId: string): Promise<boolean> {
+	const [account] = await tx
+		.select({ id: accounts.id })
+		.from(accounts)
+		.where(eq(accounts.id, accountId))
+		.for('no key update');
+	return !!account;
+}
+
 /** What the header shows about who is signed in. */
 export async function headerAccount(tx: TenantTx, accountId: string) {
 	const found = await profileOf(tx, accountId);

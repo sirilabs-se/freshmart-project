@@ -1,10 +1,16 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { setCart } from '#lib/cart-state.svelte.ts';
 	import { storeShades, templateShades } from '#lib/domain/brand-colours.ts';
 	import { seedlingFavicon } from '#lib/ui/seedling.ts';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
+
+	// Later carts are taken over below.
+	// svelte-ignore state_referenced_locally
+	const cart = setCart(data.cart);
+	$effect.pre(() => cart.adopt(data.cart));
 
 	const Layout = $derived(data.template.Layout);
 	const shades = $derived(storeShades(data.shop.brandColor, data.shop.accentColor).shades);
@@ -29,6 +35,6 @@
 	{/if}
 </svelte:head>
 
-<Layout shop={data.shop} account={data.account}>
+<Layout shop={data.shop} account={data.account} cartNote={data.cartNote}>
 	{@render children()}
 </Layout>

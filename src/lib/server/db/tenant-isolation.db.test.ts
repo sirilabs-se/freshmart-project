@@ -99,6 +99,18 @@ const tenantTables: TenantTable[] = [
 		newRow: (s) =>
 			sql`(tenant_id, account_id, label, street, postcode, city) values (${s.tenantId}, ${s.accountId}, 'New', 'New 1', '12345', 'Town')`,
 		change: sql`street = 'changed'`
+	},
+	{
+		name: 'carts',
+		newRow: (s) =>
+			sql`(tenant_id, branch_id, token_hash, updated_at) values (${s.tenantId}, ${s.branchId}, 'new', now())`,
+		change: sql`updated_at = now()`
+	},
+	{
+		name: 'cart_items',
+		newRow: (s) =>
+			sql`(tenant_id, cart_id, product_id, quantity) values (${s.tenantId}, ${s.cartId}, ${s.productId}, 2)`,
+		change: sql`quantity = 9`
 	}
 ];
 
@@ -197,6 +209,30 @@ describe.each(tenantTables)('$name, with no store set', ({ name, newRow }) => {
 // A row of store A that points to something of store B. The foreign keys include the tenant, so
 // this fails for store A, and even for fm_platform, which row-level security does not stop.
 const crossStore: [string, string, () => SQL][] = [
+	[
+		"a cart to another store's account",
+		'carts_account_fk',
+		() =>
+			sql`insert into carts (tenant_id, branch_id, account_id, updated_at) values (${a.tenantId}, ${a.branchId}, ${b.accountId}, now())`
+	],
+	[
+		"a cart to another store's branch",
+		'carts_branch_fk',
+		() =>
+			sql`insert into carts (tenant_id, branch_id, token_hash, updated_at) values (${a.tenantId}, ${b.branchId}, 'x', now())`
+	],
+	[
+		"a cart line to another store's cart",
+		'cart_items_cart_fk',
+		() =>
+			sql`insert into cart_items (tenant_id, cart_id, product_id, quantity) values (${a.tenantId}, ${b.cartId}, ${a.productId}, 1)`
+	],
+	[
+		"a cart line to another store's product",
+		'cart_items_product_fk',
+		() =>
+			sql`insert into cart_items (tenant_id, cart_id, product_id, quantity) values (${a.tenantId}, ${a.cartId}, ${b.productId}, 1)`
+	],
 	[
 		"an address of another store's account",
 		'addresses_account_fk',

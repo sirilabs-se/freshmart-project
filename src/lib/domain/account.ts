@@ -123,8 +123,12 @@ export const maxLengths = {
 	city: 50
 } as const;
 
-/** Line breaks and other control characters. PostgreSQL refuses some, and none belong in a text. */
-const control = /[\p{Cc}\p{Zl}\p{Zp}]/u;
+/**
+ * Line breaks and other control characters, and the characters that force the direction of text,
+ * which can make an address look different from what it is. PostgreSQL refuses some of the
+ * control characters, and none of these belong in a text.
+ */
+const control = /[\p{Cc}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]/u;
 /** Spaces, characters that are not drawn, and the empty Braille pattern. */
 const unseen = /^[\s\p{Cf}\p{Default_Ignorable_Code_Point}\u2800]*$/u;
 

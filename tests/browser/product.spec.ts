@@ -117,7 +117,7 @@ test('allergens: an empty list is said, nothing stated is left out', async ({ pa
 	await expect(page.getByRole('main')).not.toContainText('Innehåller inga');
 });
 
-test('an offer, and out of stock, with no way to add anything', async ({ page }) => {
+test('an offer, and out of stock, with no way to add the product', async ({ page }) => {
 	await page.goto(at(host, '/p/offer'));
 	const main = page.getByRole('main');
 	await expect(main.locator('s').first()).toHaveText('20,00\u00a0kr');
@@ -131,7 +131,8 @@ test('an offer, and out of stock, with no way to add anything', async ({ page })
 
 	await page.goto(at(host, '/p/gone'));
 	await expect(main.getByText('Slut i lager').first()).toBeVisible();
-	await expect(main.getByRole('button')).toHaveCount(0);
+	// The other products on the page have their own "Add".
+	await expect(main.getByRole('button', { name: /Skorpor/ })).toHaveCount(0);
 	expect((await structured(page)).offers.availability).toBe('https://schema.org/OutOfStock');
 });
 

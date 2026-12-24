@@ -6,6 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type pg from 'pg';
 import { connectOwner, platformPool } from '../db/connections.ts';
 import { testEnv } from '../db/env.ts';
+import { addCategory, addProduct } from '../db/catalogue-data.ts';
 import { addStore, type TestStore } from '../db/stores.ts';
 import { at, request } from './http.ts';
 
@@ -580,13 +581,41 @@ test.describe(() => {
 			const rest = { postcode: '12345', city: 'Secretcity' };
 			const added = { ...address, ...rest };
 			expect(await app.post('/account/addresses?/save', added, signedIn)).toBe(500);
+
+			// A cart: the guest's cookie holds a token, and merging at sign-in may fail.
+			const category = await addCategory(platform, store, { slug: 'logged', name: 'Logged' });
+			const { productId } = await addProduct(platform, store, {
+				slug: 'logged',
+				categoryId: category
+			});
+			const cartToken = 'Secretcarttoken';
+			await platform.query(
+				`insert into carts (tenant_id, branch_id, token_hash, updated_at)
+				values ($1, $2, encode(sha256($3::bytea), 'hex'), now())`,
+				[store.tenantId, store.branchId, cartToken]
+			);
+			await owner.query(`create trigger refuse_line before insert on cart_items
+				for each row execute function refuse_for_test('${productId}')`);
+			const add = { change: 'add', product: productId };
+			expect(await app.post('/cart/data', add, `cart=${cartToken}`)).toBe(500);
+			// Signing in still works when the guest cart cannot be added.
+			await owner.query('drop trigger refuse_line on cart_items');
+			await platform.query(
+				`insert into cart_items (tenant_id, cart_id, product_id, quantity)
+				select tenant_id, id, $1, 1 from carts where token_hash = encode(sha256($2::bytea), 'hex')`,
+				[productId, cartToken]
+			);
+			await owner.query(`create trigger refuse_line before insert on cart_items
+				for each row execute function refuse_for_test('${productId}')`);
+			const signIn = { email: changing, password };
+			expect(await app.post('/login', signIn, `cart=${cartToken}`)).toBe(303);
 		} finally {
 			await app.stop();
 			await owner.query('drop function refuse_for_test() cascade');
 			await owner.end();
 		}
 		const output = app.output();
-		const personal = ['Secretname', 'Secretcode', 'Secretcity', '701740699'];
+		const personal = ['Secretname', 'Secretcode', 'Secretcity', '701740699', 'Secretcarttoken'];
 		for (const value of [refused, unsaved, secret, '$argon2', 'token=', 'params', ...personal])
 			expect(output).not.toContain(value);
 		for (const route of [
@@ -595,7 +624,9 @@ test.describe(() => {
 			'POST /(shop)/forgot-password',
 			'POST /(shop)/reset-password',
 			'POST /(shop)/account/profile',
-			'POST /(shop)/account/addresses'
+			'POST /(shop)/account/addresses',
+			'POST /(shop)/cart/data',
+			'Merging a cart'
 		])
 			expect(output).toContain(route);
 		expect(output).toContain('[P0001]: refused by the test');

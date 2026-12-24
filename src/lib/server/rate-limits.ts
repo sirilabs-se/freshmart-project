@@ -13,7 +13,9 @@ export const limits = {
 	passwordByIp: { max: 100, windowMs: 15 * minute },
 	/** Emails that a visitor can make the store send. */
 	emailByAddress: { max: 3, windowMs: 60 * minute },
-	emailByIp: { max: 10, windowMs: 60 * minute }
+	emailByIp: { max: 10, windowMs: 60 * minute },
+	/** Carts that guests start. */
+	newCartByIp: { max: 100, windowMs: 60 * minute }
 } as const;
 
 export type LimitName = keyof typeof limits;
