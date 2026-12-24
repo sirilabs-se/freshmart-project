@@ -65,7 +65,7 @@ src/
       notifications/        outbox, worker, email and SMS senders
       storage/              image upload: `local` (a git-ignored folder) or `s3`, chosen by a setting
       jobs/                 nightly: calls each module's cleanUp() and the popularity count
-    templates/classic/      layout and page parts of the first shop template
+    templates/              the registry and one folder per shop template; `classic/` is the first
     ui/                     theme.css, and shared parts: Button, Field, Dialog …
   routes/
     (shop)/                 customer pages
@@ -102,6 +102,12 @@ Two places where a loop is tempting: sorting by popularity uses a number that `o
 
 Toasts are kept in a Svelte context set up in the root layout, never in module state, so nothing is shared between requests on the server. An open modal dialog makes the rest of the page inert, which hides the toast from screen readers; each dialog and panel therefore repeats the current message in a live region of its own. The toast stays visible above the dialog and goes by itself after 5 seconds.
 
+**Templates.** `lib/templates/registry.ts` names each template; an unknown name gives `classic`, and a store loads only its own template's code. A template gives the layout (header, menu, footer) and the store's 404 page, and receives the plain data in `lib/templates/types.ts`. The layout of `routes/(shop)/` loads that data through the modules in one `withTenant()`.
+
+**Colours.** `domain/brand-colours.ts` works out all `brand`, `offer`, `page` and `tile` shades from the store's two colours, adjusting them until every text reaches WCAG AA, and refuses a colour that cannot get there (the shop then uses the template's own). The `(shop)` layout writes them on `:root` in the page's `<head>`, and draws the favicon in the store's colour. `/platform` and `/dev` keep the default theme.
+
+**Language.** The visitor's choice (the cookie `PARAGLIDE_LOCALE`), otherwise the store's default language. One custom Paraglide strategy does this: on the server in `hooks.server.ts`, in the browser in `hooks.client.ts`, which reads the default from `<html data-default-locale>`. Only the choice in the footer sets the cookie, through `POST /language`. Amounts are written by `domain/format-amount.ts`.
+
 Swapping `lib/ui/` and `lib/templates/` must not require a change in server code, load functions, form actions or logic tests. The rules are in [RULES.md](agents/RULES.md).
 
 ## A request, step by step
@@ -118,7 +124,7 @@ Swapping `lib/ui/` and `lib/templates/` must not require a change in server code
 
 The hostname lookup is kept in memory for 60 seconds, "not found" included, for at most 1000 hostnames. A database error is never kept. So a store that is opened again, or a new domain, works within a minute.
 
-The plain 404 and the closed page share one small template, `src/plain-page.html`, which `handle` fills in and sends itself, because `error()` in `handle` drops headers. They name no store and not the platform, have no logo or favicon, take their texts from the message files with the right `lang`, and are sent with `Cache-Control: no-store`. `src/error.html`, which SvelteKit shows when everything else fails (for example with the database down), names nobody either. A 404 inside a store uses `+error.svelte`, with the store's name.
+The plain 404 and the closed page share one small template, `src/plain-page.html`, which `handle` fills in and sends itself, because `error()` in `handle` drops headers. They name no store and not the platform, have no logo or favicon, take their texts from the message files with the right `lang`, and are sent with `Cache-Control: no-store`. `src/error.html`, which SvelteKit shows when everything else fails (for example with the database down), names nobody either. The closed page is in the store's language. An unknown address inside a store is caught by `routes/(shop)/[...path]`, which shows the template's 404 page with header and footer; its `trailingSlash = 'ignore'` lets `handle` decide before any redirect.
 
 Pages under `/dev` work on every hostname when `DEV_PAGES` is on, because they need no store and no database.
 

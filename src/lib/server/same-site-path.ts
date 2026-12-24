@@ -1,0 +1,8 @@
+/** `address` as a path on the site `base`, or `/` if it would lead anywhere else. */
+export function sameSitePath(address: string, base: URL): string {
+	const target = URL.parse(address, base);
+	if (!target || target.origin !== base.origin) return '/';
+	// `//host` as a path would be read as another site.
+	if (target.pathname.startsWith('//')) return '/';
+	return target.pathname + target.search;
+}

@@ -19,7 +19,8 @@ export default defineConfig({
 		paraglideVitePlugin({
 			project: './project.inlang',
 			outdir: './src/lib/paraglide',
-			strategy: ['cookie', 'baseLocale'],
+			// src/lib/locale.ts: the cookie, then the store's default language.
+			strategy: ['custom-store', 'baseLocale'],
 			emitTsDeclarations: true
 		})
 	]

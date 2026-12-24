@@ -3,6 +3,7 @@ import { readPlatform, withTenant } from '#lib/server/db/index.ts';
 import { createFindStore } from './find-store.ts';
 
 export { defaultBranch, type Branch } from './branches.ts';
+export { storeSettings, type StoreSettings } from './settings.ts';
 export type { Store } from './find-store.ts';
 export { hostPlace, normalizeHostname } from './hostname.ts';
 

@@ -25,8 +25,10 @@ This is the overview: all tasks, in build order, one pull request each. When a t
   Done when: tests cover offers that start, end and overlap, gradual price cuts, rounding remainders and VAT rate changes.
 - **2.2 Catalogue tables, service and sample products.** The seed gives store 1 the products in `design/assets/data.js`, with sample ingredients and allergens added, and store 2 a few others. (CAT-1 to CAT-6)
   Done when: the service returns each store only its own products, and the seed can run twice without duplicates.
-- **2.3 Theme and layout.** Header, menu, footer, colours from settings, template registry. Also `content_pages` and its five public pages, with sample texts, so that no footer link is dead. (BRA-1 to BRA-3)
+- **2.3 Theme and layout.** Header, menu, footer, colours from settings, template registry, language. (BRA-1 to BRA-3)
   Done when: the two sample stores run side by side and look different with no change in code, and nothing flashes in the wrong colour on load.
+- **2.3b Content pages.** `content_pages` and its five public pages, with sample texts, and their footer links.
+  Done when: every footer link leads to a page, in each sample store.
 - **2.4 Home, category and search pages,** with filters in the address and suggestions. Left for later: the first-order block (4.2), sorting by popularity (4.3; sort by name until then) and "Order again" (4.6).
   Done when: they work without JavaScript, except suggestions.
 - **2.5 Product page,** with allergens, structured data and share image. (CAT-4 to CAT-6)

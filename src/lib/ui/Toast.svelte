@@ -18,7 +18,15 @@
 		// Showing it again puts it on top of any dialog opened since.
 		if (popover.matches(':popover-open')) popover.hidePopover();
 		popover.showPopover();
+		// Just below the page's header, if it has one and it is on the screen.
+		const header = document.querySelector('[data-page-header]');
+		popover.style.top = `${Math.max(header?.getBoundingClientRect().bottom ?? 4, 4) + 12}px`;
 	});
+
+	function close() {
+		toasts.dismiss();
+		document.getElementById('main')?.focus({ preventScroll: true });
+	}
 </script>
 
 <!-- A new element for each message, so the same text twice is read out twice. -->
@@ -52,7 +60,7 @@
 					type="button"
 					class="-my-2.5 -mr-3.5 -ml-1.5 grid size-11 shrink-0 place-items-center rounded-control transition-opacity hover:opacity-80"
 					aria-label={m.close_message()}
-					onclick={() => toasts.dismiss()}
+					onclick={close}
 				>
 					<Icon name="close" class="size-4 [stroke-width:3]" />
 				</button>

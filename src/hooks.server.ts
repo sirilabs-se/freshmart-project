@@ -1,8 +1,14 @@
 import type { RequestEvent } from '@sveltejs/kit';
 import { sequence, type Handle } from '@sveltejs/kit/hooks';
 import { DEV_PAGES, PLATFORM_DOMAIN } from '$app/env/private';
+import { chosenLocale, strategyName } from '#lib/locale.ts';
 import { m } from '#lib/paraglide/messages.js';
-import { extractLocaleFromRequest, getTextDirection } from '#lib/paraglide/runtime.js';
+import {
+	baseLocale,
+	defineCustomServerStrategy,
+	getTextDirection,
+	type Locale
+} from '#lib/paraglide/runtime.js';
 import { paraglideMiddleware } from '#lib/paraglide/server.js';
 import { findStore, hostPlace, normalizeHostname } from '#lib/server/modules/tenancy/index.ts';
 import plainPageTemplate from './plain-page.html?raw';
@@ -11,12 +17,23 @@ import plainPageTemplate from './plain-page.html?raw';
 const under = (routeId: string | null, prefix: string) =>
 	routeId === prefix || !!routeId?.startsWith(`${prefix}/`);
 
+/** The store's default language, by request. Not set outside a store. */
+const storeLocales = new WeakMap<Request, Locale>();
+
+defineCustomServerStrategy(strategyName, {
+	getLocale: (request) =>
+		request && (chosenLocale(request.headers.get('cookie')) ?? storeLocales.get(request))
+});
+
 /**
  * A page that names nobody: no store, no platform. Sent by handle itself, because error() in
  * handle drops headers.
  */
 function plainPage(event: RequestEvent, kind: 'not-found' | 'closed'): Response {
-	const locale = extractLocaleFromRequest(event.request);
+	const locale =
+		chosenLocale(event.request.headers.get('cookie')) ??
+		storeLocales.get(event.request) ??
+		baseLocale;
 	const [status, title, text] =
 		kind === 'not-found'
 			? [404, m.not_found_title({}, { locale }), m.not_found_text({}, { locale })]
@@ -46,6 +63,7 @@ const handleStore: Handle = async ({ event, resolve }) => {
 
 	const store = await findStore(event.url.hostname, PLATFORM_DOMAIN);
 	if (!store) return plainPage(event, 'not-found');
+	storeLocales.set(event.request, store.defaultLocale);
 	if (store.status === 'suspended') return plainPage(event, 'closed');
 
 	if (store.primaryHostname && store.primaryHostname !== normalizeHostname(event.url.hostname)) {
@@ -64,8 +82,8 @@ const handleStore: Handle = async ({ event, resolve }) => {
 	return resolve(event);
 };
 
-const handleParaglide: Handle = ({ event, resolve }) =>
-	paraglideMiddleware(event.request, ({ request, locale }) => {
+const handleParaglide: Handle = async ({ event, resolve }) => {
+	const response = await paraglideMiddleware(event.request, ({ request, locale }) => {
 		return resolve(
 			{ ...event, request },
 			{
@@ -73,8 +91,13 @@ const handleParaglide: Handle = ({ event, resolve }) =>
 					html
 						.replace('%paraglide.lang%', locale)
 						.replace('%paraglide.dir%', getTextDirection(locale))
+						.replace('%app.default-locale%', storeLocales.get(event.request) ?? baseLocale)
 			}
 		);
 	});
+	// The language depends on the cookie.
+	response.headers.append('vary', 'Cookie');
+	return response;
+};
 
 export const handle = sequence(handleStore, handleParaglide);

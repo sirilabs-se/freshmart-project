@@ -22,7 +22,7 @@ The brackets say what catches a mistake. `npm run verify` runs all the automated
 
 ## Replaceable design
 - Business rules, validation, permissions and database access MUST NOT be in `.svelte` files. [review]
-- Load functions and form actions MUST return plain data: no CSS classes, colours or icon names. [review]
+- Load functions and form actions MUST return plain data: no CSS classes, colours or icon names. The only exception is a store's two stored colours, which are the store's data. [review]
 - Colours, fonts, corner radii and shadows MUST come from the tokens in `src/lib/ui/theme.css`; the only exception is `src/lib/domain/brand-colours.ts`. No store name or logo is written in a component. [lint, review]
 - Component props SHOULD be named by meaning: `variant="danger"`, not `color="red"`.
 

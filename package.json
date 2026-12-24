@@ -19,7 +19,7 @@
 		"lint": "prettier --check . && eslint .",
 		"format": "prettier --write .",
 		"verify": "npm run check && npm run lint && npm run lint:architecture && npm run test",
-		"messages": "paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide --silent",
+		"messages": "paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide --strategy custom-store baseLocale --silent",
 		"db:setup": "docker compose up -d --wait && node --env-file-if-exists=.env scripts/db/setup.ts && npm run db:migrate",
 		"db:generate": "drizzle-kit generate",
 		"db:migrate": "node --env-file-if-exists=.env scripts/db/migrate.ts",
@@ -60,6 +60,7 @@
 	},
 	"dependencies": {
 		"drizzle-orm": "^0.45.4",
-		"pg": "^8.23.1"
+		"pg": "^8.23.1",
+		"zod": "^4.6.7"
 	}
 }
