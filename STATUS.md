@@ -2,9 +2,11 @@
 
 Updated in the last pull request of each milestone, or when a decision is made. Task progress is in GitHub Issues.
 
-**Done:** milestone 0, Foundation (0.1 to 0.4): the project, the local database and its roles, tests and CI, and the design system with `/dev/components`.
+**Done:**
+- Milestone 0, Foundation (0.1 to 0.4): the project, the local database and its roles, tests and CI, and the design system with `/dev/components`.
+- Milestone 1, Stores (1.1 to 1.3): the store tables with row-level security and `withTenant()`, the store found from the hostname with platform admin on its own hostname, and two sample stores (`npm run db:sample`).
 
-**Now:** milestone 1, Stores. Next task: 1.1 Tenant tables.
+**Now:** milestone 2, Catalogue. Next task: 2.1 Rules.
 
 **Waiting for a decision**
 

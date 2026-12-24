@@ -1,0 +1,155 @@
+// npm run db:sample: two sample stores, safe to run again, and other stores left alone.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { sql } from 'drizzle-orm';
+import type pg from 'pg';
+import { createWithTenant } from '#lib/server/db/tenant.ts';
+import { appPool, platformPool } from '../../tests/db/connections.ts';
+import { testEnv } from '../../tests/db/env.ts';
+import { addStore, type TestStore } from '../../tests/db/stores.ts';
+import { addSampleStores } from './sample.ts';
+import { sampleStores } from './sample-data/stores.ts';
+
+const platformUrl = testEnv.DATABASE_PLATFORM_URL!;
+const slugs = sampleStores.map((s) => s.slug);
+
+let platform: pg.Pool;
+let app: pg.Pool;
+let other: TestStore;
+
+beforeAll(async () => {
+	platform = platformPool();
+	app = appPool();
+	other = await addStore(platform, 'other');
+});
+afterAll(async () => {
+	await Promise.all([platform.end(), app.end()]);
+});
+
+type Row = Record<string, string | number | boolean | null>;
+
+/** Everything the command writes for the sample stores, read as fm_platform. */
+async function sampleRows() {
+	const q = async (text: string) => (await platform.query<Row>(text, [slugs])).rows;
+	return {
+		tenants: await q('select * from tenants where slug = any($1) order by slug'),
+		settings: await q(
+			'select s.* from tenant_settings s join tenants t on t.id = s.tenant_id where t.slug = any($1) order by t.slug'
+		),
+		branches: await q(
+			'select b.* from branches b join tenants t on t.id = b.tenant_id where t.slug = any($1) order by t.slug'
+		),
+		areas: await q(
+			`select t.slug, a.id, a.branch_id, a.postcode_prefix from delivery_areas a
+			join tenants t on t.id = a.tenant_id where t.slug = any($1) order by t.slug, a.postcode_prefix`
+		)
+	};
+}
+
+/** Every row of one store, in every table, read as fm_platform. */
+async function rowsOfStore(tenantId: string) {
+	const rows: Record<string, Row[]> = {};
+	for (const table of [
+		'tenants',
+		'tenant_domains',
+		'tenant_settings',
+		'branches',
+		'delivery_areas'
+	]) {
+		const column = table === 'tenants' ? 'id' : 'tenant_id';
+		rows[table] = (
+			await platform.query<Row>(`select * from ${table} where ${column} = $1 order by 1`, [
+				tenantId
+			])
+		).rows;
+	}
+	return rows;
+}
+
+describe('db:sample', () => {
+	it('run twice, still gives two stores with one branch each, the same ids and no double areas', async () => {
+		await addSampleStores(platformUrl);
+		const first = await sampleRows();
+		await addSampleStores(platformUrl);
+		const second = await sampleRows();
+
+		expect(second).toEqual(first);
+		expect(second.tenants.map((t) => t.slug)).toEqual(['akes-livs', 'freshmart']);
+		expect(second.branches.map((b) => b.is_default)).toEqual([true, true]);
+		expect(second.areas.map((a) => `${a.slug} ${a.postcode_prefix}`)).toEqual([
+			'akes-livs 753',
+			'akes-livs 754',
+			'akes-livs 75591',
+			'freshmart 11',
+			'freshmart 12'
+		]);
+	});
+
+	it('puts the sample values back and opens the store, but keeps next_order_number', async () => {
+		await addSampleStores(platformUrl);
+		const before = await sampleRows();
+		const id = String(before.tenants.find((t) => t.slug === 'freshmart')?.id);
+
+		await platform.query(
+			"update tenants set name = 'Changed', status = 'suspended' where id = $1",
+			[id]
+		);
+		await platform.query(
+			`update tenant_settings set tagline = 'Changed', brand_color = '#000000', default_locale = 'sv',
+				org_number = null, next_order_number = 1237 where tenant_id = $1`,
+			[id]
+		);
+		await platform.query(
+			"update branches set delivery_fee_ore = 1, delivery_text = 'Changed' where tenant_id = $1",
+			[id]
+		);
+		await platform.query(
+			"delete from delivery_areas where tenant_id = $1 and postcode_prefix = '12'",
+			[id]
+		);
+
+		await addSampleStores(platformUrl);
+		const after = await sampleRows();
+		const settings = (rows: typeof after) => rows.settings.find((s) => s.tenant_id === id)!;
+
+		expect(after.tenants).toEqual(before.tenants);
+		expect(after.tenants.find((t) => t.id === id)?.status).toBe('active');
+		expect(after.branches).toEqual(before.branches);
+		expect(after.areas.filter((a) => a.slug === 'freshmart').map((a) => a.postcode_prefix)).toEqual(
+			['11', '12']
+		);
+		expect({ ...settings(after), next_order_number: 0 }).toEqual({
+			...settings(before),
+			next_order_number: 0
+		});
+		expect(settings(after).next_order_number).toBe(1237);
+	});
+
+	it('leaves another store alone', async () => {
+		const before = await rowsOfStore(other.tenantId);
+		await addSampleStores(platformUrl);
+		expect(await rowsOfStore(other.tenantId)).toEqual(before);
+	});
+
+	it('gives each sample store, as fm_app, only its own settings, branch and delivery areas', async () => {
+		const stores = await addSampleStores(platformUrl);
+		const withTenant = createWithTenant(app);
+		for (const store of stores) {
+			const sample = sampleStores.find((s) => s.slug === store.slug)!;
+			const seen = await withTenant(store.tenantId, async (tx) => {
+				const rows = async (table: string) =>
+					(await tx.execute<{ tenant_id: string }>(sql`select * from ${sql.identifier(table)}`))
+						.rows;
+				return {
+					settings: await rows('tenant_settings'),
+					branches: await rows('branches'),
+					areas: await rows('delivery_areas')
+				};
+			});
+			expect(seen.settings, store.slug).toHaveLength(1);
+			expect(seen.branches, store.slug).toHaveLength(1);
+			expect(seen.areas, store.slug).toHaveLength(sample.postcodePrefixes.length);
+			for (const row of [...seen.settings, ...seen.branches, ...seen.areas])
+				expect(row.tenant_id, store.slug).toBe(store.tenantId);
+		}
+	});
+});

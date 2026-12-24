@@ -14,12 +14,15 @@ You need Node 26 (see `.nvmrc`; with nvm, run `nvm use`) and Docker with Compose
 npm install        # also turns on the commit hook
 cp .env.example .env
 npm run db:setup   # starts PostgreSQL, creates the roles and the database, runs the migrations
-npm run dev        # the components are at http://localhost:5173/dev/components
+npm run db:sample  # adds the two sample stores
+npm run dev
 ```
 
-The hostname decides the store: a store is at `http://<slug>.localhost:5173`, platform admin at `http://admin.localhost:5173`, and `localhost` itself shows only "page not found". Browsers send every `*.localhost` address to your own machine. The local database has no stores until the sample stores come (task 1.3).
+Then open the sample stores at http://freshmart.localhost:5173 and http://akes-livs.localhost:5173. The hostname decides the store: a store is at `http://<slug>.localhost:5173`, platform admin at `http://admin.localhost:5173`, and `localhost` itself shows only "page not found". Browsers send every `*.localhost` address to your own machine. The components are at `/dev/components` on any of these.
 
-`npm run db:reset` deletes the local database and sets it up again.
+`npm run db:sample` can run again at any time: it puts the sample stores' values back and leaves everything else alone. `npm run db:setup` does not run it, so it never overwrites what you changed by hand.
+
+`npm run db:reset` deletes the local database and sets it up again, with the sample stores.
 
 To run the built app:
 

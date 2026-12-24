@@ -1,0 +1,93 @@
+// The two sample stores for development. Nothing here belongs to a real person or company:
+// emails and links end in .example, phone numbers are from the range PTS keeps for fiction
+// (08-465 004 00 to 08-465 004 99), and the organisation number is plainly made up.
+// Amounts are in öre.
+
+export type SampleStore = {
+	slug: string;
+	name: string;
+	settings: {
+		tagline: string;
+		defaultLocale: 'sv' | 'en';
+		brandColor: string | null;
+		accentColor: string | null;
+		orderPrefix: string;
+		legalName: string;
+		orgNumber: string | null;
+		contactEmail: string;
+		contactPhone: string;
+		contactAddress: string;
+		facebookUrl: string | null;
+		instagramUrl: string | null;
+		xUrl: string | null;
+	};
+	branch: {
+		name: string;
+		deliveryFeeOre: number;
+		freeDeliveryFromOre: number | null;
+		deliveryText: string;
+		openingHours: string;
+	};
+	postcodePrefixes: string[];
+};
+
+export const sampleStores: SampleStore[] = [
+	{
+		slug: 'freshmart',
+		name: 'FreshMart',
+		settings: {
+			tagline: 'Fresh • Organic • Local',
+			defaultLocale: 'en',
+			// Empty: the template's own colours.
+			brandColor: null,
+			accentColor: null,
+			orderPrefix: 'FM',
+			legalName: 'FreshMart Sample AB',
+			orgNumber: '000000-0000',
+			contactEmail: 'hello@freshmart.example',
+			contactPhone: '+46846500400',
+			contactAddress: 'Exempelgatan 1, 111 22 Stockholm',
+			facebookUrl: 'https://facebook.example/freshmart',
+			instagramUrl: 'https://instagram.example/freshmart',
+			xUrl: 'https://x.example/freshmart'
+		},
+		branch: {
+			name: 'FreshMart Stockholm',
+			deliveryFeeOre: 4900,
+			// docs/design/assets/store.js: FREE_DELIVERY_FROM = 500 SEK.
+			freeDeliveryFromOre: 50000,
+			deliveryText: 'We deliver every day between 07:00 and 22:00.',
+			openingHours: 'Every day 07:00–22:00'
+		},
+		postcodePrefixes: ['11', '12']
+	},
+	{
+		slug: 'akes-livs',
+		name: 'Åkes Livs',
+		settings: {
+			tagline: 'Mat från gårdar nära dig',
+			defaultLocale: 'sv',
+			brandColor: '#7a2e1f',
+			accentColor: '#1f4e7a',
+			orderPrefix: 'AL',
+			legalName: 'Åkes Livs Exempel HB',
+			// Empty on purpose, so later pages are tested without them.
+			orgNumber: null,
+			contactEmail: 'kontakt@akes-livs.example',
+			contactPhone: '+46846500401',
+			contactAddress: 'Exempelvägen 2, 753 20 Uppsala',
+			facebookUrl: null,
+			instagramUrl: null,
+			xUrl: null
+		},
+		branch: {
+			name: 'Åkes Livs Uppsala',
+			deliveryFeeOre: 3900,
+			// Empty: delivery is never free.
+			freeDeliveryFromOre: null,
+			deliveryText: 'Vi kör ut tisdag till lördag mellan 16 och 20.',
+			openingHours: 'Måndag–fredag 8–20, lördag–söndag 9–18'
+		},
+		postcodePrefixes: ['753', '754', '75591']
+	}
+];
