@@ -9,4 +9,4 @@
 	<title>{m.home_title()} | {data.shop.name}</title>
 </svelte:head>
 
-<data.template.Home shop={data.shop} content={data.content} />
+<data.template.Home shop={data.shop} content={data.content} accountDeleted={data.accountDeleted} />

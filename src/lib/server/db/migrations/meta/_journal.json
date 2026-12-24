@@ -50,6 +50,13 @@
       "when": 1798135697293,
       "tag": "0006_sign-in",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798141804156,
+      "tag": "0007_addresses",
+      "breakpoints": true
     }
   ]
 }

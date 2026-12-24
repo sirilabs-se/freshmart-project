@@ -1,11 +1,17 @@
 <script lang="ts">
+	import { afterNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { m } from '#lib/paraglide/messages.js';
 	import Icon from '#lib/ui/Icon.svelte';
+	import { accountLinks } from './account-links.ts';
 	import type { Account } from '../types.ts';
 
 	let { account }: { account: Account | null } = $props();
+
+	let menu = $state<HTMLDivElement>();
+	// A link in the menu changes the page without loading it, so the menu would stay open.
+	afterNavigate(() => menu?.hidePopover());
 
 	// Back to this page afterwards. The server only follows a path on this site.
 	const signIn = $derived(
@@ -25,14 +31,29 @@
 		<Icon name="down" class="hidden size-4 lg:block" />
 	</button>
 	<div
+		bind:this={menu}
 		id="account"
 		popover
 		class="account-menu inset-auto m-0 w-64 max-w-[calc(100vw-2rem)] rounded-card border border-line bg-white p-2 text-ink shadow-float open:animate-enter"
 	>
 		<p class="border-b border-line px-3 pt-2 pb-3 text-sm wrap-anywhere text-muted">
-			{account.email}
+			{account.name ?? account.email}
 		</p>
-		<form method="POST" action={resolve('/(shop)/logout')} class="pt-2">
+		<ul class="pt-2">
+			{#each accountLinks() as link (link.href)}
+				<li>
+					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- made with resolve() -->
+					<a
+						href={link.href}
+						class="flex min-h-11 items-center rounded-control px-3 transition-colors hover:bg-brand-50"
+						aria-current={page.route.id === link.route ? 'page' : undefined}
+					>
+						{link.label}
+					</a>
+				</li>
+			{/each}
+		</ul>
+		<form method="POST" action={resolve('/(shop)/logout')}>
 			<button
 				type="submit"
 				class="flex min-h-11 w-full items-center rounded-control px-3 text-left font-semibold text-brand-800 transition-colors hover:bg-brand-50"

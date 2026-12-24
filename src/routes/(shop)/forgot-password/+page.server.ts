@@ -6,9 +6,11 @@ import { rememberSentTo, sentTo } from '#lib/server/sent-to.ts';
 import { minutesUntil, visitOf } from '#lib/server/visit.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-/** The form, or "check your email" right after it was sent. */
-export const load: PageServerLoad = ({ locals, url, cookies }) => {
-	if (locals.account) redirect(303, '/');
+/**
+ * The form, or "check your email" right after it was sent. Also for someone signed in, who may
+ * have forgotten the password that the profile asks for.
+ */
+export const load: PageServerLoad = ({ url, cookies }) => {
 	const email = url.searchParams.has('sent') ? sentTo(cookies) : null;
 	return { authPage: 'forgot-password' as const, sentTo: email };
 };

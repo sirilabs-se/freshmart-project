@@ -1,7 +1,7 @@
 // What the sign-in forms share: the texts for problems, and how a form is sent with JavaScript.
 import { tick } from 'svelte';
 import type { SubmitFunction } from '$app/forms';
-import type { Field, Problems } from '#lib/domain/account.ts';
+import { maxLengths, type Field, type Problems } from '#lib/domain/account.ts';
 import { m } from '#lib/paraglide/messages.js';
 import type { AccountForm } from '../types.ts';
 
@@ -10,18 +10,40 @@ export function fieldText(data: FormData, name: Field) {
 	return typeof value === 'string' ? value : '';
 }
 
+/** What to say about an empty field, other than a password. */
+const empty: Partial<Record<Field, () => string>> = {
+	email: () => m.email_empty(),
+	confirmPassword: () => m.confirm_empty(),
+	current: () => m.current_empty(),
+	firstName: () => m.first_name_empty(),
+	lastName: () => m.last_name_empty(),
+	phone: () => m.phone_empty(),
+	label: () => m.address_label_empty(),
+	street: () => m.street_empty(),
+	postcode: () => m.postcode_empty(),
+	city: () => m.city_empty()
+};
+
 export function fieldError(problems: Problems, field: Field, newPassword = false) {
 	switch (problems[field]) {
 		case 'empty':
-			if (field === 'email') return m.email_empty();
-			if (field === 'confirmPassword') return m.confirm_empty();
-			return newPassword ? m.password_new_empty() : m.password_empty();
+			return empty[field]?.() ?? (newPassword ? m.password_new_empty() : m.password_empty());
 		case 'invalid':
-			return m.email_invalid();
+			if (field === 'phone') return m.phone_invalid();
+			if (field === 'postcode') return m.postcode_invalid();
+			if (field === 'email') return m.email_invalid();
+			return m.text_invalid();
+		case 'wrong':
+			return m.current_wrong();
 		case 'weak':
 			return m.password_weak();
 		case 'too-long':
-			return m.password_too_long();
+			if (field === 'password' || field === 'current' || field === 'deletePassword') {
+				return m.password_too_long();
+			}
+			return m.text_too_long({
+				max: maxLengths[field as keyof typeof maxLengths]
+			});
 		case 'mismatch':
 			return m.confirm_mismatch();
 		case 'unaccepted':
@@ -32,7 +54,7 @@ export function fieldError(problems: Problems, field: Field, newPassword = false
 }
 
 /** The message above the form, for what is not about one field. */
-export function formError(form: AccountForm | null) {
+export function formError(form: (Pick<AccountForm, 'minutes'> & { problem?: string }) | null) {
 	if (form?.problem === 'wrong') return m.wrong_sign_in();
 	if (form?.problem === 'unconfirmed') return m.unconfirmed();
 	if (form?.problem === 'too-many') return m.too_many({ minutes: form.minutes ?? 1 });

@@ -73,7 +73,7 @@ The app role may only read `tenants`, `tenant_domains` and `vat_rates`, may read
 | `accounts` | `email`, `password_hash` (null until an invite is accepted), `role` (`customer`, `staff`, `owner`), `first_name`, `last_name`, `phone`, `email_verified_at`, `last_active_at` (updated by any signed-in visit, at most once a day), `created_at` (moved forward when an unconfirmed account registers again). Unique `(tenant_id, email)` |
 | `sessions` | `account_id`, `token_hash`, `remembered` (extended while used), `expires_at` |
 | `account_tokens` | `account_id`, `purpose` (`verify_email`, `reset_password`, `invite`), `invite_role`, `token_hash`, `expires_at`, `used_at` |
-| `addresses` | `account_id`, `label`, `street`, `details`, `postcode`, `city`, `is_default` (one per account) |
+| `addresses` | `account_id`, `label`, `street`, `details` (may be empty), `postcode` (five digits), `city`, `is_default` (exactly one while the account has addresses; an index allows no second). At most 20 per account. The oldest address takes over when the default is deleted |
 | `lists`, `list_items` | `account_id`, `name`; `product_id` unique per list |
 | `saved_products` | `account_id`, `product_id` |
 

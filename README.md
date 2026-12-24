@@ -33,6 +33,8 @@ To try registration:
 2. Open `/dev/messages` (the message can take about 5 seconds) and follow the link.
 3. Enter your password. You are now signed in.
 
+The sample customers have a name, a phone number and two addresses; see them under "Account" in the header.
+
 For a forgotten password, follow "Forgot password?" on `/login`; the link is at `/dev/messages` too.
 
 After 3 emails to one address, or 10 from your machine, within an hour, nothing more is sent. That is the rate limit, not a fault.

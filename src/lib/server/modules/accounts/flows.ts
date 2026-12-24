@@ -338,6 +338,100 @@ export function createFlows(withTenant: WithTenant) {
 		return { status: 'ok', accountId: link.accountId };
 	}
 
+	/** The signed-in account, or nothing if it is gone. */
+	async function accountById(storeId: string, accountId: string) {
+		const [account] = await withTenant(storeId, (tx) =>
+			tx
+				.select({ email: accounts.email, passwordHash: accounts.passwordHash })
+				.from(accounts)
+				.where(eq(accounts.id, accountId))
+		);
+		return account;
+	}
+
+	/**
+	 * Checks the password of someone who is signed in, within the limits of signing in. Gives the
+	 * hash it was checked against.
+	 */
+	async function checkPassword(
+		visit: Visit,
+		accountId: string,
+		password: string
+	): Promise<{ status: 'ok'; passwordHash: string } | { status: 'wrong' } | TooMany> {
+		const { storeId, now } = visit;
+		const account = await accountById(storeId, accountId);
+		if (!account?.passwordHash) return { status: 'wrong' };
+		const hits = passwordHits(visit, account.email);
+		const retryAt = await take(withTenant, storeId, hits, now);
+		if (retryAt) return tooMany(retryAt);
+		if (!(await passwordMatches(account.passwordHash, password))) return { status: 'wrong' };
+		await refund(withTenant, storeId, hits);
+		return { status: 'ok', passwordHash: account.passwordHash };
+	}
+
+	/** True if the account still has this password; it is then locked until the end. */
+	async function lockIfUnchanged(tx: TenantTx, accountId: string, passwordHash: string) {
+		const [account] = await tx
+			.select({ role: accounts.role })
+			.from(accounts)
+			.where(and(eq(accounts.id, accountId), eq(accounts.passwordHash, passwordHash)))
+			.for('update');
+		return account;
+	}
+
+	/** A new password for someone signed in. The session `keep` stays; all others end. */
+	async function changePassword(
+		visit: Visit,
+		input: { accountId: string; current: string; password: string },
+		keep: string
+	): Promise<{ status: 'ok' | 'wrong' } | TooMany> {
+		const checked = await checkPassword(visit, input.accountId, input.current);
+		if (checked.status !== 'ok') return checked;
+		const passwordHash = await hashPassword(input.password);
+
+		return withTenant(visit.storeId, async (tx) => {
+			if (!(await lockIfUnchanged(tx, input.accountId, checked.passwordHash))) {
+				return { status: 'wrong' as const };
+			}
+			await tx.update(accounts).set({ passwordHash }).where(eq(accounts.id, input.accountId));
+			await tx
+				.delete(sessions)
+				.where(
+					and(eq(sessions.accountId, input.accountId), ne(sessions.tokenHash, hashToken(keep)))
+				);
+			await tx
+				.delete(accountTokens)
+				.where(
+					and(
+						eq(accountTokens.accountId, input.accountId),
+						eq(accountTokens.purpose, 'reset_password')
+					)
+				);
+			return { status: 'ok' as const };
+		});
+	}
+
+	/**
+	 * Deletes a customer's account; its sessions, links and addresses go with it. `staff`: the
+	 * account has another role, which an owner removes first.
+	 */
+	async function deleteAccount(
+		visit: Visit,
+		input: { accountId: string; password: string }
+	): Promise<{ status: 'ok' | 'wrong' | 'staff' } | TooMany> {
+		const checked = await checkPassword(visit, input.accountId, input.password);
+		if (checked.status !== 'ok') return checked;
+
+		return withTenant(visit.storeId, async (tx) => {
+			const account = await lockIfUnchanged(tx, input.accountId, checked.passwordHash);
+			if (!account) return { status: 'wrong' as const };
+			// Read here, locked: the role may have changed since the page was shown.
+			if (account.role !== 'customer') return { status: 'staff' as const };
+			await tx.delete(accounts).where(eq(accounts.id, input.accountId));
+			return { status: 'ok' as const };
+		});
+	}
+
 	const linkWorks = async (storeId: string, token: string, now: Date) =>
 		!!(await findLink(storeId, 'verify_email', token, now));
 	const resetLinkWorks = async (storeId: string, token: string, now: Date) =>
@@ -355,6 +449,8 @@ export function createFlows(withTenant: WithTenant) {
 		confirm,
 		resetPassword,
 		linkWorks,
-		resetLinkWorks
+		resetLinkWorks,
+		changePassword,
+		deleteAccount
 	};
 }
