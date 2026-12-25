@@ -17,16 +17,22 @@
 		onundo: () => void;
 		oncancelorder: () => void;
 		onsaved: () => void;
-		onoffline: () => void;
+		/** A new try to save: an earlier error is old. */
+		ontry: () => void;
+		/** The page now says why nothing was saved. */
+		onrefused: () => void;
 	};
 
-	let { count, nothingLeft, fields, onundo, oncancelorder, onsaved, onoffline }: Props = $props();
+	let { count, nothingLeft, fields, onundo, oncancelorder, onsaved, ontry, onrefused }: Props =
+		$props();
 
 	let review = $state<Review>();
 	let asking = $state(false);
 	let empty = $state(false);
 	let saving = $state(false);
 	let failed = $state(false);
+	/** The question could not be fetched: said in the bar, where the person is. */
+	let offline = $state(false);
 	let bar = $state<HTMLDivElement>();
 
 	/** Sends the fields by hand, so that without a connection the changes stay. */
@@ -47,6 +53,8 @@
 
 	export async function ask() {
 		if (saving) return;
+		offline = false;
+		ontry();
 		// With nothing left, the order is cancelled instead.
 		if (nothingLeft) return void (empty = true);
 		saving = true;
@@ -57,9 +65,12 @@
 				failed = false;
 				asking = true;
 			} else if (result.type === 'error') await invalidateAll();
-			else await applyAction(result);
+			else {
+				await applyAction(result);
+				onrefused();
+			}
 		} catch {
-			onoffline();
+			offline = true;
 		} finally {
 			saving = false;
 		}
@@ -75,11 +86,17 @@
 			if (result.type === 'success' || result.type === 'error') await invalidateAll();
 			if (result.type !== 'error') await applyAction(result);
 			if (result.type === 'success') onsaved();
+			else if (result.type === 'failure') onrefused();
 		} catch {
 			failed = true;
 		} finally {
 			saving = false;
 		}
+	}
+
+	function undo() {
+		offline = false;
+		onundo();
 	}
 
 	function cancelInstead() {
@@ -98,10 +115,13 @@
 			{count === 1 ? m.admin_unsaved_one() : m.admin_unsaved_other({ count })}
 		</p>
 		<div class="flex flex-wrap gap-2">
-			<Button variant="secondary" onclick={onundo}>{m.admin_undo()}</Button>
+			<Button variant="secondary" onclick={undo}>{m.admin_undo()}</Button>
 			<button type="button" data-save class="btn btn-primary" onclick={ask}>
 				{m.admin_save_quantities()}
 			</button>
+		</div>
+		<div role="alert" class="w-full empty:hidden">
+			{#if offline}<p class="error">{m.admin_save_failed()}</p>{/if}
 		</div>
 	</div>
 {/if}

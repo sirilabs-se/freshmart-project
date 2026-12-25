@@ -211,6 +211,18 @@
 		await keepFocus();
 	}
 
+	/** The slip shows what is saved: with changes waiting it would be wrong. */
+	function print(event: MouseEvent) {
+		if (!changed.length) return;
+		event.preventDefault();
+		saveFirst();
+	}
+
+	function saveFirst() {
+		toasts.show(m.admin_save_first(), 'problem');
+		quantities?.focus();
+	}
+
 	const send: SubmitFunction = ({ cancel, action }) => {
 		// Enter in the form asks about the quantities, as the bar's button does.
 		if (action.search === '?/review') {
@@ -220,8 +232,7 @@
 		}
 		if (changed.length) {
 			cancel();
-			toasts.show(m.admin_save_first(), 'problem');
-			quantities?.focus();
+			saveFirst();
 			return;
 		}
 		if (saving) return cancel();
@@ -354,7 +365,7 @@
 			{:else if order.status === 'out_for_delivery'}
 				<Button href={resolve('/admin/deliveries')}>{m.admin_deliver_and_pay()}</Button>
 			{/if}
-			<Button variant="secondary" href="{self}/slip">
+			<Button variant="secondary" href="{self}/slip" onclick={print}>
 				<Icon name="print" class="size-5" />{m.admin_print_slip()}
 			</Button>
 			{#if canCancel}
@@ -509,7 +520,8 @@
 				onundo={undo}
 				oncancelorder={() => cancelOrder?.askWith('out_of_stock')}
 				onsaved={saved}
-				onoffline={() => (offline = true)}
+				ontry={() => (offline = false)}
+				onrefused={keepFocus}
 			/>
 		</section>
 

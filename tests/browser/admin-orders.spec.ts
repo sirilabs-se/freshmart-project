@@ -570,6 +570,8 @@ test('quantities are lowered, asked about and saved, and the customer sees them'
 test('with nothing left, the page offers to cancel the order as out of stock', async ({ page }) => {
 	const order = await placed();
 	await signInStaff(page);
+	const errors: Error[] = [];
+	page.on('pageerror', (error) => errors.push(error));
 	await page.goto(at(host, `/admin/orders/${order.number}`));
 	await ready(page);
 	await oneLess(page, 'Oat milk').click();
@@ -584,6 +586,9 @@ test('with nothing left, the page offers to cancel the order as out of stock', a
 	await expect(page.getByRole('main')).not.toContainText(/\d changes? (is|are) not saved/);
 	await expect(page.getByRole('group', { name: 'Quantity of Oat milk' })).toHaveCount(0);
 	expect(await quantitiesOf(order.id)).toEqual([2]);
+	// What followed the closed dialog has had time to fail.
+	await page.waitForTimeout(500);
+	expect(errors).toEqual([]);
 });
 
 test('lowering on an order that someone else changed saves nothing', async ({ page }) => {
@@ -598,7 +603,63 @@ test('lowering on an order that someone else changed saves nothing', async ({ pa
 	);
 	await button(page, 'Save quantities').click();
 	await expect(page.getByRole('alert').first()).toContainText('changed by the customer');
+	await expect(page.getByRole('link', { name: 'Reload' })).toBeFocused();
 	expect(await quantitiesOf(order.id)).toEqual([3, 1]);
+});
+
+test('a change by someone else while the question is open leads to "Reload"', async ({ page }) => {
+	const order = await twoProducts();
+	await signInStaff(page);
+	await page.goto(at(host, `/admin/orders/${order.number}`));
+	await ready(page);
+	await oneLess(page, 'Oat milk').click();
+	await button(page, 'Save quantities').click();
+	const dialog = page.getByRole('dialog', { name: 'Save the new quantities?' });
+	await expect(dialog).toBeVisible();
+	await platform.query(
+		`insert into order_events (tenant_id, order_id, type, created_at) values ($1, $2, 'cancelled', now())`,
+		[store.tenantId, order.id]
+	);
+	await dialog.getByRole('button', { name: 'Save quantities' }).click();
+	await expect(dialog).toBeHidden();
+	await expect(page.getByRole('link', { name: 'Reload' })).toBeFocused();
+	expect(await quantitiesOf(order.id)).toEqual([3, 1]);
+});
+
+test('the packing slip is not opened with changes that are not saved', async ({ page }) => {
+	const order = await twoProducts();
+	await signInStaff(page);
+	await page.goto(at(host, `/admin/orders/${order.number}`));
+	await ready(page);
+	await oneLess(page, 'Oat milk').click();
+	await page.getByRole('link', { name: 'Print packing slip' }).click();
+	await expect(page.getByRole('status').filter({ hasText: 'Save or undo' }).first()).toBeAttached();
+	await expect(button(page, 'Save quantities')).toBeFocused();
+	await expect(page).toHaveURL(at(host, `/admin/orders/${order.number}`));
+	await expect(page.getByRole('main')).toContainText('1 change is not saved');
+});
+
+test('on a phone a lost connection is told in the bar, until a new try', async ({ page }) => {
+	const order = await twoProducts();
+	await signInStaff(page);
+	await page.setViewportSize({ width: 360, height: 640 });
+	await page.goto(at(host, `/admin/orders/${order.number}`));
+	await ready(page);
+	await oneLess(page, 'Rye bread').click();
+	await page.context().setOffline(true);
+	await button(page, 'Save quantities').click();
+	const failed = page.getByText('Could not save');
+	await expect(failed).toBeInViewport({ ratio: 1 });
+	await expect(failed).toHaveCount(1);
+
+	await page.context().setOffline(false);
+	await button(page, 'Save quantities').click();
+	const dialog = page.getByRole('dialog', { name: 'Save the new quantities?' });
+	await expect(dialog).toBeVisible();
+	await expect(failed).toHaveCount(0);
+	await dialog.getByRole('button', { name: 'Save quantities' }).click();
+	await expect(history(page).first()).toContainText('changed quantities');
+	await expect(failed).toHaveCount(0);
 });
 
 test('lowering works without JavaScript, with a question on a page of its own', async ({
