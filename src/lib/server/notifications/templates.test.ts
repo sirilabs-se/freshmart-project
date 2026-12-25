@@ -49,3 +49,66 @@ describe('render', () => {
 		expect(() => render('nothing', payload, 'en', store)).toThrow('Unknown template');
 	});
 });
+
+describe('the order email', () => {
+	const order = {
+		link: 'https://shop.example/o/token',
+		returnsLink: 'https://shop.example/returns',
+		number: 'FM000001',
+		items: [{ name: 'Apples <i>', sizeText: '1 kg', quantity: 2, totalOre: 4000 }],
+		subtotalOre: 4000,
+		discountOre: 400,
+		promoCode: 'SAVE10',
+		deliveryOre: 4900,
+		totalOre: 8500,
+		vatLines: [{ percent: 6, amountOre: 3600, vatOre: 204 }],
+		name: 'Test Testsson',
+		street: 'Testgatan 1',
+		details: null,
+		postcode: '12345',
+		city: 'Stad',
+		deliveryText: 'We deliver on weekdays.',
+		seller: {
+			legalName: 'Shop AB',
+			orgNumber: '556000-0000',
+			email: 'hello@shop.example',
+			phone: null,
+			address: null
+		}
+	};
+
+	it.each([
+		['sv', ['Totalt: 85,00\u00a0kr', 'varav moms 6 %', 'Organisationsnummer 556000-0000']],
+		['en', ['Total: 85.00\u00a0SEK', 'of which VAT 6%', 'Organisation number 556000-0000']]
+	] as const)('has everything, in %s', (locale, texts) => {
+		const written = render('order-placed', order, locale, store);
+		expect(written.subject).toContain('FM000001');
+		for (const text of [
+			...texts,
+			'https://shop.example/o/token',
+			'https://shop.example/returns',
+			'2 × Apples <i>, 1 kg',
+			'SAVE10',
+			'Testgatan 1',
+			'123 45 Stad',
+			'We deliver on weekdays.',
+			'Shop AB',
+			'hello@shop.example'
+		]) {
+			expect(written.text).toContain(text);
+		}
+		expect(written.html).toContain('Apples &lt;i&gt;');
+	});
+
+	it("takes no note: a customer's own text is never sent from the store", () => {
+		const note = 'See https://elsewhere.example';
+		expect(() => render('order-placed', { ...order, note }, 'en', store)).toThrow();
+	});
+
+	it('leaves out what is empty', () => {
+		const bare = { ...order, returnsLink: null, discountOre: 0, deliveryText: null };
+		const { text } = render('order-placed', bare, 'en', store);
+		expect(text).not.toContain('returns');
+		expect(text).not.toContain('Discount');
+	});
+});

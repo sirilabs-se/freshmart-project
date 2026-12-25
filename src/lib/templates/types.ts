@@ -5,6 +5,8 @@ import type { AllergenCode } from '#lib/domain/allergens.ts';
 import type { ContentSlug } from '#lib/domain/content-pages.ts';
 import type { NetUnit } from '#lib/domain/prices.ts';
 import type { ListOptions, ListQuery } from '#lib/domain/product-list.ts';
+import type { OrderChange, OrderStatus } from '#lib/domain/order.ts';
+import type { VatLine } from '#lib/domain/vat.ts';
 
 export type Shop = {
 	name: string;
@@ -243,7 +245,80 @@ export type ProductList = {
 	products: ProductSummary[];
 };
 
+export type CheckoutValues = {
+	name: string;
+	email: string;
+	phone: string;
+	street: string;
+	details: string;
+	postcode: string;
+	city: string;
+	note: string;
+	/** The id of the chosen saved address. */
+	saved: string;
+};
+
+export type CheckoutPage = {
+	/** One order is made for each. */
+	key: string;
+	current: CartView;
+	initial: CheckoutValues;
+	addresses: Address[];
+	signedIn: boolean;
+	/** Null: no postcode to ask about. */
+	delivers: boolean | null;
+};
+
+/** What the checkout sends back when the order was not placed, with everything typed. */
+export type CheckoutForm = {
+	key: string;
+	values: CheckoutValues;
+	cart: CartView;
+	/** How the cart differs from what was on the page. */
+	changes: OrderChange[];
+	delivers: boolean | null;
+	refusal?:
+		| { reason: 'invalid'; problems: Problems & { key?: 'invalid' } }
+		| { reason: 'too-many'; retryAt: Date }
+		| { reason: 'empty' | 'area' | 'unavailable' | 'changed' };
+};
+
+/** An order, from its own copies. */
+export type Order = {
+	number: string;
+	placedAt: Date;
+	status: OrderStatus;
+	paymentStatus: string;
+	paymentMethod: 'cash' | 'card' | null;
+	name: string;
+	phone: string | null;
+	street: string;
+	details: string | null;
+	postcode: string;
+	city: string;
+	note: string | null;
+	deliveryText: string | null;
+	promoCode: string | null;
+	subtotalOre: number;
+	discountOre: number;
+	deliveryOre: number;
+	totalOre: number;
+	vatLines: VatLine[];
+	items: {
+		name: string;
+		sizeText: string;
+		unitPriceOre: number;
+		/** Less than ordered when staff took some out. */
+		quantity: number;
+		quantityOrdered: number;
+		lineTotalOre: number;
+	}[];
+};
+
 export type Template = {
+	Checkout: Component<{ shop: Shop; page: CheckoutPage; form: CheckoutForm | null }>;
+	/** An order behind its private link. `placed`: it was placed just now. */
+	Order: Component<{ shop: Shop; order: Order; placed: boolean }>;
 	/** The start page. */
 	Home: Component<{ shop: Shop; content: HomeContent; accountDeleted: boolean }>;
 	/** The signed-in customer's details, password and account. */

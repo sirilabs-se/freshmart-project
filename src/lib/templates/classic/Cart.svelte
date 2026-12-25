@@ -9,6 +9,7 @@
 	import CartForm from './CartForm.svelte';
 	import CartLines from './CartLines.svelte';
 	import CartSums from './CartSums.svelte';
+	import CheckoutButton from './CheckoutButton.svelte';
 	import DeliveryProgress from './DeliveryProgress.svelte';
 	import EmptyCart from './EmptyCart.svelte';
 	import PromoCode from './PromoCode.svelte';
@@ -92,6 +93,7 @@
 					<h2 id="summary-title" class="mb-4 text-xl font-bold">{m.cart_summary()}</h2>
 					<CartSums />
 					<PromoCode note={codeNote} />
+					<CheckoutButton class="mt-5" />
 					<p class="mt-4 text-center text-sm text-muted">{m.cart_pay_on_delivery()}</p>
 				</div>
 			</section>

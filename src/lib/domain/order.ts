@@ -49,3 +49,94 @@ export function orderProblems(input: OrderInput): Problems {
 	};
 	return Object.fromEntries(Object.entries(problems).filter(([, problem]) => problem));
 }
+
+/** What the checkout page showed. It is only compared, never used. */
+export type Seen = {
+	items: { productId: string; quantity: number; unitPriceOre: number }[];
+	discountOre: number;
+	deliveryOre: number;
+	totalOre: number;
+};
+
+export type PricedCart = {
+	lines: {
+		productId: string;
+		name: string;
+		quantity: number;
+		/** Null: the product cannot be bought now. */
+		unitPriceOre: number | null;
+	}[];
+	discountOre: number;
+	deliveryOre: number;
+	totalOre: number;
+};
+
+type ProductChange = { productId: string; name: string };
+
+export type OrderChange =
+	| (ProductChange & { kind: 'price' | 'quantity'; before: number; after: number })
+	| (ProductChange & { kind: 'added' | 'gone' })
+	| { kind: 'discount' | 'delivery' | 'total'; before: number; after: number };
+
+/** What a page that shows this cart sends back with its order. */
+export const seenOf = (cart: PricedCart): Seen => ({
+	items: cart.lines.flatMap(({ productId, quantity, unitPriceOre }) =>
+		unitPriceOre === null ? [] : [{ productId, quantity, unitPriceOre }]
+	),
+	discountOre: cart.discountOre,
+	deliveryOre: cart.deliveryOre,
+	totalOre: cart.totalOre
+});
+
+/**
+ * How the cart differs from what the customer saw. A line that cannot be bought is not a change:
+ * it is told apart, by name.
+ */
+export function changesSince(
+	seen: Seen,
+	cart: PricedCart,
+	nameOf: (productId: string) => string
+): OrderChange[] {
+	const changes: OrderChange[] = [];
+	const unseen = new Map(seen.items.map((item) => [item.productId, item]));
+	let blocked = false;
+	for (const { productId, name, quantity, unitPriceOre } of cart.lines) {
+		const about = { productId, name };
+		const before = unseen.get(productId);
+		unseen.delete(productId);
+		if (unitPriceOre === null) blocked = true;
+		else if (!before) changes.push({ ...about, kind: 'added' });
+		else {
+			if (before.unitPriceOre !== unitPriceOre) {
+				changes.push({ ...about, kind: 'price', before: before.unitPriceOre, after: unitPriceOre });
+			}
+			if (before.quantity !== quantity) {
+				changes.push({ ...about, kind: 'quantity', before: before.quantity, after: quantity });
+			}
+		}
+	}
+	for (const productId of unseen.keys()) {
+		changes.push({ kind: 'gone', productId, name: nameOf(productId) });
+	}
+	for (const [kind, field] of [
+		['discount', 'discountOre'],
+		['delivery', 'deliveryOre']
+	] as const) {
+		if (seen[field] !== cart[field]) {
+			changes.push({ kind, before: seen[field], after: cart[field] });
+		}
+	}
+	if (!changes.length && !blocked && seen.totalOre !== cart.totalOre) {
+		changes.push({ kind: 'total', before: seen.totalOre, after: cart.totalOre });
+	}
+	return changes;
+}
+
+export type OrderStatus = 'placed' | 'packed' | 'out_for_delivery' | 'delivered' | 'cancelled';
+
+/** How many of the four steps are finished; null for a cancelled order, which has none. */
+export const finishedSteps = (status: OrderStatus): number | null =>
+	({ placed: 1, packed: 2, out_for_delivery: 3, delivered: 4, cancelled: null })[status];
+
+/** The private link of an order works for this long after the order was placed. */
+export const orderLinkLifeMs = 90 * 24 * 60 * 60_000;

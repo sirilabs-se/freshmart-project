@@ -8,7 +8,14 @@ import {
 	type Problems
 } from '#lib/domain/account.ts';
 import { formatSize } from '#lib/domain/format-product.ts';
-import { normalizedNote, orderProblems, type OrderInput } from '#lib/domain/order.ts';
+import {
+	changesSince,
+	normalizedNote,
+	orderProblems,
+	type OrderChange,
+	type OrderInput,
+	type Seen
+} from '#lib/domain/order.ts';
 import { shopDate } from '#lib/domain/prices.ts';
 import { vatLines, vatPercentOn } from '#lib/domain/vat.ts';
 import { normalizedEmail, uuidOrNull, withEmailCheck } from '#lib/server/account-input.ts';
@@ -17,24 +24,20 @@ import type { Branch } from '#lib/server/modules/tenancy/index.ts';
 import { count, OverLimit } from '#lib/server/rate-limits.ts';
 import { hashToken } from '#lib/server/tokens.ts';
 import * as carts from './cart.ts';
+import { createConfirmation, type ConfirmationNeeds } from './confirmation.ts';
 import type { CartNeeds, Shopper } from './flows.ts';
 import * as orders from './orders.ts';
 import { createCartReader } from './read-cart.ts';
 
-export type OrderNeeds = CartNeeds & {
-	deliversTo: (tx: TenantTx, branchId: string, postcode: string) => Promise<boolean>;
-	nextOrderNumber: (tx: TenantTx) => Promise<string>;
-};
-
-/** What the checkout page showed. It is only compared, never used. */
-export type Seen = {
-	items: { productId: string; quantity: number; unitPriceOre: number }[];
-	discountOre: number;
-	deliveryOre: number;
-	totalOre: number;
-};
+export type OrderNeeds = CartNeeds &
+	ConfirmationNeeds & {
+		deliversTo: (tx: TenantTx, branchId: string, postcode: string) => Promise<boolean>;
+		nextOrderNumber: (tx: TenantTx) => Promise<string>;
+	};
 
 export type NewOrder = OrderInput & {
+	/** Where the store is reached, for the link in the email: `https://shop.example.se`. */
+	origin: string;
 	/** 32 random bytes that the server made for the checkout page (`newToken()`). */
 	key: string;
 	locale: 'sv' | 'en';
@@ -42,11 +45,6 @@ export type NewOrder = OrderInput & {
 };
 
 type ProductChange = { productId: string; name: string };
-
-export type OrderChange =
-	| (ProductChange & { kind: 'price' | 'quantity'; before: number; after: number })
-	| (ProductChange & { kind: 'added' | 'gone' })
-	| { kind: 'discount' | 'delivery' | 'total'; before: number; after: number };
 
 export type Refusal =
 	| { reason: 'invalid'; problems: Problems & { key?: 'invalid' } }
@@ -80,60 +78,10 @@ function invalid(input: NewOrder): Refusal | null {
 	return Object.keys(all).length ? { reason: 'invalid', problems: all } : null;
 }
 
-type Line = {
-	product: { id: string; name: string };
-	quantity: number;
-	unitPriceOre: number | null;
-};
-
-/** How the cart differs from what the customer saw. */
-function changesSince(
-	seen: Seen,
-	lines: Line[],
-	sums: { discountOre: number; deliveryOre: number; totalOre: number },
-	nameOf: (productId: string) => string
-): OrderChange[] {
-	const changes: OrderChange[] = [];
-	const unseen = new Map(seen.items.map((item) => [item.productId, item]));
-	for (const { product, quantity, unitPriceOre } of lines) {
-		const about = { productId: product.id, name: product.name };
-		const before = unseen.get(product.id);
-		unseen.delete(product.id);
-		if (!before) changes.push({ ...about, kind: 'added' });
-		else {
-			if (before.unitPriceOre !== unitPriceOre) {
-				changes.push({
-					...about,
-					kind: 'price',
-					before: before.unitPriceOre,
-					after: unitPriceOre!
-				});
-			}
-			if (before.quantity !== quantity) {
-				changes.push({ ...about, kind: 'quantity', before: before.quantity, after: quantity });
-			}
-		}
-	}
-	for (const productId of unseen.keys()) {
-		changes.push({ kind: 'gone', productId, name: nameOf(productId) });
-	}
-	for (const [kind, field] of [
-		['discount', 'discountOre'],
-		['delivery', 'deliveryOre']
-	] as const) {
-		if (seen[field] !== sums[field]) {
-			changes.push({ kind, before: seen[field], after: sums[field] });
-		}
-	}
-	if (!changes.length && seen.totalOre !== sums.totalOre) {
-		changes.push({ kind: 'total', before: seen.totalOre, after: sums.totalOre });
-	}
-	return changes;
-}
-
 export function createOrderFlows(needs: OrderNeeds) {
 	const { withTenant, defaultBranch, lockAccount, deliversTo, nextOrderNumber } = needs;
 	const { readCart } = createCartReader(needs);
+	const confirm = createConfirmation(needs);
 
 	/** Inside the order's transaction, with the account locked and the guest cart merged. */
 	async function make(
@@ -165,7 +113,10 @@ export function createOrderFlows(needs: OrderNeeds) {
 		const postcode = normalizedPostcode(input.postcode)!;
 		if (!(await deliversTo(tx, branch.id, postcode))) return refuse({ reason: 'area' });
 		const nameOf = (id: string) => cart.products.get(id)?.name ?? '';
-		const changes = changesSince(input.seen, cart.lines, cart.sums, nameOf);
+		const lines = cart.lines.map(({ product, quantity, unitPriceOre }) => {
+			return { productId: product.id, name: product.name, quantity, unitPriceOre };
+		});
+		const changes = changesSince(input.seen, { lines, ...cart.sums }, nameOf);
 		if (changes.length) return refuse({ reason: 'changed', changes });
 
 		// The rates of today: VAT is worked out again when the order is delivered.
@@ -231,7 +182,11 @@ export function createOrderFlows(needs: OrderNeeds) {
 		await count(tx, storeId, limits, now);
 		// Last: it makes the store's other orders wait.
 		const number = await nextOrderNumber(tx);
-		return { ok: true, order: await orders.addOrder(tx, { ...values, number }, items) };
+		const order = await orders.addOrder(tx, { ...values, number }, items);
+		// In the order's transaction: no order without its email, and no email without an order.
+		const { origin, locale } = input;
+		await confirm(tx, order.id, { origin, locale, linkToken: linkTokenOf(input.key) });
+		return { ok: true, order };
 	}
 
 	async function placeOrder(shopper: Shopper, input: NewOrder): Promise<OrderResult> {

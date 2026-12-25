@@ -12,6 +12,7 @@
 	import type { Shop } from '../types.ts';
 	import CartLines from './CartLines.svelte';
 	import CartSums from './CartSums.svelte';
+	import CheckoutButton from './CheckoutButton.svelte';
 	import DeliveryProgress from './DeliveryProgress.svelte';
 	import EmptyCart from './EmptyCart.svelte';
 
@@ -91,7 +92,8 @@
 	{#snippet footer()}
 		{#if opened}
 			<CartSums />
-			<a href={resolve('/(shop)/cart')} class="btn btn-secondary mt-4 w-full">{m.cart_view()}</a>
+			{#if cart.view.lines.length}<CheckoutButton class="mt-4" />{/if}
+			<a href={resolve('/(shop)/cart')} class="btn btn-secondary mt-3 w-full">{m.cart_view()}</a>
 		{/if}
 	{/snippet}
 </Panel>

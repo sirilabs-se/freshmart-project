@@ -1,7 +1,9 @@
 // Every message there is: its name, what it is made from, and how it is written. The finished text
 // is never stored, only the payload.
 import { z } from 'zod';
+import { formatPostcode } from '#lib/domain/account.ts';
 import { storeShades, templateShades } from '#lib/domain/brand-colours.ts';
+import { formatAmount } from '#lib/domain/format-amount.ts';
 import { m } from '#lib/paraglide/messages.js';
 
 /** What a message shows about its store. */
@@ -15,7 +17,13 @@ export type MessageStore = {
 
 export type Rendered = { subject: string; text: string; html: string };
 
-type Content = { subject: string; paragraphs: string[]; link: { label: string; url: string } };
+type Content = {
+	subject: string;
+	paragraphs: string[];
+	link: { label: string; url: string };
+	/** Parts with a heading, after the rest: one line per entry. */
+	sections?: { heading: string; lines: string[] }[];
+};
 
 const webLink = z.url({ protocol: /^https?$/ });
 
@@ -26,7 +34,110 @@ function template<S extends z.ZodType>(
 	return { payload, write };
 }
 
+const ore = z.int().nonnegative();
+const line = z.string().nullable();
+
+const orderPlaced = z.strictObject({
+	link: webLink,
+	returnsLink: webLink.nullable(),
+	number: z.string(),
+	items: z.array(
+		z.strictObject({ name: z.string(), sizeText: z.string(), quantity: ore, totalOre: ore })
+	),
+	subtotalOre: ore,
+	discountOre: ore,
+	promoCode: line,
+	deliveryOre: ore,
+	totalOre: ore,
+	vatLines: z.array(z.strictObject({ percent: ore, amountOre: ore, vatOre: ore })),
+	name: z.string(),
+	street: z.string(),
+	details: line,
+	postcode: z.string(),
+	city: z.string(),
+	deliveryText: line,
+	seller: z.strictObject({
+		legalName: line,
+		orgNumber: line,
+		email: line,
+		phone: line,
+		address: line
+	})
+});
+
+/** Only the parts that are filled in, each on a line of its own. */
+const lines = (...parts: (string | null)[]) =>
+	parts.flatMap((part) => (part ? part.split('\n') : []));
+
+function writeOrder(order: z.output<typeof orderPlaced>, store: string, locale: 'sv' | 'en') {
+	const amount = (value: number) => formatAmount(value, locale);
+	const { number, seller } = order;
+	const sums = lines(
+		m.email_order_subtotal({ amount: amount(order.subtotalOre) }, { locale }),
+		order.discountOre
+			? m.email_order_discount(
+					{ code: order.promoCode ?? '', amount: amount(order.discountOre) },
+					{ locale }
+				)
+			: null,
+		m.email_order_delivery({ amount: amount(order.deliveryOre) }, { locale }),
+		m.email_order_total({ amount: amount(order.totalOre) }, { locale }),
+		...order.vatLines.map(
+			({ percent, vatOre }) => `${m.order_vat_line({ percent }, { locale })}: ${amount(vatOre)}`
+		)
+	);
+	const org = seller.orgNumber ? m.email_order_org({ number: seller.orgNumber }, { locale }) : null;
+	return {
+		subject: m.email_order_subject({ store, number }, { locale }),
+		paragraphs: [
+			m.email_order_text({ number }, { locale }),
+			m.email_order_link_days({}, { locale })
+		],
+		link: { label: m.email_order_link({}, { locale }), url: order.link },
+		sections: [
+			{
+				heading: m.order_products({}, { locale }),
+				lines: order.items.map(
+					({ name, sizeText, quantity, totalOre }) =>
+						`${quantity} × ${oneLine(name)}, ${sizeText}: ${amount(totalOre)}`
+				)
+			},
+			{ heading: m.cart_total({}, { locale }), lines: sums },
+			{
+				heading: m.checkout_address({}, { locale }),
+				lines: lines(
+					order.name,
+					order.street,
+					order.details,
+					`${formatPostcode(order.postcode)} ${order.city}`
+				)
+			},
+			{
+				heading: m.checkout_delivery({}, { locale }),
+				lines: lines(order.deliveryText)
+			},
+			{
+				heading: m.checkout_payment({}, { locale }),
+				lines: [m.email_order_pay({ amount: amount(order.totalOre) }, { locale })]
+			},
+			{
+				heading: m.email_order_seller({}, { locale }),
+				lines: lines(
+					seller.legalName,
+					org,
+					seller.address,
+					seller.email,
+					seller.phone,
+					m.email_order_cancel({}, { locale }),
+					order.returnsLink ? m.email_order_returns({ link: order.returnsLink }, { locale }) : null
+				)
+			}
+		].filter((section) => section.lines.length)
+	};
+}
+
 export const templates = {
+	'order-placed': template(orderPlaced, writeOrder),
 	'confirm-address': template(z.strictObject({ link: webLink }), ({ link }, store, locale) => ({
 		subject: m.email_confirm_subject({ store }, { locale }),
 		paragraphs: [
@@ -86,17 +197,25 @@ export function render(
 	if (!isTemplateName(name)) throw new Error('Unknown template');
 	const found = templates[name];
 	const storeName = oneLine(store.name);
-	const { subject, paragraphs, link } = found.write(
-		found.payload.parse(payload),
-		storeName,
-		locale
-	);
+	// Each template is written from what its own schema gives.
+	const write = found.write as (data: unknown, store: string, locale: 'sv' | 'en') => Content;
+	const {
+		subject,
+		paragraphs,
+		link,
+		sections = []
+	} = write(found.payload.parse(payload), storeName, locale);
 	const colour =
 		storeShades(store.brandColor, store.accentColor).shades['brand-800'] ??
 		templateShades['brand-800'];
 	const [first, ...rest] = paragraphs;
 
-	const text = [first, `${link.label}: ${link.url}`, ...rest, storeName].join('\n\n');
+	const parts = sections.map(({ heading, lines }) => [heading, ...lines].join('\n'));
+	const text = [first, `${link.label}: ${link.url}`, ...rest, ...parts, storeName].join('\n\n');
+	const htmlParts = sections.map(
+		({ heading, lines }) =>
+			`\n<h2 style="font-size: 16px">${escape(heading)}</h2>\n<p>${lines.map(escape).join('<br>\n')}</p>`
+	);
 	const html = `<!doctype html>
 <html lang="${locale}">
 <head><meta charset="utf-8"><title>${escape(subject)}</title></head>
@@ -104,7 +223,7 @@ export function render(
 <h1 style="color: ${colour}; font-size: 20px">${escape(storeName)}</h1>
 <p>${escape(first)}</p>
 <p><a href="${escape(link.url)}" style="color: ${colour}; font-weight: bold">${escape(link.label)}</a></p>
-${rest.map((paragraph) => `<p>${escape(paragraph)}</p>`).join('\n')}
+${rest.map((paragraph) => `<p>${escape(paragraph)}</p>`).join('\n')}${htmlParts.join('')}
 </body>
 </html>`;
 	return { subject, text, html };
