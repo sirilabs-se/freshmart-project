@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hostPlace, normalizeHostname } from './hostname.ts';
+import { hostPlace, isPlatformName, normalizeHostname } from './hostname.ts';
 
 describe('normalizeHostname', () => {
 	it('ignores upper case and a dot at the end', () => {
@@ -27,5 +27,14 @@ describe('hostPlace', () => {
 		expect(place('Shop.Example.se.')).toEqual({ kind: 'own-domain', hostname: 'shop.example.se' });
 		// Ends with the platform domain's text, but is not under it.
 		expect(place('notfreshmart.se')).toEqual({ kind: 'own-domain', hostname: 'notfreshmart.se' });
+	});
+});
+
+describe('isPlatformName', () => {
+	it('is true for the platform domain and names below it only', () => {
+		for (const name of ['localhost', 'admin.localhost', 'Shop.LocalHost.', 'a.b.localhost'])
+			expect(isPlatformName(name, 'localhost'), name).toBe(true);
+		for (const name of ['a-b.trycloudflare.com', 'notlocalhost', 'localhost.example.com'])
+			expect(isPlatformName(name, 'localhost'), name).toBe(false);
 	});
 });

@@ -35,6 +35,7 @@ import { startOutbox } from '#lib/server/notifications/index.ts';
 import {
 	findStore,
 	hostPlace,
+	isPlatformName,
 	mainHostname,
 	normalizeHostname
 } from '#lib/server/modules/tenancy/index.ts';
@@ -79,8 +80,13 @@ function plainPage(event: RequestEvent, kind: 'not-found' | 'closed'): Response 
 /** Decides from the hostname which store, if any, the request belongs to. */
 const handleStore: Handle = async ({ event, resolve }) => {
 	const routeId = event.route.id;
-	// The development pages need no store and no database, so they work on every hostname.
-	if (DEV_PAGES && under(routeId, '/dev')) return resolve(event);
+	// The development pages need no store and no database. They hold sign-in links, so a store's own
+	// domain, which others may reach, never serves them.
+	if (DEV_PAGES && under(routeId, '/dev')) {
+		return isPlatformName(event.url.hostname, PLATFORM_DOMAIN)
+			? resolve(event)
+			: plainPage(event, 'not-found');
+	}
 
 	const place = hostPlace(event.url.hostname, PLATFORM_DOMAIN);
 	if (place.kind === 'platform-admin') {

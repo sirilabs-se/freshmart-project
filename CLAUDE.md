@@ -23,7 +23,7 @@ A platform where grocers each run their own branded online store. Customers pay 
 | Command | Does |
 | --- | --- |
 | `npm install` | Installs packages and turns on the commit hook |
-| `npm run dev` | Starts the app on http://localhost:5173. A store is at `<slug>.localhost:5173`, platform admin at `admin.localhost:5173`. With `DEV_PAGES=true` (as in `.env.example`), `/dev/components` shows the shared components on every hostname |
+| `npm run dev` | Starts the app on http://localhost:5173. A store is at `<slug>.localhost:5173`, platform admin at `admin.localhost:5173`. With `DEV_PAGES=true` (as in `.env.example`), `/dev/components` shows the shared components on `localhost` and every `*.localhost` name |
 | `npm run build` | Builds the app into `build/`; start it with `node build` |
 | `npm run check` | Generates the message code, then type-checks |
 | `npm run lint` | Prettier check and ESLint |
@@ -35,6 +35,8 @@ A platform where grocers each run their own branded online store. Customers pay 
 | `npm run test` | All three kinds of test |
 | `npm run verify` | Runs every check: `check`, `lint`, `lint:architecture`, then `test`. Needs the database running and Chromium installed (`npx playwright install chromium`) |
 | `npm run db:setup` | Starts the local database, creates the roles and the database, runs the migrations. Safe to run again |
+| `npm run online:setup` | Creates the roles, database and sample stores on Neon, from `.env.online`. Safe to run again. Refuses any host that does not end in `.neon.tech` |
+| `npm run online` | Builds the app and serves one store on a public Cloudflare address, to listed email addresses only; `-- --store=akes-livs` for the other store. README, "Test online" |
 | `npm run job:nightly` | Runs the nightly clean-up once on the local database; `-- --now=2029-01-01` as on that date, which deletes data. Refuses any host other than `localhost` or `127.0.0.1` |
 | `npm run db:generate` | Generates a migration from the schema in `src/lib/server/db/` |
 | `npm run db:migrate` | Runs the migrations as `fm_owner` |

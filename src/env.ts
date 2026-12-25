@@ -13,7 +13,7 @@ function required(name: string) {
 export const variables = defineEnvVars({
 	DEV_PAGES: {
 		description:
-			'Set to "true" to serve the development pages under /dev, such as /dev/components, on every hostname. Off by default; never on in production.',
+			'Set to "true" to serve the development pages under /dev, such as /dev/components, on PLATFORM_DOMAIN and the names below it. Off by default; never on in production.',
 		schema: (value) => value === 'true'
 	},
 	DATABASE_APP_URL: {

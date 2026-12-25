@@ -25,6 +25,11 @@ describe('nonLocalProblem', () => {
 		expect(nonLocalProblem(env)).toMatch(/^DATABASE_OWNER_URL points to localhost\.example\.com/);
 	});
 
+	it('refuses a Neon address, so db:reset never touches it', () => {
+		const address = 'postgres://fm_owner:pw@ep-a-1.eu-central-1.aws.neon.tech/freshmart';
+		expect(nonLocalProblem({ ...local, DATABASE_OWNER_URL: address })).toMatch(/neon\.tech/);
+	});
+
 	it('refuses a missing address', () => {
 		const env = { ...local, DATABASE_ADMIN_URL: undefined };
 		expect(nonLocalProblem(env)).toBe('DATABASE_ADMIN_URL is not set. Copy .env.example to .env.');
