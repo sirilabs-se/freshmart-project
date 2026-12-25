@@ -161,6 +161,18 @@ export async function addSampleStores(
 					now
 				);
 
+				for (const { password, ...person } of sample.staff) {
+					const values = {
+						...person,
+						passwordHash: await hashPassword(password),
+						emailVerifiedAt: new Date(now.epochMilliseconds)
+					};
+					await tx
+						.insert(accounts)
+						.values({ tenantId: tenant.id, ...values })
+						.onConflictDoUpdate({ target: [accounts.tenantId, accounts.email], set: values });
+				}
+
 				added.push({ slug: sample.slug, name: sample.name, tenantId: tenant.id });
 			}
 			return added;

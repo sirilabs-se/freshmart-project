@@ -514,5 +514,17 @@
 	"email_cancelled_total": "Total: {amount}. You have nothing to pay.",
 	"email_unused_subject": "{store}: your account will be deleted in 30 days",
 	"email_unused_text": "You have not used your account at {store} for a long time, so it will be deleted in 30 days.",
-	"email_unused_keep": "To keep it, sign in before then."
+	"email_unused_keep": "To keep it, sign in before then.",
+	"admin": "Store admin",
+	"admin_link": "Admin",
+	"admin_menu": "Menu",
+	"admin_account": "Account: {name}",
+	"admin_nav_orders": "Orders",
+	"admin_nav_deliveries": "Deliveries",
+	"admin_not_ready": "This page is not ready yet.",
+	"role_owner": "Owner",
+	"role_staff": "Staff",
+	"to_the_shop": "To the shop",
+	"denied_title": "No access",
+	"denied_text": "This account can't open the admin. Ask the store owner to invite you."
 }

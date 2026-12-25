@@ -69,6 +69,7 @@ src/
       jobs/                 nightly: each module's cleanUp() and the popularity count
     templates/              the registry and one folder per shop template; `classic/` is the first
     ui/                     theme.css, and shared parts: Button, Field, Dialog …
+      admin/                the admin's layout, account menu and "No access"
   routes/
     (shop)/                 customer pages
     admin/                  store admin
@@ -131,7 +132,7 @@ Swapping `lib/ui/` and `lib/templates/` must not require a change in server code
    6. An address with a slash at the end redirects with 308 to the one without it, always on the same site. The shop's routes set `trailingSlash = 'ignore'`, so SvelteKit does not redirect before this step.
    7. `event.locals.store` gets the store's id, slug, name and default language.
 2. The session cookie is looked up **inside that store**, so a cookie from one store is worthless in another.
-3. `/admin` needs the role `staff` or `owner`. Check in `handle` by `event.route.id`, not by path, and again in each module function that changes data.
+3. `/admin` needs the role `staff` or `owner`. `handle` checks every route under it by `event.route.id`, not by path (`server/admin-access.ts`): a visitor is sent to sign in, a customer gets "No access" with status 403, and no form action runs for either. Each admin load function and form action also calls `requireStaff()` or `requireOwner()` (`server/require-account.ts`) itself; the layout only asks who is signed in, to choose between the menu and "No access". Module functions that change data check the role too (from task 5.2). The role is read from the database on every request. All `/admin` answers are `no-store` and `noindex`.
 
 The hostname lookup is kept in memory for 60 seconds, "not found" included, for at most 1000 hostnames. A database error is never kept. So a store that is opened again, or a new domain, works within a minute.
 

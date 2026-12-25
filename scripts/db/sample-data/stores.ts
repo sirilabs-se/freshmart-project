@@ -9,7 +9,20 @@
  */
 export const sampleCustomerEmail = 'customer@example.com';
 
+/** Each store has an owner and a staff member, with these addresses. */
+const staffOf = (owner: string, staff: string) => [
+	{
+		email: 'owner@example.com',
+		firstName: 'Sara',
+		lastName: 'Lindqvist',
+		role: 'owner',
+		password: owner
+	},
+	{ email: 'staff@example.com', firstName: 'Johan', lastName: 'Ek', role: 'staff', password: staff }
+];
+
 export type SampleStore = {
+	staff: ReturnType<typeof staffOf>;
 	/** The password of the store's sample customer. */
 	customerPassword: string;
 	customer: {
@@ -64,6 +77,7 @@ export const sampleStores: SampleStore[] = [
 			{ code: 'SUMMER15', percent: 15, firstOrderOnly: false, expired: true }
 		],
 		customerPassword: 'FreshMart-1!',
+		staff: staffOf('FreshOwner-1!', 'FreshStaff-1!'),
 		customer: {
 			firstName: 'Anna',
 			lastName: 'Exempel',
@@ -116,6 +130,7 @@ export const sampleStores: SampleStore[] = [
 		slug: 'akes-livs',
 		promoCodes: [{ code: 'VÄLKOMMEN10', percent: 10, firstOrderOnly: false, expired: false }],
 		customerPassword: 'AkesLivs-2?',
+		staff: staffOf('AkesOwner-2?', 'AkesStaff-2?'),
 		customer: {
 			firstName: 'Erik',
 			lastName: 'Exempel',

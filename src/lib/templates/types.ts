@@ -152,6 +152,8 @@ export type Account = {
 	name: string | null;
 	/** Of the default address, which is delivered to. */
 	street: string | null;
+	/** Staff and owners get a link to the store admin. */
+	admin: boolean;
 };
 
 export type Profile = {

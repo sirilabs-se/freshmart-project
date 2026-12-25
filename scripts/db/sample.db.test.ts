@@ -92,6 +92,29 @@ describe('db:sample', () => {
 		]);
 	});
 
+	it('run twice, gives each sample store one owner and one staff member', async () => {
+		await addSampleStores(platformUrl);
+		await addSampleStores(platformUrl);
+		const { rows } = await platform.query<Row>(
+			`select t.slug, a.role, a.email, a.email_verified_at is not null as confirmed,
+				count(*) over (partition by a.password_hash)::int as same_password
+			from accounts a join tenants t on t.id = a.tenant_id
+			where t.slug = any($1) and a.role <> 'customer' order by t.slug, a.role`,
+			[slugs]
+		);
+		expect(rows).toEqual(
+			['akes-livs', 'freshmart'].flatMap((slug) =>
+				['owner', 'staff'].map((role) => ({
+					slug,
+					role,
+					email: `${role}@example.com`,
+					confirmed: true,
+					same_password: 1
+				}))
+			)
+		);
+	});
+
 	it('run again later, gives the same products and ids, and offers that run on that date', async () => {
 		const withTenant = createWithTenant(app);
 		/** The ids of the sample categories, products and prices, and what runs on a date. */

@@ -7,8 +7,7 @@ Updated in the last pull request of each milestone, or when a decision is made. 
 - Milestone 1, Stores (1.1 to 1.3): the store tables with row-level security and `withTenant()`, the store found from the hostname with platform admin on its own hostname, and two sample stores (`npm run db:sample`).
 - Milestone 2, Browsing (2.1 to 2.5): prices and VAT in `domain/`, the catalogue, the shop's template, content pages, the home and category pages, search and the product page.
 - Milestone 3, Accounts (3.1 to 3.4): the outbox and its email worker, registration and sign-in with rate limits, forgotten password, and the profile with addresses and account deletion.
-
-- Milestone 4, Buying (4.1 to 4.7): the cart, promo codes, placing and confirming orders with email and SMS, "My orders" with cancel and order again, and the nightly clean-up job.
+- Milestone 4, Ordering (4.1 to 4.7): the cart, promo codes, placing and confirming orders with email and SMS, "My orders" with cancel and order again, and the nightly clean-up job.
 
 **Now:** milestone 5. Next task: 5.1 Admin layout and access.
 
