@@ -11,7 +11,6 @@ const ICONS = {
   grid: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
   percent: "M19 5L5 19M7 9.500a2.500 2.500 0 100-5 2.500 2.500 0 000 5zM17 19.500a2.500 2.500 0 100-5 2.500 2.500 0 000 5z",
   settings: "M4 7h10M18 7h2M4 17h2M10 17h10M16 9.500a2.500 2.500 0 100-5 2.500 2.500 0 000 5zM8 19.500a2.500 2.500 0 100-5 2.500 2.500 0 000 5z",
-  more: "M5 12h.01M12 12h.01M19 12h.01",
   store: "M4 10v10h16V10M3 10l1.500-6h15L21 10zM9.500 20v-5h5v5",
   logout: "M15 4h4a1 1 0 011 1v14a1 1 0 01-1 1h-4M10 16l4-4-4-4M14 12H4",
   note: "M5 4h14a1 1 0 011 1v11a1 1 0 01-1 1H9l-4 3.500V5a1 1 0 011-1z",
@@ -178,14 +177,11 @@ class AdminShell extends HTMLElement {
         class="flex min-h-14 flex-col items-center justify-center gap-1 rounded-control px-1 py-2 text-center text-xs font-semibold hyphens-auto break-words transition-colors lg:min-h-11 lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:text-left lg:text-base ${isCurrent(link) ? "bg-brand-50 text-brand-800 shadow-[inset_3px_0_0_var(--color-brand-800)]" : "text-muted hover:bg-tile hover:text-ink"}">
         ${icon(link.icon, "size-6 shrink-0")}<span class="min-w-0 max-w-full">${t(link.label)}</span></a>`;
 
-    // A phone has room for four: with six links, the last three go under "More".
-    const barLinks = links.length > 4 ? links.slice(0, 3) : links;
-    const moreLinks = links.length > 4 ? links.slice(3) : [];
-    const moreIsCurrent = moreLinks.some(isCurrent);
+    // All links fit in the phone bar: six for owners, with long Swedish words broken at soft hyphens.
     const barLink = (link) => `
       <a href="${link.href}"${placeholder(link)} ${isCurrent(link) ? 'aria-current="page"' : ""}
-        class="flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 px-1 text-center text-xs font-semibold leading-tight ${isCurrent(link) ? "text-brand-800 shadow-[inset_0_3px_0_var(--color-brand-800)]" : "text-muted"}">
-        ${icon(link.icon, "size-6 shrink-0")}<span class="max-w-full break-words">${t(link.label)}</span></a>`;
+        class="flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 px-0.5 text-center text-[0.6875rem] font-semibold leading-tight ${isCurrent(link) ? "text-brand-800 shadow-[inset_0_3px_0_var(--color-brand-800)]" : "text-muted"}">
+        ${icon(link.icon, "size-6 shrink-0")}<span class="max-w-full">${t(link.label)}</span></a>`;
 
     const brand = (className) => `
       <a href="orders.html" class="flex min-h-11 min-w-0 items-center gap-3 rounded-control ${className}">
@@ -217,16 +213,9 @@ class AdminShell extends HTMLElement {
         </div>
       </div>
 
-      <nav aria-label="${t("menu")}" class="fixed inset-x-0 bottom-0 z-30 grid border-t border-line bg-white pb-[env(safe-area-inset-bottom)] md:hidden ${barLinks.length + (moreLinks.length ? 1 : 0) === 4 ? "grid-cols-4" : "grid-cols-2"}">
-        ${barLinks.map(barLink).join("")}
-        ${moreLinks.length ? `
-          <button type="button" popovertarget="more-menu" class="flex min-h-16 flex-col items-center justify-center gap-1 px-1 text-xs font-semibold ${moreIsCurrent ? "text-brand-800 shadow-[inset_0_3px_0_var(--color-brand-800)]" : "text-muted"}">
-            ${icon("more", "size-6 [stroke-width:3]")}<span>${t("more")}</span></button>` : ""}
+      <nav aria-label="${t("menu")}" class="fixed inset-x-0 bottom-0 z-30 grid border-t border-line bg-white pb-[env(safe-area-inset-bottom)] md:hidden ${links.length === 6 ? "grid-cols-6" : "grid-cols-2"}">
+        ${links.map(barLink).join("")}
       </nav>
-      ${moreLinks.length ? `
-        <div id="more-menu" popover class="menu fixed right-2 bottom-20 w-64">
-          ${moreLinks.map((link) => `<a href="${link.href}" data-placeholder class="menu-link">${icon(link.icon, "size-5 shrink-0 text-muted")}${t(link.label)}</a>`).join("")}
-        </div>` : ""}
 
       <div id="account-menu" popover class="menu fixed top-16 right-4 w-[min(18rem,calc(100vw-2rem))]">
         <div class="px-3 py-2">
@@ -331,49 +320,66 @@ function askToConfirm({ title, html, action, cancel = t("go_back"), danger = fal
 
 const CANCEL_REASONS = ["customer_asked", "not_home", "refused", "out_of_stock", "other"];
 
-/* Asks for a reason. Resolves the reason, or null when the person goes back. */
-function chooseReason({ title, text, reasons = CANCEL_REASONS, action }) {
-  const dialog = openDialog(`
-    <form novalidate>
-      <div class="flex items-start justify-between gap-3"><h2 id="{title-id}" class="text-xl font-bold">${title}</h2>${closeButton()}</div>
-      <fieldset class="mt-3" aria-describedby="reason-error">
-        <legend class="mb-3 text-muted">${text}</legend>
-        <div class="grid gap-2">${reasons.map((reason) => `<label class="choice"><input type="radio" name="reason" value="${reason}">${t(`reason_${reason}`)}</label>`).join("")}</div>
-      </fieldset>
-      <p id="reason-error" class="error" hidden>${t("choose_reason")}</p>
-      <div class="mt-6 flex flex-wrap justify-end gap-3">
-        <button type="button" data-close class="btn btn-secondary">${t("go_back")}</button>
-        <button class="btn bg-danger text-white hover:opacity-90">${action}</button>
-      </div>
-    </form>`);
-  dialog.querySelector("form").addEventListener("submit", (event) => {
-    event.preventDefault();
-    const chosen = dialog.querySelector("[name=reason]:checked");
-    dialog.querySelector("#reason-error").hidden = Boolean(chosen);
-    if (!chosen) return dialog.querySelector("[name=reason]").focus();
-    dialog.close(chosen.value);
-  });
-  return new Promise((resolve) => dialog.addEventListener("close", () => resolve(CANCEL_REASONS.includes(dialog.returnValue) ? dialog.returnValue : null)));
-}
-
 const spinner = () =>
   `<svg viewBox="0 0 24 24" class="size-5 animate-spin" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" opacity=".3"/><path d="M21 12a9 9 0 00-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>`;
 
-/* Cancels an order with a reason. Used by "Cancel order" and "Could not deliver". onDone gets the problem if saving failed. */
-async function cancelWithReason(order, { title, reasons, onDone }) {
-  const reason = await chooseReason({ title, text: t("cancel_text", { number: order.number }), reasons, action: t("cancel_order") });
-  if (!reason) return;
-  try {
-    await saveOrder(order, (changed) => {
-      changed.status = "cancelled";
-      changed.cancelReason = reason;
-      addEvent(changed, "cancelled", { reason });
-    });
-    toast(t("cancelled_toast", { number: order.number }));
-    onDone();
-  } catch (problem) {
-    onDone(problem); // "offline" or "conflict": the page shows it.
-  }
+const problemBox = (text) =>
+  `<p class="flex items-start gap-2 rounded-control border border-danger p-3 font-semibold text-danger">${icon("alert", "size-5 shrink-0")}${text}</p>`;
+
+/*
+ * Cancels an order with a reason. Used by "Cancel order" and "Could not deliver".
+ * The dialog stays open while saving. Without a connection the chosen reason is kept, so that the person can try again.
+ */
+function cancelWithReason(order, { title, reasons = CANCEL_REASONS, onDone }) {
+  const dialog = openDialog(`
+    <form novalidate>
+      <div class="flex items-start justify-between gap-3"><h2 id="{title-id}" class="text-xl font-bold">${title}</h2>${closeButton()}</div>
+      <fieldset id="reasons" class="mt-3" aria-describedby="reason-error">
+        <legend class="mb-3 text-muted">${t("cancel_text", { number: order.number })}</legend>
+        <div class="grid gap-2">${reasons.map((reason) => `<label class="choice"><input type="radio" name="reason" value="${reason}">${t(`reason_${reason}`)}</label>`).join("")}</div>
+      </fieldset>
+      <p id="reason-error" class="error" hidden>${t("choose_reason")}</p>
+      <div id="reason-problem" class="mt-3" role="alert"></div>
+      <div class="mt-6 flex flex-wrap justify-end gap-3">
+        <button type="button" data-close class="btn btn-secondary">${t("go_back")}</button>
+        <button id="confirm-cancel" class="btn bg-danger text-white hover:opacity-90">${t("cancel_order")}</button>
+      </div>
+    </form>`);
+  const form = dialog.querySelector("form");
+  const button = dialog.querySelector("#confirm-cancel");
+  const problem = dialog.querySelector("#reason-problem");
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (form.getAttribute("aria-busy")) return;
+    const reason = form.elements.reason.value;
+    dialog.querySelector("#reason-error").hidden = Boolean(reason);
+    if (!reason) return dialog.querySelector("[name=reason]").focus();
+    problem.innerHTML = "";
+    form.setAttribute("aria-busy", "true");
+    dialog.querySelector("#reasons").disabled = true;
+    button.innerHTML = `${spinner()}${t("saving")}`;
+    try {
+      await saveOrder(order, (changed) => {
+        changed.status = "cancelled";
+        changed.cancelReason = reason;
+        addEvent(changed, "cancelled", { reason });
+      });
+      dialog.close();
+      toast(t("cancelled_toast", { number: order.number }));
+      onDone();
+    } catch (failure) {
+      form.removeAttribute("aria-busy");
+      dialog.querySelector("#reasons").disabled = false;
+      button.textContent = t("try_again");
+      if (failure === "conflict") {
+        problem.innerHTML = conflictMessage();
+        problem.querySelector("[data-reload]").addEventListener("click", () => reloadAfterConflict(order));
+        button.hidden = true;
+      } else {
+        problem.innerHTML = problemBox(t("save_failed_kept"));
+      }
+    }
+  });
 }
 
 /*
@@ -409,7 +415,7 @@ function openPaymentSheet(order, onDone) {
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const method = form.elements.method.value;
-    if (!method) return;
+    if (!method || form.getAttribute("aria-busy")) return;
     problem.innerHTML = "";
     form.setAttribute("aria-busy", "true");
     dialog.querySelector("#methods").disabled = true;
@@ -433,7 +439,7 @@ function openPaymentSheet(order, onDone) {
         confirm.hidden = true;
         return;
       }
-      problem.innerHTML = `<p class="flex items-start gap-2 rounded-control border border-danger p-3 font-semibold text-danger">${icon("alert", "size-5 shrink-0")}${t("save_failed_kept")}</p>`;
+      problem.innerHTML = problemBox(t("save_failed_kept"));
       confirm.disabled = false;
       confirm.textContent = t("try_again");
     }

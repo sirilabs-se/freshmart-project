@@ -71,8 +71,8 @@ function rowsCards(list) {
 function emptyMessage() {
   const counts = TABS.map((status) => [status, ordersIn(status).length]).filter(([, count]) => count);
   if (query) {
-    const elsewhere = counts.map(([status, count]) => `<button type="button" class="link" data-tab="${status}">${t(`tab_${status}`)} (${count})</button>`).join(", ");
-    return message("search", t("no_results", { query: escapeHtml(query) }), counts.length ? t("found_in", { tabs: elsewhere }) : t("no_results_hint"));
+    const elsewhere = counts.map(([status, count]) => `<button type="button" class="btn btn-secondary" data-tab="${status}">${t(`tab_${status}`)} (${count})</button>`).join("");
+    return message("search", t("no_results", { query: escapeHtml(query) }), counts.length ? t("found_in") : t("no_results_hint"), counts.length ? `<div class="mt-2 flex flex-wrap justify-center gap-2">${elsewhere}</div>` : "");
   }
   return message("inbox", t(`empty_${tab}`), t("empty_hint"));
 }
@@ -135,7 +135,6 @@ function renderPage() {
 function showArrived() {
   waiting = newOrders().filter((order) => !orders.find(order.number));
   if (!waiting.length) return;
-  sessionStorage.setItem(ARRIVED_KEY, "yes");
   renderTabs();
   const text = plural("new_orders", waiting.length);
   document.getElementById("arrived").innerHTML = `
@@ -145,6 +144,7 @@ function showArrived() {
 
 function addArrived() {
   orders.add(waiting);
+  sessionStorage.setItem(ARRIVED_KEY, "yes");
   const count = waiting.length;
   waiting = [];
   document.getElementById("arrived").innerHTML = "";

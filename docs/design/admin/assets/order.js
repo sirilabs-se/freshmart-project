@@ -141,14 +141,15 @@ function actions() {
   const next = NEXT_STEP[order.status];
   return `
     <div class="flex flex-wrap gap-2">
-      ${next ? `<button type="button" id="next-step" class="btn btn-primary grow sm:grow-0" ${busy ? "disabled" : ""}>${busy ? `${spinner()}${t("saving")}` : t(next.action)}</button>` : ""}
+      ${next ? `<button type="button" id="next-step" class="btn btn-primary grow sm:grow-0" ${busy ? 'aria-disabled="true"' : ""}>${busy ? `${spinner()}${t("saving")}` : t(next.action)}</button>` : ""}
       <a href="packing-slip.html?number=${order.number}" class="btn btn-secondary">${icon("print", "size-5")}${t("print_slip")}</a>
       ${canCancel() ? `<button type="button" id="cancel" class="btn btn-secondary text-danger">${t("cancel_order")}</button>` : ""}
     </div>`;
 }
 
 function render() {
-  const focused = document.activeElement?.id;
+  const focused = document.activeElement;
+  const focusWasInMain = main.contains(focused) && focused !== main;
   main.innerHTML = `
     <a href="orders.html?tab=${order.status}" class="inline-flex min-h-11 items-center gap-2 font-semibold text-brand-800">${icon("back", "size-5")}${t("nav_orders")}</a>
     ${problemBanner()}
@@ -169,7 +170,10 @@ function render() {
   // Nothing can be changed until the person reloads after someone else's change.
   document.getElementById("content").inert = problem === "conflict";
   document.title = `${t("order_title", { number: order.number })} | ${STORE.name} ${t("admin")}`;
-  if (focused) document.getElementById(focused)?.focus();
+  // Keep the focus where it was. If that button is gone, for example "Cancel order" after cancelling, the heading gets it.
+  const same = focusWasInMain && focused.id && document.getElementById(focused.id);
+  if (same && !same.disabled && same.checkVisibility()) same.focus();
+  else if (focusWasInMain) main.querySelector("h1").focus();
 }
 
 /* ---------- Saving ---------- */
@@ -245,7 +249,8 @@ function correctPayment() {
     const text = comment.value.trim();
     const error = dialog.querySelector("#comment-error");
     error.hidden = Boolean(text);
-    comment.toggleAttribute("aria-invalid", !text);
+    if (text) comment.removeAttribute("aria-invalid");
+    else comment.setAttribute("aria-invalid", "true");
     if (!text) return comment.focus();
     const method = form.elements.method.value;
     dialog.close();
@@ -259,7 +264,7 @@ function correctPayment() {
 /* ---------- Events ---------- */
 main.addEventListener("click", async (event) => {
   const button = event.target.closest("button");
-  if (!button) return;
+  if (!button || busy) return;
   if (button.dataset.dec) {
     const item = order.items.find((line) => line.id === button.dataset.dec);
     if (quantity(item) > 0) draft[item.id] = quantity(item) - 1;
@@ -287,13 +292,7 @@ main.addEventListener("click", async (event) => {
       addEvent(changed, next.event);
     }, t(next.toast, { number: order.number }));
   } else if (button.id === "cancel") {
-    cancelWithReason(order, {
-      title: t("cancel_order"),
-      onDone: (reason = "") => {
-        problem = reason;
-        render();
-      },
-    });
+    cancelWithReason(order, { title: t("cancel_order"), onDone: render });
   } else if (button.id === "correct-payment") {
     correctPayment();
   } else if (button.id === "dismiss") {

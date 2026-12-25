@@ -50,8 +50,7 @@ function render() {
 main.addEventListener("click", (event) => {
   const button = event.target.closest("[data-deliver]");
   if (!button) return;
-  openPaymentSheet(orders.find(button.dataset.deliver), (problem) => {
-    if (problem) toast(problem === "conflict" ? t("changed_by", { name: STAFF.anna.name.split(" ")[0] }) : t("save_failed"), true);
+  openPaymentSheet(orders.find(button.dataset.deliver), () => {
     render();
     // The card is gone, so the heading gets the focus.
     main.querySelector("h1").focus();
