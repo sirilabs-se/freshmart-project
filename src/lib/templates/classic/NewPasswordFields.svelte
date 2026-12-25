@@ -35,7 +35,12 @@
 <div
 	bind:this={box}
 	data-password
-	oninput={(event) => (password = (event.target as HTMLInputElement).value)}
+	oninput={(event) => {
+		const input = event.target as HTMLInputElement;
+		password = input.value;
+		// The form has emptied the field after sending it: the rules wait for the next focus.
+		if (!input.value && input !== document.activeElement) visited = false;
+	}}
 	onfocusin={(event) => (visited ||= (event.target as HTMLElement).matches('input'))}
 >
 	<Field
