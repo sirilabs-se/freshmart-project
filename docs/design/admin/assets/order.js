@@ -78,7 +78,7 @@ function customerCard() {
     <section class="card p-4 sm:p-6" aria-labelledby="customer-title">
       <h2 id="customer-title" class="text-lg font-bold">${t("customer")}</h2>
       <p class="mt-2 font-semibold wrap-anywhere">${escapeHtml(order.name)}</p>
-      <a href="tel:${order.phone.replace(/\s/g, "")}" class="link mt-1 inline-flex min-h-11 items-center gap-2">${icon("phone", "size-5")}${escapeHtml(order.phone)}</a>
+      ${order.phone ? `<a href="tel:${order.phone.replace(/\s/g, "")}" class="link mt-1 inline-flex min-h-11 items-center gap-2">${icon("phone", "size-5")}${escapeHtml(order.phone)}</a>` : ""}
       <h3 class="mt-3 text-sm font-semibold text-muted">${t("address")}</h3>
       <address class="mt-1 not-italic wrap-anywhere">${escapeHtml(order.street)}<br>${formatPostcode(order.postcode)} ${escapeHtml(order.city)}</address>
       ${order.details ? `<p class="mt-2 rounded-control bg-tile px-3 py-2 font-semibold wrap-anywhere"><span class="block text-sm font-normal text-muted">${t("door_code")}</span>${escapeHtml(order.details)}</p>` : ""}
