@@ -270,6 +270,8 @@ export type CheckoutPage = {
 	initial: CheckoutValues;
 	addresses: Address[];
 	signedIn: boolean;
+	/** A text is sent with the confirmation. */
+	texts: boolean;
 	/** Null: no postcode to ask about. */
 	delivers: boolean | null;
 };

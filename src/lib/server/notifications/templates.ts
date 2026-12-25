@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { formatPostcode } from '#lib/domain/account.ts';
 import { storeShades, templateShades } from '#lib/domain/brand-colours.ts';
 import { formatAmount } from '#lib/domain/format-amount.ts';
+import { fitSms } from '#lib/domain/sms.ts';
 import { m } from '#lib/paraglide/messages.js';
 
 /** What a message shows about its store. */
@@ -186,6 +187,28 @@ const entities: Record<string, string> = {
 	"'": '&#39;'
 };
 const escape = (value: string) => value.replace(/[&<>"']/g, (character) => entities[character]);
+
+/** What a text message is made from. Nothing the customer typed is in it. */
+export const orderText = z.strictObject({ link: webLink, number: z.string(), totalOre: ore });
+export type OrderText = z.input<typeof orderText>;
+export const textTemplate = 'order-sms';
+
+/** A text message as it is sent. Null if it does not fit in one; throws for a wrong payload. */
+export function renderText(
+	name: string,
+	payload: unknown,
+	locale: 'sv' | 'en',
+	store: Pick<MessageStore, 'name'>
+): string | null {
+	if (name !== textTemplate) throw new Error('Unknown template');
+	const { link, number, totalOre } = orderText.parse(payload);
+	const values = { number, total: formatAmount(totalOre, locale), link };
+	return fitSms(
+		oneLine(store.name),
+		(storeName) => m.sms_order({ ...values, store: storeName }, { locale }),
+		m.sms_order_unnamed(values, { locale })
+	);
+}
 
 /** The message as it is sent. Throws if the template or payload is not what it should be. */
 export function render(

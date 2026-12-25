@@ -2,7 +2,10 @@
 import { spawn } from 'node:child_process';
 import http from 'node:http';
 import { expect, test } from '@playwright/test';
+import { addCategory, addProduct } from '../db/catalogue-data.ts';
+import { platformPool } from '../db/connections.ts';
 import { testEnv } from '../db/env.ts';
+import { addStore } from '../db/stores.ts';
 
 const port = 4174;
 
@@ -16,6 +19,8 @@ function start(env: Record<string, string>) {
 			PROTOCOL_HEADER: 'x-forwarded-proto',
 			DATABASE_APP_URL: testEnv.DATABASE_APP_URL,
 			DATABASE_PLATFORM_URL: testEnv.DATABASE_PLATFORM_URL,
+			EMAIL_PROVIDER: 'preview',
+			SMS_PROVIDER: 'preview',
 			...env
 		}
 	});
@@ -34,6 +39,20 @@ const status = (path: string) =>
 				resolve(reply.statusCode ?? 0);
 			})
 			.on('error', reject);
+	});
+
+/** A request to the started app; with a body it is a POST. */
+const send = (path: string, headers: Record<string, string>, body?: string) =>
+	new Promise<{ body: string; cookies: string[] }>((resolve, reject) => {
+		const method = body === undefined ? 'GET' : 'POST';
+		http
+			.request({ host: '127.0.0.1', port, path, method, headers }, (reply) => {
+				let text = '';
+				reply.on('data', (chunk: Buffer) => (text += chunk.toString()));
+				reply.on('end', () => resolve({ body: text, cookies: reply.headers['set-cookie'] ?? [] }));
+			})
+			.on('error', reject)
+			.end(body);
 	});
 
 test.describe.configure({ mode: 'serial' });
@@ -59,4 +78,52 @@ test('the app does not start with smtp and no SMTP_URL or EMAIL_FROM', async () 
 		expect(await exited).not.toBe(0);
 		expect(output()).toContain(`${missing} is not set`);
 	}
+});
+
+test('the app does not start with a wrong SMS_PROVIDER, or with mac in the built app', async () => {
+	for (const [env, message] of [
+		[{ SMS_PROVIDER: 'phone' }, 'SMS_PROVIDER must be'],
+		[{ SMS_PROVIDER: 'mac', SMS_TEST_RECIPIENTS: '0701740605' }, 'only with the development server']
+	] as const) {
+		const { exited, output } = start(env);
+		expect(await exited).not.toBe(0);
+		expect(output()).toContain(message);
+	}
+});
+
+test('with SMS_PROVIDER=none the checkout mentions no text', async () => {
+	const platform = platformPool();
+	const store = await addStore(platform, 'no-texts');
+	const category = await addCategory(platform, store, { slug: 'fruit', name: 'Fruit' });
+	const product = { slug: 'apples', name: 'Apples', categoryId: category };
+	const { productId } = await addProduct(platform, store, product);
+	await platform.end();
+
+	const host = `${store.slug}.localhost:${port}`;
+	const headers = { host, 'x-forwarded-proto': 'http' };
+	const { app, exited, output } = start({ SMS_PROVIDER: 'none' });
+	try {
+		await expect.poll(output).toContain('Listening');
+		// The checkout shows its fields only with something in the cart.
+		const added = await send(
+			'/cart/data',
+			{
+				...headers,
+				origin: `http://${host}`,
+				'content-type': 'application/x-www-form-urlencoded',
+				accept: 'text/html'
+			},
+			new URLSearchParams({ change: 'add', product: productId }).toString()
+		);
+		const cookie = added.cookies.map((each) => each.split(';')[0]).join('; ');
+		const page = await send('/checkout', {
+			...headers,
+			cookie: `${cookie}; PARAGLIDE_LOCALE=en`
+		});
+		expect(page.body).toContain('We call this number about the delivery.');
+		expect(page.body).not.toContain('We send a text');
+	} finally {
+		app.kill('SIGTERM');
+	}
+	await exited;
 });

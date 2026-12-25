@@ -1,4 +1,5 @@
 // The ordering module: carts, promo codes and orders.
+import { SMS_PROVIDER } from '$app/env/private';
 import { withTenant, type TenantTx } from '#lib/server/db/index.ts';
 import { orderLinkLifeMs } from '#lib/domain/order.ts';
 import { headerAccount, lockAccount } from '#lib/server/modules/accounts/index.ts';
@@ -9,11 +10,14 @@ import {
 	nextOrderNumber,
 	storeSettings
 } from '#lib/server/modules/tenancy/index.ts';
-import { addMessage } from '#lib/server/notifications/index.ts';
+import { addMessage, addText } from '#lib/server/notifications/index.ts';
 import { hashToken } from '#lib/server/tokens.ts';
 import { createCartFlows } from './flows.ts';
 import { hasEarlierOrder, orderDetails } from './orders.ts';
 import { createOrderFlows } from './place-order.ts';
+
+/** Whether a text is sent with the confirmation. The provider is checked at the start. */
+export const textsOn = SMS_PROVIDER !== 'none';
 
 export { cleanUp } from './clean-up.ts';
 export { unitsOrdered } from './orders.ts';
@@ -43,7 +47,9 @@ export const { placeOrder } = createOrderFlows({
 	nextOrderNumber,
 	storeSettings,
 	hasReturnsPage: async (tx, locale) => !!(await contentPage(tx, 'returns', locale)),
-	addMessage
+	addMessage,
+	addText,
+	textsOn
 });
 
 /** The order of a private link, or null: a wrong link and an old one look alike. */

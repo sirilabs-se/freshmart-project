@@ -7,7 +7,7 @@ import { cartView, currentCart } from '#lib/server/cart.ts';
 import { checkoutForm, seenIn } from '#lib/server/checkout-input.ts';
 import { withTenant } from '#lib/server/db/index.ts';
 import { listAddresses, profileOf, type Address } from '#lib/server/modules/accounts/index.ts';
-import { changeCart, placeOrder, reviewCart } from '#lib/server/modules/ordering/index.ts';
+import { changeCart, placeOrder, reviewCart, textsOn } from '#lib/server/modules/ordering/index.ts';
 import { defaultBranch, deliversTo } from '#lib/server/modules/tenancy/index.ts';
 import { privateHeaders } from '#lib/server/require-account.ts';
 import { newToken } from '#lib/server/tokens.ts';
@@ -58,6 +58,7 @@ export const load: PageServerLoad = async (event) => {
 		initial,
 		addresses,
 		signedIn: !!accountId,
+		texts: textsOn,
 		delivers: await delivers(store.id, initial.postcode)
 	};
 };

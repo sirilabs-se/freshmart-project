@@ -1,8 +1,18 @@
 // Sending over SMTP, to a small server on this machine. No real provider is ever used.
+import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import net from 'node:net';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import nodemailer from 'nodemailer';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createSmtpSender, emailSettings, SendError, smtpOptions } from './senders.ts';
+import {
+	createMacSender,
+	createSmtpSender,
+	emailSettings,
+	SendError,
+	smsSettings,
+	smtpOptions
+} from './senders.ts';
 
 type Fake = { url: string; commands: string[]; messages: string[]; close: () => void };
 
@@ -167,5 +177,84 @@ describe('emailSettings', () => {
 			url,
 			from
 		});
+	});
+});
+
+describe('the settings of texts', () => {
+	const mac = { provider: 'mac', recipients: '070-174 06 05, +46721234567', dev: true };
+	const read = (over: object) => smsSettings({ ...mac, platform: 'darwin', ...over });
+
+	it('are preview unless something else is asked for', () => {
+		expect(read({ provider: undefined })).toEqual({ provider: 'preview' });
+		expect(read({ provider: 'none', dev: false })).toEqual({ provider: 'none' });
+		expect(read({})).toEqual({
+			provider: 'mac',
+			recipients: ['+46701740605', '+46721234567']
+		});
+	});
+
+	it('refuse a wrong value, and mac outside development, macOS or without numbers', () => {
+		expect(() => read({ provider: 'phone' })).toThrow('SMS_PROVIDER must be');
+		expect(() => read({ dev: false })).toThrow('development server');
+		expect(() => read({ platform: 'linux' })).toThrow('macOS');
+		for (const recipients of [undefined, ' , ', '081234567', '0701740605, anna']) {
+			expect(() => read({ recipients }), recipients).toThrow('SMS_TEST_RECIPIENTS');
+		}
+	});
+});
+
+// A script stands in for osascript: it writes down its arguments and does as told.
+describe('sending a text through the Mac', () => {
+	const number = '+46701740605';
+	const text = 'Butiken: "order" 7; $(echo no) https://shop.example/o/x';
+	let folder: string;
+
+	async function fake(body: string) {
+		folder = await mkdtemp(path.join(tmpdir(), 'osascript-'));
+		const command = path.join(folder, 'osascript');
+		await writeFile(
+			command,
+			`#!/bin/sh\nfor a in "$@"; do printf '%s\\0' "$a"; done > "$0.args"\n${body}\n`
+		);
+		await chmod(command, 0o755);
+		return command;
+	}
+	const argumentsOf = async (command: string) =>
+		(await readFile(`${command}.args`, 'utf8')).split('\0').slice(0, -1);
+	afterEach(async () => {
+		await rm(folder, { recursive: true, force: true });
+	});
+
+	const failure = (command: string, limitMs?: number) =>
+		createMacSender([number], { command, limitMs })
+			.send({ to: number, text })
+			.then(
+				() => null,
+				(error: SendError) => error
+			);
+
+	it('gives the number and the text as arguments, never as part of the script', async () => {
+		const command = await fake('exit 0');
+		await createMacSender([number], { command }).send({ to: number, text });
+		const [flag, script, ...rest] = await argumentsOf(command);
+		expect(flag).toBe('-e');
+		expect(script).toContain('on run argv');
+		expect(script).not.toContain(number);
+		expect(rest).toEqual([number, text]);
+	});
+
+	it('runs nothing for a number that is not on the list', async () => {
+		const command = await fake('exit 0');
+		const sending = createMacSender([number], { command }).send({ to: '+46721234567', text });
+		await expect(sending).rejects.toMatchObject({ code: 'not_allowed', final: true });
+		await expect(argumentsOf(command)).rejects.toThrow('ENOENT');
+	});
+
+	it('keeps only a code of an error, and stops what takes too long', async () => {
+		const wrong = await failure(await fake(`echo "${number} ${text.slice(0, 7)}" >&2; exit 3`));
+		expect(wrong).toMatchObject({ code: 'osascript_3', message: 'osascript_3', final: false });
+		expect(JSON.stringify(wrong)).not.toContain(number);
+		await rm(folder, { recursive: true, force: true });
+		expect(await failure(await fake('exec sleep 5'), 200)).toMatchObject({ code: 'timeout' });
 	});
 });

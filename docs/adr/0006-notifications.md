@@ -18,7 +18,8 @@ Orders are confirmed by email and SMS. An order must not fail because a provider
   | `46elks` | Suggested for launch, **not decided**. Swedish, processes data in the EU, [0.52 SEK per part](https://46elks.com/static/pricing.json) |
 
 - `mac` needs the app to run directly on the Mac, not in a container, and Text Message Forwarding to be on in the iPhone's settings. It can break with a macOS update, so nothing may depend on it. The number and text are passed as arguments to the script, never pasted into it.
-- With `mac`, only numbers in `SMS_TEST_RECIPIENTS` get a message, and the app refuses to start with it in production.
+- With `mac`, only numbers in `SMS_TEST_RECIPIENTS` get a message, and the app refuses to start with it anywhere but the development server on macOS. What the script prints can hold the number, so only a code is kept.
+- A text still waiting when the setting is changed to `none` fails for good (`sms_off`).
 - **Email:** any EU provider, over SMTP. Choose it in the launch milestone.
 - The sender name is the store's. Replies go to the store's address. The sending domain is neutral.
 

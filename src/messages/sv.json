@@ -465,5 +465,10 @@
 	"deliver_signed_out": "Du har blivit utloggad.",
 	"deliver_gone": "Adressen finns inte längre. Välj en annan.",
 	"deliver_no_answer": "Vi kunde inte nå butiken. Försök igen.",
-	"deliver_retry": "Försök igen"
+	"deliver_retry": "Försök igen",
+	"sms_order": "{store}: order {number}, {total}. {link}",
+	"sms_order_unnamed": "Order {number}, {total}. {link}",
+	"checkout_phone_hint_texts": "Vi skickar ett sms med bekräftelsen hit och ringer om leveransen.",
+	"dev_messages_text_length": "{length} av 160 tecken",
+	"dev_messages_text": "Sms"
 }

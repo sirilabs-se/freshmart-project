@@ -6,8 +6,8 @@ import { createWithTenant, type WithTenant } from '#lib/server/db/tenant.ts';
 import { appPool, platformPool } from '../../../../tests/db/connections.ts';
 import { testEnv } from '../../../../tests/db/env.ts';
 import { addStore, type TestStore } from '../../../../tests/db/stores.ts';
-import { addMessage, cleanUp } from './outbox.ts';
-import { SendError, type EmailSender } from './senders.ts';
+import { addMessage, addText, cleanUp, newestMessages } from './outbox.ts';
+import { createMacSender, SendError, type EmailSender, type TextSender } from './senders.ts';
 import { createWorker, type WorkerOptions } from './worker.ts';
 
 let platform: pg.Pool;
@@ -78,6 +78,7 @@ const worker = (sender: EmailSender, options: Partial<WorkerOptions> = {}) =>
 				accentColor: null
 			}),
 		sender,
+		textSender: null,
 		now: () => clock,
 		log: (line) => logged.push(line),
 		...options
@@ -301,5 +302,70 @@ describe('the worker', () => {
 		await expect.poll(() => sent.length).toBe(1);
 		await sending.stop();
 		expect(logged).toEqual(['Notification worker: 57P01']);
+	});
+});
+
+describe('a text message', () => {
+	const number = '+46701740605';
+	const addOne = (recipient = number) =>
+		withTenant(store.tenantId, (tx) =>
+			addText(tx, {
+				recipient,
+				locale: 'sv',
+				payload: { link, number: '100001', totalOre: 4900 }
+			})
+		);
+	function fakeTexts(sends = true) {
+		const sent: Parameters<TextSender['send']>[0][] = [];
+		const textSender: TextSender = { sends, send: (text) => Promise.resolve(void sent.push(text)) };
+		return { textSender, sent };
+	}
+
+	it('goes to the sender of texts, and no email sender', async () => {
+		await addOne();
+		const email = fakeSender();
+		const { textSender, sent } = fakeTexts();
+		await worker(email.sender, { textSender }).runOnce();
+		expect(email.sent).toEqual([]);
+		expect(sent).toEqual([{ to: number, text: `Butiken Hörnet: order 100001, 49,00 kr. ${link}` }]);
+		expect(await rows()).toMatchObject([{ status: 'sent', payload: null }]);
+	});
+
+	it('keeps its payload in preview, and is only for a Swedish mobile', async () => {
+		await expect(addOne('+4681234567')).rejects.toThrow('mobile');
+		await addOne();
+		await worker(fakeSender().sender, { textSender: fakeTexts(false).textSender }).runOnce();
+		expect(await rows()).toMatchObject([{ status: 'sent', payload: { number: '100001' } }]);
+	});
+
+	it('that waits when texts are turned off fails for good, with its own code', async () => {
+		await addOne();
+		await worker(fakeSender().sender).runOnce();
+		expect(await rows()).toMatchObject([
+			{ status: 'failed', last_error: 'sms_off', attempts: 1, payload: null }
+		]);
+	});
+
+	it('leaves no number and no text in the log or the error', async () => {
+		await addOne();
+		logged.length = 0;
+		const textSender = createMacSender(['+46721234567'], { command: '/usr/bin/false' });
+		await worker(fakeSender().sender, { textSender }).runOnce();
+		const [row] = await rows();
+		expect(row.last_error).toBe('not_allowed');
+		expect(logged.join()).toContain('not_allowed');
+		for (const secret of [number, '701740605', link, '100001']) {
+			expect(logged.join()).not.toContain(secret);
+		}
+	});
+
+	it('cannot be read from another store', async () => {
+		await addOne();
+		const other = await addStore(platform, 'outbox-other');
+		const seenBy = async (tenantId: string) =>
+			(await withTenant(tenantId, (tx) => newestMessages(tx, 10))).map(({ channel }) => channel);
+		// A test store has one email of its own.
+		expect(await seenBy(other.tenantId)).toEqual(['email']);
+		expect(await seenBy(store.tenantId)).toEqual(['sms']);
 	});
 });

@@ -1,7 +1,7 @@
 // What /dev/messages shows and does. Only used when DEV_PAGES is on.
 import { readPlatform, withTenant } from '#lib/server/db/index.ts';
 import { listStores, messageStore } from '#lib/server/modules/tenancy/index.ts';
-import { addMessage, newestMessages, render } from '#lib/server/notifications/index.ts';
+import { addMessage, newestMessages, render, renderText } from '#lib/server/notifications/index.ts';
 
 const shown = 50;
 /** The stores of `npm run db:sample`. */
@@ -18,7 +18,13 @@ export async function recentMessages() {
 				return found.map(({ payload, ...message }) => {
 					let written = null;
 					try {
-						if (payload) written = render(message.template, payload, message.locale as 'sv', store);
+						const locale = message.locale as 'sv';
+						if (payload && message.channel === 'sms') {
+							const text = renderText(message.template, payload, locale, store);
+							if (text !== null) written = { subject: null, text, html: null };
+						} else if (payload) {
+							written = render(message.template, payload, locale, store);
+						}
 					} catch {
 						// A payload of an older form is not shown.
 					}

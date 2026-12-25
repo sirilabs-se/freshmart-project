@@ -1,5 +1,8 @@
-// How an email leaves the app: not at all (`preview`), or over SMTP.
+// How a message leaves the app. An email: not at all (`preview`), or over SMTP. A text: not at all
+// (`preview`), or through Messages on the owner's Mac (`mac`).
+import { execFile } from 'node:child_process';
 import nodemailer from 'nodemailer';
+import { isSwedishMobile, normalizedPhone } from '#lib/domain/account.ts';
 
 export type Email = {
 	from: { name: string; address: string };
@@ -106,4 +109,75 @@ export function emailSettings(env: {
 	if (!/^[^\s<>,;"@]+@[^\s<>,;"@]+$/.test(env.from))
 		throw new Error('EMAIL_FROM must be one plain email address.');
 	return { provider, url: env.url, from: env.from };
+}
+
+export type TextSender = {
+	/** False for `preview`: nothing leaves, so the payload is kept. */
+	sends: boolean;
+	send: (message: { to: string; text: string }) => Promise<void>;
+};
+
+export const previewTextSender: TextSender = { sends: false, send: async () => {} };
+
+// The number and the text are arguments of the script, never part of it.
+const macScript = `on run argv
+	tell application "Messages"
+		set viaPhone to 1st account whose service type = SMS
+		send (item 2 of argv) to participant (item 1 of argv) of viaPhone
+	end tell
+end run`;
+
+/** Sends through Messages on this Mac, and only to the numbers for testing. */
+export function createMacSender(
+	recipients: string[],
+	{ command = 'osascript', limitMs = sendLimitMs } = {}
+): TextSender {
+	return {
+		sends: true,
+		async send({ to, text }) {
+			if (!recipients.includes(to)) throw new SendError('not_allowed', true);
+			await new Promise<void>((resolve, reject) => {
+				execFile(
+					command,
+					['-e', macScript, to, text],
+					{ timeout: limitMs, killSignal: 'SIGKILL' },
+					(error) => {
+						if (!error) return resolve();
+						// What it prints can hold the number: only a code is kept.
+						if (error.killed) return reject(new SendError('timeout'));
+						const code = typeof error.code === 'number' ? error.code : 'error';
+						reject(new SendError(`osascript_${code}`));
+					}
+				);
+			});
+		}
+	};
+}
+
+export type SmsSettings =
+	{ provider: 'preview' | 'none' } | { provider: 'mac'; recipients: string[] };
+
+/** Reads the settings. Throws, without the numbers, so that the app does not start. */
+export function smsSettings(env: {
+	provider?: string;
+	recipients?: string;
+	/** The development server. */
+	dev: boolean;
+	platform: string;
+}): SmsSettings {
+	const provider = env.provider || 'preview';
+	if (provider === 'preview' || provider === 'none') return { provider };
+	if (provider !== 'mac') throw new Error('SMS_PROVIDER must be "preview", "none" or "mac".');
+	if (!env.dev) throw new Error('SMS_PROVIDER=mac works only with the development server.');
+	if (env.platform !== 'darwin') throw new Error('SMS_PROVIDER=mac works only on macOS.');
+	const recipients = (env.recipients ?? '')
+		.split(',')
+		.filter((entry) => entry.trim())
+		.map((entry) => normalizedPhone(entry) ?? '');
+	if (!recipients.length || !recipients.every(isSwedishMobile)) {
+		throw new Error(
+			'SMS_TEST_RECIPIENTS must be a list of Swedish mobile numbers, separated by commas.'
+		);
+	}
+	return { provider, recipients };
 }

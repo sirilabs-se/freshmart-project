@@ -711,3 +711,34 @@ test.describe('in Swedish on a small screen', () => {
 		await noSidewaysScroll(page);
 	});
 });
+
+for (const [locale, said] of [
+	['en', ': order '],
+	['sv', ': order ']
+] as const) {
+	test(`the order's text shows on /dev/messages, once, in ${locale}`, async ({ page }) => {
+		const phone = phoneNumber();
+		const cookie = await guestWith('apples');
+		const values = await filledForm(cookie, { phone });
+		const headers = { cookie: `${cookie}; PARAGLIDE_LOCALE=${locale}` };
+		// Pressed twice.
+		for (let press = 0; press < 2; press++) {
+			const reply = await form('/checkout?/order', values, headers);
+			expect(reply.status).toBe(303);
+		}
+		await page.goto(at(host, '/dev/messages'));
+		const text = page.getByRole('article').filter({ hasText: `+46${phone.slice(1)}` });
+		await expect(text).toHaveCount(1);
+		await expect(text).toContainText(said);
+		await expect(text).toContainText(locale === 'sv' ? '69,00 kr' : '69.00 SEK');
+		await expect(text).toContainText(/\d+ (of|av) 160/);
+		await expect(text.getByRole('link')).toHaveAttribute('href', /\/o\/[\w-]{43}$/);
+		await expect(text.locator('iframe')).toHaveCount(0);
+	});
+}
+
+test('the phone field says that the number gets a text', async ({ page }) => {
+	await useCookie(page, await guestWith('apples'));
+	await page.goto(at(host, '/checkout'));
+	await expect(field(page, 'Phone')).toHaveAccessibleDescription(/a text with your confirmation/);
+});

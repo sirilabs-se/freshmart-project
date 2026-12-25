@@ -19,8 +19,8 @@ import {
 	nextOrderNumber,
 	storeSettings
 } from '#lib/server/modules/tenancy/index.ts';
-import { addMessage } from '#lib/server/notifications/index.ts';
-import { limits } from '#lib/server/rate-limits.ts';
+import { addMessage, addText } from '#lib/server/notifications/index.ts';
+import { count, countIfUnder, limits } from '#lib/server/rate-limits.ts';
 import { newToken } from '#lib/server/tokens.ts';
 import { createCartFlows, type Cart, type Shopper } from './flows.ts';
 import { hasEarlierOrder, unitsOrdered } from './orders.ts';
@@ -94,7 +94,9 @@ beforeAll(async () => {
 		nextOrderNumber,
 		storeSettings,
 		hasReturnsPage: async (tx, locale) => !!(await contentPage(tx, 'returns', locale)),
-		addMessage
+		addMessage,
+		addText,
+		textsOn: true
 	};
 	orders = createOrderFlows(orderNeeds);
 	a = await shop('a');
@@ -103,6 +105,8 @@ beforeAll(async () => {
 afterAll(async () => {
 	await Promise.all([platform.end(), app.end()]);
 });
+
+const later = (hours: number) => new Date(start.getTime() + hours * 60 * 60_000);
 
 /** A browser with an IP of its own, so that no test uses up another's limits. */
 const guest = (store: Shop = a, over: Partial<Shopper> = {}): Shopper => ({
@@ -741,5 +745,108 @@ describe('the logs', () => {
 			expect(logged).not.toContain(value);
 		}
 		expect((await show(shopper)).lines).toHaveLength(1);
+	});
+});
+
+describe('the confirmation text', () => {
+	const texts = async (number: string) =>
+		rows<{ locale: string; payload: Record<string, unknown> }>(
+			`select locale, payload from notifications
+			where tenant_id = $1 and channel = 'sms' and recipient = $2`,
+			a.tenantId,
+			`+46${number.slice(1)}`
+		);
+	const order = async (over: Partial<NewOrder>, flows = orders) => {
+		const shopper = await filled([a.apples]);
+		return placed(await flows.placeOrder(shopper, await checkout(shopper, over)));
+	};
+
+	it.each(['sv', 'en'] as const)('is added once, in %s, also when sent twice', async (locale) => {
+		const number = phone();
+		const shopper = await filled([a.apples]);
+		const input = await checkout(shopper, { phone: number, locale });
+		const [first] = await Promise.all([
+			orders.placeOrder(shopper, input),
+			orders.placeOrder(shopper, input)
+		]);
+		const { order, linkToken } = placed(first);
+		expect(await texts(number)).toEqual([
+			{
+				locale,
+				payload: {
+					link: `https://a.example.se/o/${linkToken}`,
+					number: order.number,
+					totalOre: order.totalOre
+				}
+			}
+		]);
+	});
+
+	it('is left out for a landline and when texts are off, with the email as usual', async () => {
+		const email = ownEmail();
+		await order({ email, phone: '08-123 45 67' });
+		const number = phone();
+		await order({ email, phone: number }, createOrderFlows({ ...orderNeeds, textsOn: false }));
+		expect(await mails(email)).toHaveLength(2);
+		expect(await texts(number)).toEqual([]);
+		expect(await texts('081234567')).toEqual([]);
+	});
+
+	it('that cannot be added leaves no order', async () => {
+		const email = ownEmail();
+		const failing = createOrderFlows({
+			...orderNeeds,
+			addText: (tx, message) => addText(tx, { ...message, locale: 'de' as 'sv' })
+		});
+		await expect(order({ email }, failing)).rejects.toThrow();
+		expect(await mails(email)).toEqual([]);
+		expect(await rows('select 1 from orders where email = $1', email)).toEqual([]);
+	});
+
+	it('is at most 5 to one number in 24 hours, and the order is placed all the same', async () => {
+		const number = phone();
+		const email = ownEmail();
+		// Spread out, because a number also has a limit of orders in an hour.
+		for (let hour = 0; hour < 7; hour++) {
+			const shopper = await filled([a.apples], guest(a, { now: later(hour * 2) }));
+			placed(await orders.placeOrder(shopper, await checkout(shopper, { email, phone: number })));
+		}
+		expect(await texts(number)).toHaveLength(5);
+		expect(await mails(email)).toHaveLength(7);
+	});
+
+	it('is at most 200 from one store in 24 hours, logged with the store only', async () => {
+		const store = await shop('texts');
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		await withTenant(store.tenantId, async (tx) => {
+			for (let i = 0; i < limits.textByStore.max; i++) {
+				await count(tx, store.tenantId, [{ limit: 'textByStore', who: [] }], start);
+			}
+		});
+		const number = phone();
+		const shopper = await filled([store.apples], guest(store));
+		placed(await orders.placeOrder(shopper, await checkout(shopper, { phone: number })));
+		expect(
+			await rows(
+				`select channel from notifications where tenant_id = $1 and channel = 'sms'`,
+				store.tenantId
+			)
+		).toEqual([]);
+		expect(warn.mock.calls).toEqual([[`Store ${store.tenantId}: the limit of texts is reached`]]);
+		warn.mockRestore();
+		// The number's own count went back with it.
+		expect(
+			await withTenant(store.tenantId, (tx) =>
+				countIfUnder(
+					tx,
+					store.tenantId,
+					Array.from({ length: 5 }, () => ({
+						limit: 'textByPhone' as const,
+						who: [`+46${number.slice(1)}`]
+					})),
+					start
+				)
+			)
+		).toBeNull();
 	});
 });

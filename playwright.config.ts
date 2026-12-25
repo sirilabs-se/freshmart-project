@@ -33,7 +33,8 @@ export default defineConfig({
 			DATABASE_APP_URL: testEnv.DATABASE_APP_URL ?? '',
 			DATABASE_PLATFORM_URL: testEnv.DATABASE_PLATFORM_URL ?? '',
 			// Never a real provider in a test.
-			EMAIL_PROVIDER: 'preview'
+			EMAIL_PROVIDER: 'preview',
+			SMS_PROVIDER: 'preview'
 		},
 		reuseExistingServer: false,
 		timeout: 120_000

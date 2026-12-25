@@ -460,7 +460,8 @@ async function startApp() {
 			ADDRESS_HEADER: 'x-forwarded-for',
 			DATABASE_APP_URL: testEnv.DATABASE_APP_URL,
 			DATABASE_PLATFORM_URL: testEnv.DATABASE_PLATFORM_URL,
-			EMAIL_PROVIDER: 'preview'
+			EMAIL_PROVIDER: 'preview',
+			SMS_PROVIDER: 'preview'
 		}
 	});
 	let output = '';

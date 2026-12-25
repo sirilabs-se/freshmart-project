@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { oneLine, render, type MessageStore } from './templates.ts';
+import { oneLine, render, type MessageStore, renderText } from './templates.ts';
 
 const store: MessageStore = {
 	name: 'Åke & "Söner" <b>',
@@ -110,5 +110,31 @@ describe('the order email', () => {
 		const { text } = render('order-placed', bare, 'en', store);
 		expect(text).not.toContain('returns');
 		expect(text).not.toContain('Discount');
+	});
+});
+
+describe('the text of an order', () => {
+	const payload = {
+		link: `https://${'a'.repeat(40)}.example.se/o/${'t'.repeat(43)}`,
+		number: '100001',
+		totalOre: 123_456_789
+	};
+	// The basic alphabet of GSM 03.38, as far as these texts go.
+	const gsm = /^[A-Za-z0-9 ÅÄÖåäöÉé@£$_!"#%&'()*+,\-./:;<=>?]+$/;
+
+	it.each(['sv', 'en'] as const)('fits in one SMS, in %s', (locale) => {
+		const store = { name: `Åke é Łucja 🍎\r\n${'Matbutiken '.repeat(20)}` };
+		const text = renderText('order-sms', payload, locale, store)!;
+		expect(text.length).toBeLessThanOrEqual(160);
+		expect(text).toMatch(gsm);
+		expect(text.startsWith('Åke é')).toBe(true);
+		expect(text).toContain('100001');
+		expect(text).toContain(locale === 'sv' ? '1 234 567,89 kr' : '1,234,567.89 SEK');
+		expect(text.endsWith(payload.link)).toBe(true);
+	});
+
+	it('is nothing when even without the name it does not fit', () => {
+		const link = `https://${'a'.repeat(63)}.${'b'.repeat(63)}.se/o/${'t'.repeat(43)}`;
+		expect(renderText('order-sms', { ...payload, link }, 'sv', { name: 'Butik' })).toBeNull();
 	});
 });
