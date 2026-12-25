@@ -361,5 +361,6 @@
 	"code_no_discount": "No discount:",
 	"first_order_title": "{percent}% off your first order",
 	"first_order_text": "Create an account and use the code {code} in your cart.",
-	"join_text_offer": "It takes a minute, and your first order is {percent}% off with the code {code}."
+	"join_text_offer": "It takes a minute, and your first order is {percent}% off with the code {code}.",
+	"sort_popular": "Most popular"
 }

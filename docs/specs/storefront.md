@@ -48,7 +48,7 @@ Filters and sorting are kept in the address, so a filtered page can be shared.
 
 **Home, signed in.** Keep the account links, categories, "Order again" (last delivered order) and deals. "Deals for you" becomes "Weekly deals". Hide "Order again" when there is no such order.
 
-**Product list.** Sorting is by name, lowest price or highest price; "Most popular", the most ordered in the last 30 days, comes in task 4.3. Filters are in the address: `type`, `organic`, `swedish`, `offer`, `max` (kronor), `sort` and `show`. An offer shows the earlier price struck through, with a note that it is the lowest price of the 30 days before the offer, and the saving in percent, never rounded up.
+**Product list.** Sorting is by "Most popular" (the most ordered in the last 30 days, then by name), which is the first choice, name, lowest price or highest price. Filters are in the address: `type`, `organic`, `swedish`, `offer`, `max` (kronor), `sort` and `show`. An offer shows the earlier price struck through, with a note that it is the lowest price of the 30 days before the offer, and the saving in percent, never rounded up.
 
 **Search.** `/search?q=` shows the same list, sorted by "Best match" unless another sorting is chosen: names with a word that starts with the text first, then the rest, each by name. Every word must be in the product's name, type or category; upper and lower case are the same, but `a` does not find `å`. Without a text it shows all products. The page is `noindex`. Suggestions start at the second character.
 
@@ -67,6 +67,7 @@ Promo errors: nothing typed, unknown code, expired, sign in to use it (with a li
 4. "Payment" shows one line: pay by cash or card when the order arrives.
 5. If prices or availability changed, stay on the page, list each change and ask the customer to press "Place order" again.
 6. The email and phone fields say what they are used for: the confirmation, and calls about the delivery. Mention SMS only when it is on.
+6. The form asks for one "Full name". Pressing the button twice places one order. A product that ran out is named, and must be removed before the order can be placed; a promo code that stopped working shows as a changed total.
 
 **Confirmation and order.** Show the delivery text instead of a date and time. Show the VAT per rate below the total. After delivery, show "Paid by card" or "Paid by cash". If staff removed products, show the old quantity struck through and "Some products were out of stock".
 

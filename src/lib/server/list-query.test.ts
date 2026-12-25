@@ -11,14 +11,14 @@ const nothing = {
 	swedish: false,
 	offer: false,
 	max: null,
-	sort: 'name',
+	sort: 'popular',
 	show: 24
 };
 
 describe('parseListQuery', () => {
 	it('ignores wrong and unknown values', () => {
 		for (const search of [
-			'type=Cars&organic=yes&swedish=0&offer=true&max=-5&sort=popular&show=x',
+			'type=Cars&organic=yes&swedish=0&offer=true&max=-5&sort=rating&show=x',
 			'max=1e9&show=-48&utm=1&organic=&sort=',
 			'max=100&show=1',
 			'max=12.5&show=99999999999'
@@ -39,7 +39,7 @@ describe('parseListQuery', () => {
 	it('reads what listSearch writes', () => {
 		const search = '?type=Fruit&organic=1&swedish=1&offer=1&max=50&sort=price&show=48';
 		expect(listSearch(parse(search))).toBe(search);
-		expect(listSearch(parse('sort=name&max=100'))).toBe('');
+		expect(listSearch(parse('sort=popular&max=100'))).toBe('');
 	});
 });
 
@@ -55,6 +55,6 @@ describe('parseListQuery in a search', () => {
 	});
 
 	it('knows no best match outside a search', () => {
-		expect(parse('sort=match').sort).toBe('name');
+		expect(parse('sort=match').sort).toBe('popular');
 	});
 });

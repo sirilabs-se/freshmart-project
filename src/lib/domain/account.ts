@@ -36,7 +36,9 @@ export type Field =
 	| 'street'
 	| 'details'
 	| 'postcode'
-	| 'city';
+	| 'city'
+	| 'name'
+	| 'note';
 
 export type Problems = Partial<Record<Field, Problem>>;
 
@@ -120,7 +122,10 @@ export const maxLengths = {
 	street: 100,
 	details: 100,
 	postcode: 6,
-	city: 50
+	city: 50,
+	/** A full name in one field: a first and a last name. */
+	name: 161,
+	note: 500
 } as const;
 
 /**
@@ -128,7 +133,7 @@ export const maxLengths = {
  * which can make an address look different from what it is. PostgreSQL refuses some of the
  * control characters, and none of these belong in a text.
  */
-const control = /[\p{Cc}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]/u;
+export const control = /[\p{Cc}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]/u;
 /** Spaces, characters that are not drawn, and the empty Braille pattern. */
 const unseen = /^[\s\p{Cf}\p{Default_Ignorable_Code_Point}\u2800]*$/u;
 
@@ -136,7 +141,7 @@ const unseen = /^[\s\p{Cf}\p{Default_Ignorable_Code_Point}\u2800]*$/u;
 export const isBlank = (value: string) => unseen.test(value);
 
 /** A text that must be there, unless it is optional. Spaces around it do not count. */
-function textProblem(
+export function textProblem(
 	value: string,
 	field: keyof typeof maxLengths,
 	optional = false

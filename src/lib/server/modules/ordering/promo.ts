@@ -1,4 +1,4 @@
-// Reads of the store's promo codes, and whether a customer has ordered before.
+// Reads of the store's promo codes.
 import { and, desc, eq, gt, isNull, lte, or } from 'drizzle-orm';
 import type { TenantTx } from '#lib/server/db/tenant.ts';
 import { carts, promoCodes } from '#lib/server/db/schema/index.ts';
@@ -43,15 +43,4 @@ export async function firstOrderOffer(
 		.orderBy(desc(promoCodes.percent));
 	const best = found.filter((row) => row.percent === found[0].percent);
 	return best.sort((a, b) => a.code.localeCompare(b.code, 'sv'))[0] ?? null;
-}
-
-/**
- * True if the store has an order that was not cancelled, by this account or by a guest with this
- * email. There are no orders yet: task 4.3 completes it.
- */
-export function hasEarlierOrder(
-	...customer: [tx: TenantTx, accountId: string, email: string]
-): Promise<boolean> {
-	void customer;
-	return Promise.resolve(false);
 }

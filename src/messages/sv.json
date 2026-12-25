@@ -361,5 +361,6 @@
 	"code_no_discount": "Ingen rabatt:",
 	"first_order_title": "{percent} % rabatt på din första beställning",
 	"first_order_text": "Skapa ett konto och använd koden {code} i varukorgen.",
-	"join_text_offer": "Det tar en minut, och din första beställning får {percent} % rabatt med koden {code}."
+	"join_text_offer": "Det tar en minut, och din första beställning får {percent} % rabatt med koden {code}.",
+	"sort_popular": "Mest populära"
 }

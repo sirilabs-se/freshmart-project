@@ -14,6 +14,9 @@ import {
 	contentPages,
 	deliveryAreas,
 	notifications,
+	orderEvents,
+	orderItems,
+	orders,
 	priceHistory,
 	promoCodes,
 	products,
@@ -35,11 +38,12 @@ export type TestStore = {
 	accountId: string;
 	cartId: string;
 	promoCodeId: string;
+	orderId: string;
 };
 
 /**
  * Adds a store with settings, an unverified domain `<slug>.example.se`, a default branch and one
- * delivery area, a category with one draft product, its price and one past price, and an account with a session, a link, an address a cart with the product and a promo code, WELCOME. The slug is the label with a random ending, so each test file has its own stores.
+ * delivery area, a category with one draft product, its price and one past price, and an account with a session, a link, an address a cart with the product and a promo code, WELCOME, and an old order of the account. The slug is the label with a random ending, so each test file has its own stores.
  */
 export async function addStore(platform: pg.Pool, label: string): Promise<TestStore> {
 	const db = drizzle(platform);
@@ -128,6 +132,49 @@ export async function addStore(platform: pg.Pool, label: string): Promise<TestSt
 		await tx
 			.insert(cartItems)
 			.values({ tenantId: tenant.id, cartId: cart.id, productId: product.id, quantity: 1 });
+		const [order] = await tx
+			.insert(orders)
+			.values({
+				tenantId: tenant.id,
+				branchId: branch.id,
+				accountId: account.id,
+				number: 'SEED',
+				idempotencyKey: `seed-key-${slug}`,
+				linkTokenHash: `seed-link-${slug}`,
+				// Long ago, so that it counts for no popularity.
+				placedAt: new Date('2020-01-01T00:00:00Z'),
+				name: 'Someone',
+				email: 'seed@example.com',
+				street: 'Street 1',
+				postcode: '12345',
+				city: 'Town',
+				subtotalOre: 2000,
+				discountOre: 0,
+				deliveryFeeOre: 0,
+				totalOre: 2000,
+				vatLines: [],
+				locale: 'sv'
+			})
+			.returning();
+		await tx.insert(orderItems).values({
+			tenantId: tenant.id,
+			orderId: order.id,
+			productId: product.id,
+			name: 'Product',
+			sizeText: '500 g',
+			unitPriceOre: 2000,
+			vatClass: 'food',
+			vatPercent: 12,
+			quantityOrdered: 1,
+			quantity: 1
+		});
+		await tx.insert(orderEvents).values({
+			tenantId: tenant.id,
+			orderId: order.id,
+			type: 'placed',
+			actorAccountId: account.id,
+			createdAt: order.placedAt
+		});
 		// A message that is already sent, so that no worker takes it.
 		await tx.insert(notifications).values({
 			tenantId: tenant.id,
@@ -143,6 +190,7 @@ export async function addStore(platform: pg.Pool, label: string): Promise<TestSt
 			accountId: account.id,
 			cartId: cart.id,
 			promoCodeId: promoCode.id,
+			orderId: order.id,
 			categoryId: category.id,
 			productId: product.id,
 			branchProductId: branchProduct.id,

@@ -14,6 +14,7 @@ const product = (name: string, more: Partial<ListedProduct> = {}): ListedProduct
 	originCountry: 'ES',
 	priceOre: 2000,
 	offer: null,
+	popularity: 0,
 	...more
 });
 
@@ -31,7 +32,7 @@ const nothing: ListQuery = {
 	swedish: false,
 	offer: false,
 	max: null,
-	sort: 'name',
+	sort: 'popular',
 	show: 24
 };
 
@@ -63,6 +64,21 @@ describe('the filters', () => {
 });
 
 describe('the sorting', () => {
+	it('puts the most popular first, and those alike by name', () => {
+		const list = [
+			product('Citron'),
+			product('Äpple', { popularity: 7 }),
+			product('Banan', { popularity: 7 }),
+			product('Dill', { popularity: 9 })
+		];
+		expect(filterAndSort(list, nothing, 'sv').map((p) => p.name)).toEqual([
+			'Dill',
+			'Banan',
+			'Äpple',
+			'Citron'
+		]);
+	});
+
 	it('puts Å, Ä and Ö last in Swedish, in that order', () => {
 		expect(names({})).toEqual(['Banan', 'Zucchini', 'Ål', 'Äpple', 'Ärtor', 'Öl']);
 		expect(names({}, 'en')).toEqual(['Ål', 'Äpple', 'Ärtor', 'Banan', 'Öl', 'Zucchini']);

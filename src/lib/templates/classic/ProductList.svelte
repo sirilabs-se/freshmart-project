@@ -156,6 +156,7 @@
 
 	const sortNames = $derived({
 		match: m.sort_match(),
+		popular: m.sort_popular(),
 		name: m.sort_name(),
 		price: m.sort_price(),
 		'price-desc': m.sort_price_desc()

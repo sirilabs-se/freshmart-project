@@ -6,7 +6,7 @@ import { startsWord } from './search-match.ts';
 export const pageSize = 24;
 
 /** `match`, best match first, is a choice only in a search. */
-export const sortOrders = ['match', 'name', 'price', 'price-desc'] as const;
+export const sortOrders = ['match', 'popular', 'name', 'price', 'price-desc'] as const;
 export type SortOrder = (typeof sortOrders)[number];
 
 export type ListQuery = {
@@ -36,6 +36,8 @@ export type ListedProduct = {
 	/** What the customer pays now. */
 	priceOre: number;
 	offer: object | null;
+	/** Units ordered in the last 30 days. */
+	popularity: number;
 };
 
 /** What the products of a page allow: their types and the top of the price slider. */
@@ -76,6 +78,7 @@ export function filterAndSort<P extends ListedProduct>(
 	const best = (p: P) => Number(startsWord(p.name, query.q ?? ''));
 	const orders: Record<SortOrder, (a: P, b: P) => number> = {
 		match: (a, b) => best(b) - best(a) || byName(a, b),
+		popular: (a, b) => b.popularity - a.popularity || byName(a, b),
 		name: byName,
 		price: (a, b) => a.priceOre - b.priceOre || byName(a, b),
 		'price-desc': (a, b) => b.priceOre - a.priceOre || byName(a, b)

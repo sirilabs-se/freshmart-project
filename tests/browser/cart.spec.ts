@@ -7,6 +7,7 @@ import { addCategory, addProduct } from '../db/catalogue-data.ts';
 import { platformPool } from '../db/connections.ts';
 import { addStore, type TestStore } from '../db/stores.ts';
 import { at, request } from './http.ts';
+import { ready } from './ready.ts';
 
 const password = 'Abcdef1!';
 
@@ -139,12 +140,6 @@ async function press(page: Page, target: Locator) {
 	await tabTo(page, target);
 	await page.keyboard.press('Enter');
 }
-
-/** Waits until the page's script has taken over. */
-const ready = (page: Page, javaScriptEnabled: boolean) =>
-	javaScriptEnabled
-		? expect(headerCart(page)).toHaveAttribute('aria-haspopup', 'dialog')
-		: Promise.resolve();
 
 for (const javaScriptEnabled of [true, false]) {
 	test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript', () => {

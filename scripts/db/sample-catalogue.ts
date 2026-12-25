@@ -86,13 +86,14 @@ export async function addSampleCatalogue(
 						to: today.add({ days: offerDays.after })
 					};
 		const setting: PriceSetting = { priceOre: sample.wasOre ?? sample.priceOre, offer };
-		// popularity is left alone: orders will set it.
+		// The nightly job (task 4.7) works popularity out from the orders.
 		const price = {
 			priceOre: setting.priceOre,
 			offerPriceOre: offer?.priceOre ?? null,
 			offerFrom: offer?.from.toString() ?? null,
 			offerTo: offer?.to.toString() ?? null,
-			isAvailable: !sample.isOutOfStock
+			isAvailable: !sample.isOutOfStock,
+			popularity: sample.popularity ?? 0
 		};
 		const [branchProduct] = await tx
 			.insert(branchProducts)
