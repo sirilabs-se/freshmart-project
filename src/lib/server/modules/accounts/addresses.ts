@@ -5,6 +5,7 @@ import {
 	isBlank,
 	maxAddresses,
 	normalizedPostcode,
+	sameAddress,
 	type AddressInput
 } from '#lib/domain/account.ts';
 import type { TenantTx } from '#lib/server/db/tenant.ts';
@@ -95,6 +96,17 @@ export async function addAddress(
 ): Promise<'ok' | 'full' | 'gone'> {
 	const added = await insert(tx, accountId, input);
 	return typeof added === 'string' ? added : 'ok';
+}
+
+/**
+ * Keeps the address of an order. One that is at the same place is not added again, the default
+ * stays unless this is the first, and an account with 20 keeps what it has.
+ */
+export async function saveAddress(tx: TenantTx, accountId: string, input: AddressInput) {
+	// Locked first: of two at the same moment, the second finds what the first added.
+	if (!(await lockAccount(tx, accountId))) return;
+	const have = await listAddresses(tx, accountId);
+	if (!have.some((address) => sameAddress(address, input))) await insert(tx, accountId, input);
 }
 
 /**

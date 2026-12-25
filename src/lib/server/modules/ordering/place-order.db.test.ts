@@ -10,7 +10,14 @@ import { totals } from '#lib/domain/totals.ts';
 import { vatLines } from '#lib/domain/vat.ts';
 import { createWithTenant, type WithTenant } from '#lib/server/db/tenant.ts';
 import { describeError } from '#lib/server/error-log.ts';
-import { headerAccount, lockAccount } from '#lib/server/modules/accounts/index.ts';
+import {
+	changeAddress,
+	deleteAddress,
+	headerAccount,
+	listAddresses,
+	lockAccount,
+	saveAddress
+} from '#lib/server/modules/accounts/index.ts';
 import { productsInCategory, savePopularity } from '#lib/server/modules/catalogue/index.ts';
 import {
 	contentPage,
@@ -90,6 +97,7 @@ beforeAll(async () => {
 	carts = createCartFlows(needs);
 	orderNeeds = {
 		...needs,
+		saveAddress,
 		deliversTo,
 		nextOrderNumber,
 		storeSettings,
@@ -680,6 +688,103 @@ describe('the cart at the checkout', () => {
 		expect(await carts.review(shopper.storeId, shopper, seen(cart), start)).toMatchObject({
 			changes: []
 		});
+	});
+});
+
+describe('saving the address', () => {
+	const signedIn = async () => {
+		const { id } = await account();
+		return filled([a.apples], guest(a, { accountId: id }));
+	};
+	const saved = (shopper: Shopper, store: Shop = a) =>
+		withTenant(store.tenantId, (tx) => listAddresses(tx, shopper.accountId!));
+	const have = (shopper: Shopper, count: number) =>
+		platform.query(
+			`insert into addresses (tenant_id, account_id, label, street, postcode, city, is_default)
+			select $1, $2, 'Old', 'Oldstreet ' || n, '12345', 'Stad', n = 1
+			from generate_series(1, $3::int) as n`,
+			[a.tenantId, shopper.accountId, count]
+		);
+	const save = { save: true, label: ' Home ' };
+
+	it('adds it to the account as the default, only when asked', async () => {
+		const unticked = await signedIn();
+		placed(await place(unticked, { label: 'Home' }));
+		expect(await saved(unticked)).toEqual([]);
+
+		const shopper = await signedIn();
+		placed(await place(shopper, save));
+		expect(await saved(shopper)).toMatchObject([
+			{
+				label: 'Home',
+				street: 'Testgatan 1',
+				details: null,
+				postcode: '12345',
+				city: 'Stad',
+				isDefault: true
+			}
+		]);
+	});
+
+	it('keeps the default, and adds no address twice', async () => {
+		const shopper = await signedIn();
+		await have(shopper, 1);
+		placed(await place(shopper, save));
+		await filled([a.apples], shopper);
+		placed(await place(shopper, { ...save, label: 'Again', street: ' Testgatan 1 ' }));
+		expect(await saved(shopper)).toMatchObject([
+			{ label: 'Old', isDefault: true },
+			{ label: 'Home', isDefault: false }
+		]);
+	});
+
+	it('saves one address when the order is sent twice at the same moment', async () => {
+		const shopper = await signedIn();
+		const input = await checkout(shopper, save);
+		const both = await Promise.all([
+			orders.placeOrder({ ...shopper }, input),
+			orders.placeOrder({ ...shopper }, input)
+		]);
+		expect(both.map((result) => result.ok)).toEqual([true, true]);
+		expect(await saved(shopper)).toHaveLength(1);
+	});
+
+	it('saves nothing when the order is refused, and needs a name', async () => {
+		const shopper = await signedIn();
+		expect(await place(shopper, { ...save, postcode: '999 99' })).toMatchObject({
+			reason: 'area'
+		});
+		expect(await place(shopper, { save: true, label: '' })).toMatchObject({
+			reason: 'invalid',
+			problems: { label: 'empty' }
+		});
+		expect(await saved(shopper)).toEqual([]);
+	});
+
+	it('places the order of a full account without adding the address', async () => {
+		const shopper = await signedIn();
+		await have(shopper, 20);
+		placed(await place(shopper, save));
+		expect(await saved(shopper)).toHaveLength(20);
+	});
+
+	it('ignores the box of a guest, also without a name', async () => {
+		const shopper = await filled();
+		placed(await place(shopper, { save: true, label: '' }));
+	});
+
+	it('cannot be read or changed from another store', async () => {
+		const shopper = await signedIn();
+		placed(await place(shopper, save));
+		const [address] = await saved(shopper);
+
+		expect(await saved(shopper, b)).toEqual([]);
+		await withTenant(b.tenantId, async (tx) => {
+			const input = { label: 'x', street: 'x', details: '', postcode: '12345', city: 'x' };
+			expect(await changeAddress(tx, shopper.accountId!, address.id, input)).toBe(false);
+			expect(await deleteAddress(tx, shopper.accountId!, address.id)).toBe(false);
+		});
+		expect(await saved(shopper)).toEqual([address]);
 	});
 });
 

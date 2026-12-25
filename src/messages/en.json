@@ -380,6 +380,7 @@
 	"checkout_note": "Note to the driver (optional)",
 	"checkout_guest": "Already have an account?",
 	"checkout_saved": "Saved addresses",
+	"checkout_save_address": "Save this address to my account",
 	"checkout_saved_use": "Use this address",
 	"checkout_check": "Check",
 	"checkout_area": "We do not deliver to {postcode} yet",

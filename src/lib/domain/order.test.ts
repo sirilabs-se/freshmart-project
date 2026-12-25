@@ -140,3 +140,25 @@ describe('which step may follow which', () => {
 it('drops control characters from a search', () => {
 	expect(orderSearch('\u0000Anna\u001f Berg\u007f').text).toBe('Anna Berg');
 });
+
+describe('the name of an address to save', () => {
+	const input = {
+		name: 'Test Testsson',
+		email: 'test@example.com',
+		phone: '0701740605',
+		street: 'Testgatan 1',
+		details: '',
+		postcode: '123 45',
+		city: 'Stad',
+		note: ''
+	};
+
+	it('is needed only when the address is to be saved', () => {
+		expect(orderProblems({ ...input, save: false, label: '' })).toEqual({});
+		expect(orderProblems({ ...input, save: true, label: ' ' })).toEqual({ label: 'empty' });
+		expect(orderProblems({ ...input, save: true, label: 'x'.repeat(51) })).toEqual({
+			label: 'too-long'
+		});
+		expect(orderProblems({ ...input, save: true, label: 'Home' })).toEqual({});
+	});
+});

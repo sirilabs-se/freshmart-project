@@ -304,6 +304,9 @@ export type CheckoutValues = {
 	postcode: string;
 	city: string;
 	note: string;
+	/** The address is to be saved to the account, under `label`. */
+	save: boolean;
+	label: string;
 	/** The id of the chosen saved address. */
 	saved: string;
 };

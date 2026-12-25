@@ -24,6 +24,9 @@ export type OrderInput = {
 	note: string;
 };
 
+/** Whether the address is to be saved to the customer's account, under `label`. */
+export type SaveAddress = { save?: boolean; label?: string };
+
 /** A note as it is stored: one kind of line break, and nothing around it. */
 export const normalizedNote = (note: string) => note.replace(/\r\n?/g, '\n').trim();
 
@@ -34,10 +37,11 @@ function noteProblem(note: string) {
 }
 
 /** Only the fields with a problem, in the order of the form. */
-export function orderProblems(input: OrderInput): Problems {
+export function orderProblems(input: OrderInput & SaveAddress): Problems {
 	const { street, details, postcode, city } = input;
-	// An address of an account also has a name of its own, which an order has no use for.
-	const address = addressProblems({ label: 'x', street, details, postcode, city });
+	// An address of an account also has a name of its own, which counts only when it is saved.
+	const label = input.save ? (input.label ?? '') : 'x';
+	const address = addressProblems({ label, street, details, postcode, city });
 	const phone =
 		textProblem(input.phone, 'phone') ?? (normalizedPhone(input.phone) ? undefined : 'invalid');
 	const problems: Problems = {

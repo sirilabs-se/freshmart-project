@@ -49,6 +49,8 @@ export const load: PageServerLoad = async (event) => {
 		phone: profile?.phone ?? '',
 		...(chosen ? fieldsOf(chosen) : { street: '', details: '', postcode: '', city: '' }),
 		note: '',
+		save: false,
+		label: '',
 		saved: chosen?.id ?? ''
 	};
 	return {
@@ -84,9 +86,10 @@ async function again(event: RequestEvent, { form, seen }: Awaited<ReturnType<typ
 	};
 	const { cart, changes } = await reviewCart(storeId, who, seen, new Date());
 	const { key, name, email, phone, street, details, postcode, city, note, saved } = form;
+	const { save, label } = form;
 	return {
 		key,
-		values: { name, email, phone, street, details, postcode, city, note, saved },
+		values: { name, email, phone, street, details, postcode, city, note, saved, save, label },
 		cart: cartView(cart, Date.now()),
 		changes,
 		delivers: await delivers(storeId, postcode)

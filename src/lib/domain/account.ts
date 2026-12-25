@@ -208,3 +208,20 @@ export const addressProblems = (input: AddressInput): Problems =>
 				: 'invalid',
 		city: textProblem(input.city, 'city')
 	});
+
+/** The parts that say where an address is. */
+type Place = { street: string; details: string | null; postcode: string; city: string };
+
+/** A place as it is stored: trimmed, the postcode as five digits, no details as an empty text. */
+function placeOf({ street, details, postcode, city }: Place) {
+	const floor = details ?? '';
+	return JSON.stringify([
+		street.trim(),
+		isBlank(floor) ? '' : floor.trim(),
+		normalizedPostcode(postcode) ?? postcode.trim(),
+		city.trim()
+	]);
+}
+
+/** True if both are the same address, whatever they are called. */
+export const sameAddress = (a: Place, b: Place) => placeOf(a) === placeOf(b);

@@ -13,6 +13,9 @@ export const checkoutForm = z.object({
 	postcode: text,
 	city: text,
 	note: text,
+	/** The checkbox: save the address, under `label`. */
+	save: text.transform((value) => value === 'on'),
+	label: text,
 	key: text,
 	seen: text,
 	/** The saved address that was chosen. */
