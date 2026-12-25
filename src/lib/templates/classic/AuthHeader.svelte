@@ -10,30 +10,32 @@
 
 	let { shop, authPage, signedIn }: Props = $props();
 
+	/** Less room at the sides on a phone. */
+	const narrow = 'px-3 sm:px-5';
+
 	const storeLang = $derived(getLocale() === shop.defaultLocale ? undefined : shop.defaultLocale);
 </script>
 
 <a href="#main" class="skip-link">{m.skip_to_content()}</a>
 <header data-page-header class="border-b border-line bg-white">
-	<div class="shell flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
+	<!-- One row: a long name wraps inside the logo, so the button stays beside it. -->
+	<div class="shell flex items-center justify-between gap-3 py-3">
 		<Logo name={shop.name} tagline={shop.tagline} taglineLang={storeLang} />
-		<div class="flex flex-wrap items-center gap-2">
+		<div class="flex shrink-0 items-center gap-2">
 			{#if shop.pages.includes('contact')}
 				<a
 					href={resolve('/(shop)/[page=contentPage]', { page: 'contact' })}
-					class="flex min-h-11 items-center px-3 text-sm text-muted transition-colors hover:text-brand-800"
+					class="hidden min-h-11 items-center px-3 text-sm text-muted transition-colors hover:text-brand-800 sm:flex"
 				>
 					{m.contact()}
 				</a>
 			{/if}
 			{#if signedIn && (authPage === 'forgot-password' || authPage === 'reset-password')}
-				<Button href={resolve('/(shop)/account/profile')}>{m.back_to_profile()}</Button>
+				<Button href={resolve('/(shop)/account/profile')} class={narrow}>{m.profile()}</Button>
 			{:else if authPage === 'sign-in'}
-				<Button href={resolve('/(shop)/register')}>{m.create_account()}</Button>
-			{:else if authPage === 'register'}
-				<Button href={resolve('/(shop)/login')}>{m.sign_in()}</Button>
+				<Button href={resolve('/(shop)/register')} class={narrow}>{m.create_account()}</Button>
 			{:else if authPage !== 'verify-email'}
-				<Button href={resolve('/(shop)/login')}>{m.back_to_sign_in()}</Button>
+				<Button href={resolve('/(shop)/login')} class={narrow}>{m.sign_in()}</Button>
 			{/if}
 		</div>
 	</div>

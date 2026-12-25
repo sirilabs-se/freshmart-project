@@ -79,7 +79,7 @@
 		: 'top-0'}"
 >
 	{#if delivery || shop.openingHours}
-		<div class="bg-brand-800 text-white lg:bg-brand-900">
+		<div data-top-bar class="bg-brand-800 text-white lg:bg-brand-900">
 			<div
 				class="shell flex min-h-9 flex-wrap items-center justify-between gap-x-4 py-1 text-xs sm:text-sm"
 			>

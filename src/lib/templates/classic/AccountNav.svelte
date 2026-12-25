@@ -12,7 +12,7 @@
 	<nav aria-label={m.account_menu()} class="lg:sticky lg:top-36 lg:self-start">
 		<ul class="grid grid-cols-2 gap-2 lg:grid-cols-1">
 			{#each accountLinks() as link (link.href)}
-				<li class="min-w-0">
+				<li class="min-w-0 max-lg:last:odd:col-span-2">
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- made with resolve() -->
 					<a
 						href={link.href}
