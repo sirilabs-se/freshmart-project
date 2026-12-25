@@ -46,7 +46,7 @@ Filters and sorting are kept in the address, so a filtered page can be shared.
 
 **Home, guest.** The three facts are the delivery fee and free-delivery limit, the store's delivery text and "Pay on delivery". A section with nothing in it is left out. "Fresh picks" shows products marked as featured. The "20% off" block shows only to visitors who are not signed in, when the store has a first-order code that works now, and uses its real code and percentage: with several, the highest percentage, then the first code in the alphabet. The text beside "Create account" mentions the code under the same condition.
 
-**Home, signed in.** Keep the account links, categories, "Order again" (last delivered order) and deals. "Deals for you" becomes "Weekly deals". Hide "Order again" when there is no such order.
+**Home, signed in.** Keep the account links, categories, "Order again" (last delivered order) and deals. "Deals for you" becomes "Weekly deals". "Order again" shows the date of the order, up to 6 of its products that can be bought now, "Add all … to cart", which adds exactly those in the quantities first ordered, and "All previous orders". Hide it when there is no delivered order, or nothing from it can be bought.
 
 **Product list.** Sorting is by "Most popular" (the most ordered in the last 30 days, then by name), which is the first choice, name, lowest price or highest price. Filters are in the address: `type`, `organic`, `swedish`, `offer`, `max` (kronor), `sort` and `show`. An offer shows the earlier price struck through, with a note that it is the lowest price of the 30 days before the offer, and the saving in percent, never rounded up.
 
@@ -96,13 +96,19 @@ The design marks an order that is out as two finished steps; use the table above
 
 **Sign in.** One message for an unknown email and a wrong password. After signing in the customer is back where they were.
 
-**Account menu.** The name, or the email until there is one; Profile, Addresses and "Sign out". Other links are added as their pages are built. The account navigation shows the same pages.
+**Account menu.** The name, or the email until there is one; Profile, Orders, Addresses and "Sign out". Other links are added as their pages are built. The account navigation shows the same pages.
 
 **Profile.** First name, last name and a Swedish phone number, stored as `+46…`. In these and in the address fields, control characters (line breaks included) and the characters that force the direction of text (U+202A to U+202E, U+2066 to U+2069) are refused, and a text with nothing visible in it counts as empty. The email is shown but cannot be changed in the MVP, because a new address would have to be confirmed. "Forgot password?" is next to the current password, and `/forgot-password` works for someone who is signed in. Add "Delete account", confirmed with the password; staff and owners do not see it.
 
 **Addresses.** At most 20.
 
 **Deliver to.** Only for signed-in customers: guests type their address at the checkout. It shows "Deliver to" with the street of the default address, or "Add an address", in the header on wide screens and in the menu on small ones; a long street is cut off on screen. It opens "Where should we deliver?" with the saved addresses, the default chosen, "Deliver here", "Add a new address" and "Edit saved addresses"; without any address it opens on the form. The choice becomes the default, also a new address, unlike one added on `/account/addresses`; a new one with exactly the fields of a saved one chooses that one instead of adding it again. The dialog says before saving when the store does not deliver to an address, which can still be saved. Afterwards: "Delivering to …", and an open checkout takes over the address, keeping the rest. Without JavaScript it is a link to `/account/addresses`.
+
+**Orders.** `/account/orders` lists the account's own orders, newest first, 20 per page, with up to 5 product pictures (of the products as they are now) and "+3". The search looks for the text in the order number and the product names; with the filter (All, Processing, Out for delivery, Delivered, Cancelled) it is in the address. Orders placed as a guest are not listed, even with the same email. An unknown number and another customer's order give the same 404.
+
+**Cancel.** On the list, the order page and the private link, only while the order is `placed`, and only after a question (a dialog, or on the page without JavaScript): "Order … will not be delivered. This cannot be undone." If the store has packed it meanwhile, the page says so with the store's phone and email. Orders that are `packed` or out for delivery show how to contact the store instead. A cancelled order says "Nothing to pay". The email "Cancelled" has the number and total and no link; there is no text message.
+
+**Order again.** On delivered and cancelled orders in the list, and on every order page of the account. It adds to what is in the cart, at today's prices, without the old promo code. It says how many items were added, names the products that are gone, hidden or out of stock, and says when a limit of the cart stopped some.
 
 ## Messages
 

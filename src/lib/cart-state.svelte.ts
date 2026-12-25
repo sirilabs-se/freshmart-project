@@ -40,6 +40,15 @@ export class CartState {
 		return this.#sync.ask(() => this.#fetch({ method: 'POST', body }));
 	}
 
+	/** "Order again". Null: the items may not have been added. */
+	again(order: string, products?: string[]) {
+		const body = new FormData();
+		body.set('change', 'again');
+		body.set('order', order);
+		body.set('products', products?.join(',') ?? '');
+		return this.#sync.ask(() => this.#fetch({ method: 'POST', body }));
+	}
+
 	/** Reads the cart again: what is shown may be old. */
 	refresh() {
 		void this.#sync.ask(() => this.#fetch());

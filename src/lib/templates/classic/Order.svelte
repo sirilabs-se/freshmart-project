@@ -11,11 +11,30 @@ it comes from the order's own copies. -->
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import Button from '#lib/ui/Button.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
-	import type { Order, Shop } from '../types.ts';
+	import type { CancelResult, Order, Shop } from '../types.ts';
+	import AccountNav from './AccountNav.svelte';
+	import CancelNotice from './CancelNotice.svelte';
+	import CancelOrder from './CancelOrder.svelte';
+	import OrderAgain from './OrderAgain.svelte';
+	import StatusBadge from './StatusBadge.svelte';
+	import StoreContact from './StoreContact.svelte';
 
-	type Props = { shop: Shop; order: Order; placed: boolean };
+	type Props = {
+		shop: Shop;
+		order: Order;
+		placed: boolean;
+		/** A page of the account, rather than the order's private link. */
+		account?: boolean;
+		/** The address asks whether to cancel. */
+		asked?: boolean;
+		cancelled?: CancelResult | null;
+	};
 
-	let { shop, order, placed }: Props = $props();
+	let { shop, order, placed, account = false, asked = false, cancelled = null }: Props = $props();
+
+	/** A cancel made on this page; until then, what the page came with. */
+	let result = $derived(cancelled);
+	const noted = (answer: CancelResult) => (result = answer);
 
 	const amount = (ore: number) => formatAmount(ore, getLocale());
 	const storeLang = $derived(getLocale() === shop.defaultLocale ? undefined : shop.defaultLocale);
@@ -29,15 +48,6 @@ it comes from the order's own copies. -->
 	});
 
 	const done = $derived(finishedSteps(order.status));
-	const status = $derived(
-		{
-			placed: m.status_processing,
-			packed: m.status_processing,
-			out_for_delivery: m.status_out,
-			delivered: m.status_delivered,
-			cancelled: m.status_cancelled
-		}[order.status]()
-	);
 	/** The last finished step is the current one. */
 	const stateOf = (index: number, finished: number) =>
 		index < finished - 1 ? 'done' : index === finished - 1 ? 'current' : 'next';
@@ -45,11 +55,13 @@ it comes from the order's own copies. -->
 	const steps = $derived([m.step_placed(), m.step_packed(), m.step_out(), m.step_delivered()]);
 	const reduced = $derived(order.items.some((item) => item.quantity < item.quantityOrdered));
 	const payment = $derived(
-		order.paymentStatus !== 'paid'
-			? m.order_pay_on_delivery()
-			: order.paymentMethod === 'card'
-				? m.order_paid_card()
-				: m.order_paid_cash()
+		order.status === 'cancelled'
+			? m.order_nothing_to_pay()
+			: order.paymentStatus !== 'paid'
+				? m.order_pay_on_delivery()
+				: order.paymentMethod === 'card'
+					? m.order_paid_card()
+					: m.order_paid_cash()
 	);
 </script>
 
@@ -131,6 +143,94 @@ it comes from the order's own copies. -->
 	</dl>
 {/snippet}
 
+{#snippet page()}
+	{#if result}<CancelNotice {shop} {result} />{/if}
+	<div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+		<h1 class="text-3xl font-bold tracking-tight wrap-anywhere sm:text-4xl">
+			{m.order_title({ number: order.number })}
+		</h1>
+		<StatusBadge status={order.status} />
+		<p class="w-full text-muted">
+			{m.order_placed_at({ time: formatDateTime(order.placedAt, getLocale()) })}
+		</p>
+	</div>
+	<section class="card p-5 sm:p-6" aria-labelledby="progress-title">
+		<h2 id="progress-title" class="mb-5 text-lg font-bold">{m.order_progress()}</h2>
+		{#if done === null}
+			<p class="text-muted">{m.order_cancelled_text()}</p>
+		{:else}
+			<ol class="grid gap-y-3 sm:grid-cols-4 sm:gap-x-3">
+				{#each steps as step, index (step)}
+					{const state = $derived(stateOf(index, done))}
+					<li
+						class="flex items-center gap-3 sm:flex-col sm:items-start"
+						aria-current={state === 'current' ? 'step' : undefined}
+					>
+						<span
+							class="grid size-8 shrink-0 place-items-center rounded-full {state === 'done'
+								? 'bg-brand-800 text-white'
+								: state === 'current'
+									? 'border-2 border-brand-800 bg-offer-400 text-ink'
+									: 'border-2 border-line bg-white text-muted'}"
+							aria-hidden="true"
+						>
+							{#if state === 'done'}
+								<Icon name="check" class="size-4" />
+							{:else}
+								<span class="text-sm font-bold">{index + 1}</span>
+							{/if}
+						</span>
+						<span class={state === 'next' ? 'text-muted' : 'font-semibold'}>
+							{step}<span class="sr-only">
+								, {state === 'done'
+									? m.step_done()
+									: state === 'current'
+										? m.step_current()
+										: m.step_next()}
+							</span>
+						</span>
+					</li>
+				{/each}
+			</ol>
+		{/if}
+	</section>
+	<div
+		class="grid items-start gap-5 {account ? 'xl:grid-cols-[3fr_2fr]' : 'lg:grid-cols-[3fr_2fr]'}"
+	>
+		<section class="card min-w-0 p-5 sm:p-6" aria-labelledby="items-title">
+			<h2 id="items-title" class="text-lg font-bold">{m.order_products()}</h2>
+			{@render products()}
+		</section>
+		<section class="card min-w-0 p-5 sm:p-6" aria-labelledby="facts-title">
+			<h2 id="facts-title" class="mb-4 text-lg font-bold">{m.order_facts()}</h2>
+			{@render facts()}
+		</section>
+	</div>
+	{#if order.status === 'packed' || order.status === 'out_for_delivery'}
+		<div class="card p-5">
+			<p>{m.cancel_contact()}</p>
+			<StoreContact {shop} />
+		</div>
+	{/if}
+	{#if account || order.status === 'placed'}
+		<div class="flex flex-wrap items-center gap-3">
+			{#if account}
+				<OrderAgain number={order.number} label={m.order_again()} />
+			{/if}
+			{#if order.status === 'placed'}
+				<CancelOrder
+					number={order.number}
+					action="?/cancel"
+					askHref="?cancel"
+					keepHref="?"
+					{asked}
+					done={noted}
+				/>
+			{/if}
+		</div>
+	{/if}
+{/snippet}
+
 {#if placed}
 	<div class="shell max-w-3xl! pt-10 lg:pt-14">
 		<div class="animate-enter text-center">
@@ -157,68 +257,10 @@ it comes from the order's own copies. -->
 			<Button variant="secondary" href={resolve('/(shop)')}>{m.order_continue()}</Button>
 		</div>
 	</div>
+{:else if account}
+	<AccountNav>
+		<div class="space-y-5">{@render page()}</div>
+	</AccountNav>
 {:else}
-	<div class="shell space-y-5 pt-6 lg:pt-8">
-		<div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-			<h1 class="text-3xl font-bold tracking-tight wrap-anywhere sm:text-4xl">
-				{m.order_title({ number: order.number })}
-			</h1>
-			<p class="rounded-full bg-brand-100 px-3 py-1 text-sm font-semibold text-brand-800">
-				{status}
-			</p>
-			<p class="w-full text-muted">
-				{m.order_placed_at({ time: formatDateTime(order.placedAt, getLocale()) })}
-			</p>
-		</div>
-		<section class="card p-5 sm:p-6" aria-labelledby="progress-title">
-			<h2 id="progress-title" class="mb-5 text-lg font-bold">{m.order_progress()}</h2>
-			{#if done === null}
-				<p class="text-muted">{m.order_cancelled_text()}</p>
-			{:else}
-				<ol class="grid gap-y-3 sm:grid-cols-4 sm:gap-x-3">
-					{#each steps as step, index (step)}
-						{const state = $derived(stateOf(index, done))}
-						<li
-							class="flex items-center gap-3 sm:flex-col sm:items-start"
-							aria-current={state === 'current' ? 'step' : undefined}
-						>
-							<span
-								class="grid size-8 shrink-0 place-items-center rounded-full {state === 'done'
-									? 'bg-brand-800 text-white'
-									: state === 'current'
-										? 'border-2 border-brand-800 bg-offer-400 text-ink'
-										: 'border-2 border-line bg-white text-muted'}"
-								aria-hidden="true"
-							>
-								{#if state === 'done'}
-									<Icon name="check" class="size-4" />
-								{:else}
-									<span class="text-sm font-bold">{index + 1}</span>
-								{/if}
-							</span>
-							<span class={state === 'next' ? 'text-muted' : 'font-semibold'}>
-								{step}<span class="sr-only">
-									, {state === 'done'
-										? m.step_done()
-										: state === 'current'
-											? m.step_current()
-											: m.step_next()}
-								</span>
-							</span>
-						</li>
-					{/each}
-				</ol>
-			{/if}
-		</section>
-		<div class="grid items-start gap-5 lg:grid-cols-[3fr_2fr]">
-			<section class="card min-w-0 p-5 sm:p-6" aria-labelledby="items-title">
-				<h2 id="items-title" class="text-lg font-bold">{m.order_products()}</h2>
-				{@render products()}
-			</section>
-			<section class="card min-w-0 p-5 sm:p-6" aria-labelledby="facts-title">
-				<h2 id="facts-title" class="mb-4 text-lg font-bold">{m.order_facts()}</h2>
-				{@render facts()}
-			</section>
-		</div>
-	</div>
+	<div class="shell space-y-5 pt-6 lg:pt-8">{@render page()}</div>
 {/if}

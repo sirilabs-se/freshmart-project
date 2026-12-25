@@ -138,3 +138,21 @@ describe('the text of an order', () => {
 		expect(renderText('order-sms', { ...payload, link }, 'sv', { name: 'Butik' })).toBeNull();
 	});
 });
+
+describe('the email of a cancelled order', () => {
+	it.each([
+		['sv', 'beställning FM000007 är avbokad', '1 234,50 kr', 'Du har inget att betala.'],
+		['en', 'order FM000007 is cancelled', '1,234.50 SEK', 'You have nothing to pay.']
+	] as const)('has the number and total and no link, in %s', (locale, subject, total, nothing) => {
+		const payload = { number: 'FM000007', totalOre: 123_450 };
+		const written = render('order-cancelled', payload, locale, store);
+		expect(written.subject).toBe(`${store.name}: ${subject}`);
+		for (const part of [written.text, written.html]) {
+			expect(part).toContain('FM000007');
+			// The amount is written with spaces that do not break.
+			expect(part.replace(/\s/g, ' ')).toContain(total);
+			expect(part).toContain(nothing);
+			expect(part).not.toMatch(/https?:|<a |href=|undefined/);
+		}
+	});
+});

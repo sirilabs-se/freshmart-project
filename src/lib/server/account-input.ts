@@ -30,11 +30,16 @@ export const addressForm = z.object({
 });
 export const addressIdForm = z.object({ id: text });
 export const cartForm = z.object({
-	change: z.enum(['add', 'less', 'remove', 'clear', 'code', 'uncode']),
+	change: z.enum(['add', 'less', 'remove', 'clear', 'code', 'uncode', 'again']),
 	product: text,
 	code: text,
 	back: text
 });
+/** "Order again": the order's number, and the products to keep to, separated by commas. */
+export const againForm = z.object({ order: text, products: text });
+/** The ids of `againForm.products`; null for all of the order. */
+export const productIds = (value: string) =>
+	value ? value.split(',', 100).flatMap((each) => uuidOrNull(each) ?? []) : null;
 
 /** An id from a form or an address: the database refuses anything that is not one. */
 export const uuidOrNull = (value: string) => z.guid().safeParse(value).data ?? null;

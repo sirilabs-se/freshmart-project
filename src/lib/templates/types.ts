@@ -5,7 +5,7 @@ import type { AllergenCode } from '#lib/domain/allergens.ts';
 import type { ContentSlug } from '#lib/domain/content-pages.ts';
 import type { NetUnit } from '#lib/domain/prices.ts';
 import type { ListOptions, ListQuery } from '#lib/domain/product-list.ts';
-import type { OrderChange, OrderStatus } from '#lib/domain/order.ts';
+import type { OrderChange, OrderStatus, OrderFilter } from '#lib/domain/order.ts';
 import type { VatLine } from '#lib/domain/vat.ts';
 
 export type Shop = {
@@ -102,8 +102,44 @@ export type CartOutcome =
 	| 'code-too-many'
 	| 'no-cart';
 
+/** What became of "Order again". */
+export type Again = {
+	/** How many items were added. */
+	added: number;
+	missing: string[];
+	/** A limit of the cart left out some. */
+	limited: boolean;
+};
+
+export type CancelResult = {
+	number: string;
+	/** `too-late`: the store has packed it. `no-answer`: it may not have been cancelled. */
+	outcome: 'cancelled' | 'already' | 'too-late' | 'no-answer';
+};
+
+export type OrderListView = {
+	/** The account has orders at all. */
+	any: boolean;
+	search: string;
+	filter: OrderFilter;
+	page: number;
+	pages: number;
+	/** The order whose cancel the address asks about. */
+	asked: string | null;
+	orders: {
+		number: string;
+		placedAt: Date;
+		status: OrderStatus;
+		totalOre: number;
+		products: { productId: string; name: string; quantity: number; image: string | null }[];
+		/** Products beyond the pictures. */
+		more: number;
+	}[];
+};
+
 /** What a change of the cart answers. */
 export type CartAnswer = {
+	again?: Again | null;
 	outcome?: CartOutcome;
 	name?: string | null;
 	quantity?: number;
@@ -231,6 +267,13 @@ export type HomeContent = {
 	deals: ProductSummary[];
 	/** Null for someone signed in, and when there is no such code. */
 	offer: Offer | null;
+	/** From the last delivered order; null without one, or with nothing to buy from it. */
+	again: {
+		number: string;
+		placedAt: Date;
+		productIds: string[];
+		products: ProductSummary[];
+	} | null;
 };
 
 export type ProductList = {
@@ -324,8 +367,16 @@ export type Order = {
 
 export type Template = {
 	Checkout: Component<{ shop: Shop; page: CheckoutPage; form: CheckoutForm | null }>;
-	/** An order behind its private link. `placed`: it was placed just now. */
-	Order: Component<{ shop: Shop; order: Order; placed: boolean }>;
+	/** An order, on its private link or in the account. `placed`: it was placed just now. */
+	Order: Component<{
+		shop: Shop;
+		order: Order;
+		placed: boolean;
+		account?: boolean;
+		asked?: boolean;
+		cancelled?: CancelResult | null;
+	}>;
+	Orders: Component<{ shop: Shop; view: OrderListView; cancelled: CancelResult | null }>;
 	/** The start page. */
 	Home: Component<{ shop: Shop; content: HomeContent; accountDeleted: boolean }>;
 	/** The signed-in customer's details, password and account. */
@@ -355,7 +406,12 @@ export type Template = {
 		children: Snippet;
 	}>;
 	/** The cart's own page. `confirmClear`: it asks before the cart is cleared. */
-	Cart: Component<{ shop: Shop; confirmClear: boolean; codeNote: CodeNote | null }>;
+	Cart: Component<{
+		shop: Shop;
+		confirmClear: boolean;
+		codeNote: CodeNote | null;
+		again: Again | null;
+	}>;
 	SignIn: Component<{ shop: Shop; form: AccountForm | null; next: string }>;
 	Register: Component<{ shop: Shop; form: AccountForm | null; offer: Offer | null }>;
 	/** Check your email, enter the password, or ask for a new link. */

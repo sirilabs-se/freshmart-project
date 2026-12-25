@@ -15,3 +15,7 @@ export const formatDateTime = (moment: Date, locale: Locale) =>
 /** `14:05`. */
 export const formatTime = (moment: Date, locale: Locale) =>
 	new Intl.DateTimeFormat(tag(locale), { timeStyle: 'short', timeZone: zone }).format(moment);
+
+/** `25 december 2026` or `25 December 2026`. */
+export const formatDate = (moment: Date, locale: Locale) =>
+	new Intl.DateTimeFormat(tag(locale), { dateStyle: 'long', timeZone: zone }).format(moment);

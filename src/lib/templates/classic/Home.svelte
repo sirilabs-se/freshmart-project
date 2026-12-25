@@ -1,11 +1,13 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { formatDate } from '#lib/domain/format-date.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import Icon from '#lib/ui/Icon.svelte';
 	import type { HomeContent, Shop } from '../types.ts';
 	import { deliveryFacts } from './delivery-facts.ts';
 	import FirstOrderOffer from './FirstOrderOffer.svelte';
+	import OrderAgain from './OrderAgain.svelte';
 	import Picture from './Picture.svelte';
 	import ProductCard from './ProductCard.svelte';
 
@@ -115,6 +117,40 @@
 							</span>
 						</a>
 					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
+
+	{#if content.again}
+		<section aria-labelledby="order-again">
+			<div class="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+				<div>
+					{@render heading('order-again', m.order_again())}
+					<p class="mt-1 text-muted">
+						{m.home_again_from({ date: formatDate(content.again.placedAt, getLocale()) })}
+					</p>
+				</div>
+				<div class="flex flex-wrap items-center gap-x-5 gap-y-2">
+					<a
+						href={resolve('/(shop)/account/orders')}
+						class="link inline-flex min-h-11 items-center"
+					>
+						{m.home_all_orders()}
+					</a>
+					<OrderAgain
+						number={content.again.number}
+						products={content.again.productIds}
+						variant="secondary"
+						label={content.again.products.length === 1
+							? m.home_add_one()
+							: m.home_add_all({ count: content.again.products.length })}
+					/>
+				</div>
+			</div>
+			<ul class="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 xl:grid-cols-6">
+				{#each content.again.products as product (product.slug)}
+					<li class="min-w-0"><ProductCard {product} {storeLang} /></li>
 				{/each}
 			</ul>
 		</section>

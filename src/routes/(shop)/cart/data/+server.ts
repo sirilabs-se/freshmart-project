@@ -11,6 +11,7 @@ import {
 } from '#lib/server/cart-cookie.ts';
 import { cartView, currentCart } from '#lib/server/cart.ts';
 import { changeCart, type Change } from '#lib/server/modules/ordering/index.ts';
+import { again } from '#lib/server/order-actions.ts';
 import { sameSitePath } from '#lib/server/same-site-path.ts';
 import type { RequestHandler } from './$types';
 
@@ -29,9 +30,16 @@ export const GET: RequestHandler = async (event) => {
 export const POST: RequestHandler = async (event) => {
 	const { locals, cookies, url, request, getClientAddress } = event;
 	if (!locals.store) error(404);
-	const form = cartForm.safeParse(Object.fromEntries(await request.formData()));
+	const sent = await request.formData();
+	const form = cartForm.safeParse(Object.fromEntries(sent));
 	if (!form.success) error(400, 'Bad request');
 	const { change, product, code, back } = form.data;
+	// Only the script: without it the form goes to the cart page.
+	if (change === 'again') {
+		const result = await again(event, sent);
+		const cart = result ? cartView(result.cart, Date.now()) : await currentCart(event);
+		return json({ again: result?.again ?? null, cart }, { headers });
+	}
 	const productId = uuidOrNull(product);
 	if (ofProduct.includes(change) && !productId) error(400, 'Bad request');
 	const wanted: Change =

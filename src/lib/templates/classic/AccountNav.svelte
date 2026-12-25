@@ -16,7 +16,7 @@
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- made with resolve() -->
 					<a
 						href={link.href}
-						aria-current={page.route.id === link.route ? 'page' : undefined}
+						aria-current={page.route.id?.startsWith(link.route) ? 'page' : undefined}
 						class="flex min-h-11 items-center justify-center rounded-control border border-line bg-white px-4 font-medium wrap-anywhere transition-colors hover:border-brand-800 aria-[current=page]:border-brand-800 aria-[current=page]:bg-brand-800 aria-[current=page]:text-white lg:justify-start"
 					>
 						{link.label}

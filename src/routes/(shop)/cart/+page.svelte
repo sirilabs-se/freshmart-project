@@ -3,7 +3,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
-	let { data }: PageProps = $props();
+	let { data, form }: PageProps = $props();
 
 	const cart = getCart();
 	$effect.pre(() => cart.adopt(data.current));
@@ -11,4 +11,9 @@
 
 <svelte:head><title>{m.cart_title()} | {data.shop.name}</title></svelte:head>
 
-<data.template.Cart shop={data.shop} confirmClear={data.confirmClear} codeNote={data.codeNote} />
+<data.template.Cart
+	shop={data.shop}
+	confirmClear={data.confirmClear}
+	codeNote={data.codeNote}
+	again={form?.again ?? null}
+/>

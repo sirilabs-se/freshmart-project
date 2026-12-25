@@ -5,7 +5,8 @@
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import Button from '#lib/ui/Button.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
-	import type { CodeNote, Shop } from '../types.ts';
+	import type { Again, CodeNote, Shop } from '../types.ts';
+	import AgainNotice from './AgainNotice.svelte';
 	import CartForm from './CartForm.svelte';
 	import CartLines from './CartLines.svelte';
 	import CartSums from './CartSums.svelte';
@@ -14,9 +15,15 @@
 	import EmptyCart from './EmptyCart.svelte';
 	import PromoCode from './PromoCode.svelte';
 
-	type Props = { shop: Shop; confirmClear: boolean; codeNote: CodeNote | null };
+	type Props = {
+		shop: Shop;
+		confirmClear: boolean;
+		codeNote: CodeNote | null;
+		/** What "Order again" added, without JavaScript. */
+		again: Again | null;
+	};
 
-	let { shop, confirmClear, codeNote }: Props = $props();
+	let { shop, confirmClear, codeNote, again }: Props = $props();
 
 	const cart = getCart();
 	const count = $derived(cart.view.count);
@@ -57,6 +64,9 @@
 	<p role="status" class="mt-1 text-muted">
 		{count === 0 ? '' : count === 1 ? m.cart_count_one() : m.cart_count({ count })}
 	</p>
+	{#if again}
+		<div role="status" class="mt-4"><AgainNotice result={again} /></div>
+	{/if}
 
 	{#if confirmClear && cart.view.lines.length}
 		<!-- Without JavaScript, asking is a step of its own. -->

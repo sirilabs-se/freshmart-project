@@ -12,6 +12,7 @@ import {
 } from '#lib/server/modules/tenancy/index.ts';
 import { addMessage, addText } from '#lib/server/notifications/index.ts';
 import { hashToken } from '#lib/server/tokens.ts';
+import { createCancel, type Cancelling } from './cancel.ts';
 import { createCartFlows } from './flows.ts';
 import { hasEarlierOrder, orderDetails } from './orders.ts';
 import { createOrderFlows } from './place-order.ts';
@@ -19,6 +20,9 @@ import { createOrderFlows } from './place-order.ts';
 /** Whether a text is sent with the confirmation. The provider is checked at the start. */
 export const textsOn = SMS_PROVIDER !== 'none';
 
+export { lastDelivered, listOrders, ownOrder } from './my-orders.ts';
+export type { CancelOutcome, Cancelling } from './cancel.ts';
+export type { Again } from './flows.ts';
 export { cleanUp } from './clean-up.ts';
 export { unitsOrdered } from './orders.ts';
 export type { OrderDetails } from './orders.ts';
@@ -39,8 +43,17 @@ export const {
 	view: viewCart,
 	change: changeCart,
 	merge: mergeCart,
-	review: reviewCart
+	review: reviewCart,
+	again: orderAgain
 } = createCartFlows(needs);
+
+const cancel = createCancel({ withTenant, addMessage });
+
+/** `viewer`: who is signed in. */
+export function cancelOrder(storeId: string, which: Cancelling, viewer: string | null, now: Date) {
+	const placedAfter = new Date(now.getTime() - orderLinkLifeMs);
+	return cancel(storeId, which, { viewer, now, placedAfter });
+}
 export const { placeOrder } = createOrderFlows({
 	...needs,
 	deliversTo,

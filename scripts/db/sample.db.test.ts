@@ -195,6 +195,52 @@ describe('db:sample', () => {
 		expect(settings(after).next_order_number).toBe(1237);
 	});
 
+	it('gives each sample customer one order in each status, once', async () => {
+		await addSampleStores(platformUrl);
+		const stores = await addSampleStores(platformUrl);
+		for (const store of stores) {
+			const { rows } = await platform.query<Row>(
+				`select o.status, o.number, o.total_ore from orders o join accounts a on a.id = o.account_id
+				where o.tenant_id = $1 and a.email = 'customer@example.com' order by o.placed_at`,
+				[store.tenantId]
+			);
+			expect(rows.map((row) => row.status)).toEqual([
+				'cancelled',
+				'delivered',
+				'out_for_delivery',
+				'packed',
+				'placed'
+			]);
+			const numbers = rows.map((row) => String(row.number));
+			expect(numbers).toEqual([...numbers].sort());
+			expect(rows.every((row) => Number(row.total_ore) > 0)).toBe(true);
+		}
+	});
+
+	it.each([
+		['2026-06-01', 6],
+		['2028-03-01', 12]
+	])('gives a sample order placed on %s the VAT of that day', async (date, food) => {
+		await platform.query(
+			'delete from orders where tenant_id in (select id from tenants where slug = any($1))',
+			[slugs]
+		);
+		await addSampleStores(platformUrl, Temporal.Instant.from(`${date}T10:00:00Z`));
+		const { rows } = await platform.query<Row>(
+			`select distinct i.vat_class, i.vat_percent from order_items i
+			join orders o on o.id = i.order_id join tenants t on t.id = o.tenant_id
+			where t.slug = any($1) and i.vat_class = 'food'`,
+			[slugs]
+		);
+		expect(rows).toEqual([{ vat_class: 'food', vat_percent: food }]);
+		const lines = await platform.query<{ vat_lines: { percent: number }[] }>(
+			`select o.vat_lines from orders o join tenants t on t.id = o.tenant_id
+			where t.slug = any($1)`,
+			[slugs]
+		);
+		expect(lines.rows.flatMap((row) => row.vat_lines.map((line) => line.percent))).toContain(food);
+	});
+
 	it('leaves another store alone', async () => {
 		const before = await rowsOfStore(other.tenantId);
 		await addSampleStores(platformUrl);

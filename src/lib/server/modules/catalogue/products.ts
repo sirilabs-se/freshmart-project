@@ -101,6 +101,10 @@ export function searchProducts(tx: TenantTx, text: string, at: At) {
 	return read(tx, at, and(...words));
 }
 
+/** The active products among these, by name. */
+export const productsByIds = (tx: TenantTx, ids: string[], at: At) =>
+	ids.length ? read(tx, at, inArray(products.id, ids)) : Promise.resolve([]);
+
 /** One active product, or null. */
 export async function productBySlug(tx: TenantTx, slug: string, at: At): Promise<Product | null> {
 	const [product] = await read(tx, at, eq(products.slug, slug));

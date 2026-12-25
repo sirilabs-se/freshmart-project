@@ -11,6 +11,7 @@ import { refund, take, type Hit } from '#lib/server/rate-limits.ts';
 import { newToken } from '#lib/server/tokens.ts';
 import * as carts from './cart.ts';
 import * as promos from './promo.ts';
+import { orderedItems } from './my-orders.ts';
 import { atBranch, createCartReader } from './read-cart.ts';
 
 export type CartLine = Omit<CartProduct, 'id' | 'priceOre' | 'vatClass'> & {
@@ -94,6 +95,16 @@ export type Changed = {
 	keepToken: string | null;
 	/** The guest cart of the cookie has been added to the account's. */
 	forgetToken: boolean;
+};
+
+/** What became of "Order again". */
+export type Again = {
+	/** How many items were added. */
+	added: number;
+	/** Products that cannot be bought now, by the names in the order. */
+	missing: string[];
+	/** A limit of the cart left out some. */
+	limited: boolean;
 };
 
 /** What `ordering` asks other modules for. */
@@ -349,5 +360,53 @@ export function createCartFlows(needs: CartNeeds) {
 		});
 	}
 
-	return { view, change, merge, review };
+	/**
+	 * Adds what was first ordered to the cart, at today's prices, in one change. `only` keeps it to
+	 * those products. Null: the account has no such order.
+	 */
+	function again(shopper: Shopper, number: string, only: string[] | null = null) {
+		const { storeId, now, accountId, token } = shopper;
+		return withTenant(storeId, async (tx) => {
+			const branch = await defaultBranch(tx);
+			if (!branch || !accountId || !(await lockAccount(tx, accountId))) return null;
+			const ordered = await orderedItems(tx, accountId, number);
+			if (!ordered) return null;
+			if (token) await carts.mergeInto(tx, accountId, token, branch.id, now);
+			const cartId = await carts.lockOrAddCart(tx, { accountId }, branch.id, now);
+			if (!cartId) return null;
+			const wanted = only ? ordered.filter((item) => only.includes(item.productId)) : ordered;
+			const products = await cartProducts(
+				tx,
+				wanted.map((item) => item.productId),
+				atBranch(branch, now)
+			);
+			const have = new Map(
+				(await carts.linesOf(tx, cartId)).map((line) => [line.productId, line.quantity])
+			);
+			const result: Again = { added: 0, missing: [], limited: false };
+			for (const { productId, name, quantity } of wanted) {
+				if ((products.get(productId)?.priceOre ?? null) === null) {
+					result.missing.push(name);
+					continue;
+				}
+				const before = have.get(productId) ?? 0;
+				const more =
+					!before && have.size >= maxLines ? 0 : Math.min(quantity, maxQuantity - before);
+				if (more < quantity) result.limited = true;
+				if (!more) continue;
+				if (before) await carts.setQuantity(tx, cartId, productId, before + more);
+				else await carts.addLine(tx, cartId, productId, more);
+				have.set(productId, before + more);
+				result.added += more;
+			}
+			if (result.added) await carts.touch(tx, cartId, now);
+			return {
+				again: result,
+				cart: await cartOf(tx, cartId, branch, accountId, now),
+				forgetToken: !!token
+			};
+		});
+	}
+
+	return { view, change, merge, review, again };
 }
