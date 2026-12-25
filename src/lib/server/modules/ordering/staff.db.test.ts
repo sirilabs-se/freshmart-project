@@ -1,4 +1,5 @@
 // What staff see of the orders and do with them, as fm_app.
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type pg from 'pg';
 import { createWithTenant, type TenantTx, type WithTenant } from '#lib/server/db/tenant.ts';
@@ -187,7 +188,9 @@ describe('who may', () => {
 			(tx) => staff.arrivals(tx, customer, '00000000-0000-0000-0000-000000000000'),
 			(tx) => staff.order(tx, customer, number),
 			(tx) => staff.move(tx, customer, { ...step, to: 'packed' }),
-			(tx) => staff.cancel(tx, customer, { ...step, reason: 'other' })
+			(tx) => staff.cancel(tx, customer, { ...step, reason: 'other' }),
+			(tx) => staff.preview(tx, customer, { ...step, quantities: [] }),
+			(tx) => staff.lower(tx, customer, { ...step, quantities: [] })
 		];
 		expect(calls).toHaveLength(Object.keys(staff).length);
 		for (const call of calls) await expect(inStore(call)).rejects.toThrow('Only staff');
@@ -214,7 +217,233 @@ describe('who may', () => {
 		expect(await there((tx) => staff.cancel(tx, anna, { ...step, reason: 'other' }))).toEqual({
 			status: 'not-found'
 		});
+		const lowered = { ...step, quantities: [{ productId: store.productId, quantity: 0 }] };
+		for (const run of [staff.preview, staff.lower])
+			expect(await there((tx) => run(tx, anna, lowered))).toEqual({ status: 'not-found' });
 		expect(await eventsOf(id)).toHaveLength(1);
+	});
+});
+
+describe('lowering quantities', () => {
+	let second: string;
+	beforeAll(async () => {
+		const { rows } = await platform.query<{ id: string }>(
+			`insert into products (tenant_id, category_id, slug, name, vat_class)
+			values ($1, $2, 'rye-bread', 'Rye bread', 'standard') returning id`,
+			[store.tenantId, store.categoryId]
+		);
+		second = rows[0].id;
+	});
+
+	/** Three of one and one of another at 20 kronor, 10 % off, and a delivery fee. */
+	async function twoLines(
+		order: Parameters<typeof addOrder>[2] = {},
+		{ feeOre = 4900 }: { feeOre?: number } = {}
+	) {
+		const added = await placed({
+			...order,
+			items: [
+				{ productId: store.productId, name: 'Oat milk', quantity: 3 },
+				{ productId: second, name: 'Rye bread', quantity: 1 }
+			]
+		});
+		await platform.query(
+			`update orders set promo_code = 'TEN', promo_percent = 10, subtotal_ore = 8000,
+			discount_ore = 800, delivery_fee_ore = $2, total_ore = 7200 + $2 where id = $1`,
+			[added.id, feeOre]
+		);
+		return added;
+	}
+	const want = (oat: number, rye = 1) => [
+		{ productId: store.productId, quantity: oat },
+		{ productId: second, quantity: rye }
+	];
+	const lower = (actor: Actor, number: string, seen: string | null, quantities = want(1)) =>
+		inStore((tx) => staff.lower(tx, actor, { number, seen, quantities, now: new Date() }));
+	const stored = async (id: string) => ({
+		...(
+			await platform.query<object>(
+				`select status, subtotal_ore, discount_ore, delivery_fee_ore, total_ore, vat_lines
+				from orders where id = $1`,
+				[id]
+			)
+		).rows[0],
+		lines: (
+			await platform.query<{ quantity: number; quantity_ordered: number }>(
+				'select quantity, quantity_ordered from order_items where order_id = $1 order by id',
+				[id]
+			)
+		).rows
+	});
+
+	it('saves the new quantities, sums, VAT lines, event and one email', async () => {
+		const email = 'lowered@example.com';
+		const { id, number } = await twoLines({ email });
+		const seen = await seenOf(number);
+		expect(
+			await inStore((tx) =>
+				staff.preview(tx, anna, { number, seen, quantities: want(1, 0), now: new Date() })
+			)
+		).toEqual({
+			status: 'ok',
+			changes: [
+				{ name: 'Oat milk', from: 3, to: 1 },
+				{ name: 'Rye bread', from: 1, to: 0 }
+			],
+			oldTotalOre: 12_100,
+			newTotalOre: 6700
+		});
+		expect(await lower(anna, number, seen, want(1, 0))).toEqual({ status: 'done' });
+		expect(await stored(id)).toEqual({
+			status: 'placed',
+			subtotal_ore: 2000,
+			discount_ore: 200,
+			delivery_fee_ore: 4900,
+			total_ore: 6700,
+			vat_lines: [
+				{ percent: 12, amountOre: 1800, vatOre: 193 },
+				{ percent: 25, amountOre: 4900, vatOre: 980 }
+			],
+			lines: [
+				{ quantity: 1, quantity_ordered: 3 },
+				{ quantity: 0, quantity_ordered: 1 }
+			]
+		});
+		expect((await eventsOf(id))[1]).toEqual({
+			type: 'quantities',
+			actor_name: 'Anna Berg',
+			data: {
+				changes: [
+					{ productId: store.productId, from: 3, to: 1 },
+					{ productId: second, from: 1, to: 0 }
+				]
+			}
+		});
+		expect((await read(number))!.orderedTotalOre).toBe(12_100);
+		const sent = await platform.query<{ template: string; payload: object }>(
+			'select template, payload from notifications where recipient = $1',
+			[email]
+		);
+		expect(sent.rows).toEqual([
+			{
+				template: 'order-changed',
+				payload: {
+					number,
+					totalOre: 6700,
+					changes: [
+						{ name: 'Oat milk', from: 3, to: 1 },
+						{ name: 'Rye bread', from: 1, to: 0 }
+					]
+				}
+			}
+		]);
+	});
+
+	it('keeps free delivery when the order falls below the limit', async () => {
+		const { id, number } = await twoLines({}, { feeOre: 0 });
+		expect(await lower(anna, number, await seenOf(number), want(0))).toEqual({ status: 'done' });
+		expect(await stored(id)).toMatchObject({ delivery_fee_ore: 0, total_ore: 1800 });
+	});
+
+	it('saves lower quantities of a packed order, and of one without an email', async () => {
+		const { id, number } = await twoLines({ status: 'packed' });
+		await platform.query('update orders set email = null where id = $1', [id]);
+		expect(await lower(anna, number, await seenOf(number))).toEqual({ status: 'done' });
+		expect((await read(number))!.status).toBe('packed');
+	});
+
+	it.each([
+		['a raised quantity', () => want(4), 'invalid'],
+		['a negative number', () => want(-1), 'invalid'],
+		['half a piece', () => want(1.5), 'invalid'],
+		['not a number', () => want(Number.NaN), 'invalid'],
+		[
+			'an unknown product',
+			() => [...want(1), { productId: other.productId, quantity: 0 }],
+			'invalid'
+		],
+		['all zero', () => want(0, 0), 'nothing-left'],
+		['no change', () => want(3), 'unchanged']
+	])('saves nothing of %s', async (_, quantities, status) => {
+		const email = `${randomUUID()}@example.com`;
+		const { id, number } = await twoLines({ email });
+		const before = await stored(id);
+		expect(await lower(anna, number, await seenOf(number), quantities())).toEqual({ status });
+		expect(await stored(id)).toEqual(before);
+		expect(await eventsOf(id)).toHaveLength(1);
+		expect(await emailsTo(email)).toBe(0);
+	});
+
+	it('lowers nothing on an order that is out, delivered or cancelled', async () => {
+		for (const status of ['out_for_delivery', 'delivered', 'cancelled'] as const) {
+			const { id, number } = await twoLines({ status });
+			const before = await stored(id);
+			expect(await lower(anna, number, await seenOf(number))).toEqual({ status: 'not-allowed' });
+			expect(await stored(id)).toEqual(before);
+		}
+	});
+
+	it('saves once and sends one email when the same form is sent twice, at once', async () => {
+		const email = 'twice@example.com';
+		const { id, number } = await twoLines({ email });
+		const seen = await seenOf(number);
+		const outcomes = await Promise.all([lower(anna, number, seen), lower(anna, number, seen)]);
+		expect(outcomes).toEqual([{ status: 'done' }, { status: 'done' }]);
+		expect(await eventsOf(id)).toHaveLength(2);
+		expect(await emailsTo(email)).toBe(1);
+		// Other quantities from the same old page are not a repeat.
+		expect(await lower(anna, number, seen, want(0))).toEqual({
+			status: 'changed',
+			by: 'Anna Berg'
+		});
+	});
+
+	it('refuses a step sent with quantities that are not saved', async () => {
+		const { id, number } = await twoLines();
+		const seen = await seenOf(number);
+		const step = { number, seen, to: 'packed' as const, quantities: want(2), now: new Date() };
+		expect(await inStore((tx) => staff.move(tx, anna, step))).toEqual({ status: 'unsaved' });
+		expect(await eventsOf(id)).toHaveLength(1);
+	});
+
+	it('lets one of two staff members save at once, and tells the other who did', async () => {
+		for (let round = 0; round < 5; round++) {
+			const { id, number } = await twoLines();
+			const seen = await seenOf(number);
+			const [first, last] = await Promise.all([
+				lower(anna, number, seen, want(2)),
+				lower(bo, number, seen, want(1))
+			]);
+			expect(await eventsOf(id)).toHaveLength(2);
+			if (first.status === 'done') expect(last).toEqual({ status: 'changed', by: 'Anna Berg' });
+			else {
+				expect(first).toEqual({ status: 'changed', by: 'Bo Ek' });
+				expect(last).toEqual({ status: 'done' });
+			}
+		}
+	});
+
+	it('lets one of staff saving and the customer cancelling act at once', async () => {
+		const customerCancel = createCancel({ withTenant, addMessage });
+		for (let round = 0; round < 5; round++) {
+			const { id, number, token } = await twoLines();
+			const seen = await seenOf(number);
+			const [theirs, mine] = await Promise.all([
+				customerCancel(
+					store.tenantId,
+					{ linkToken: token },
+					{ viewer: null, now: new Date(), placedAfter: new Date(0) }
+				),
+				lower(anna, number, seen)
+			]);
+			// Lowering leaves the order new, so the customer may still cancel after it.
+			expect(theirs).toBe('cancelled');
+			if (mine.status === 'done') expect(await eventsOf(id)).toHaveLength(3);
+			else {
+				expect(mine).toEqual({ status: 'changed', by: null });
+				expect(await eventsOf(id)).toHaveLength(2);
+			}
+		}
 	});
 });
 

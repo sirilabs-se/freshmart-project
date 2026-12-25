@@ -151,6 +151,30 @@ export const templates = {
 			]
 		})
 	),
+	'order-changed': template(
+		z.strictObject({
+			number: z.string(),
+			totalOre: ore,
+			changes: z.array(z.strictObject({ name: z.string(), from: ore, to: ore })).min(1)
+		}),
+		({ number, totalOre, changes }, store, locale) => ({
+			subject: m.email_changed_subject({ store, number }, { locale }),
+			paragraphs: [
+				m.email_changed_text({ number }, { locale }),
+				m.email_changed_total({ amount: formatAmount(totalOre, locale) }, { locale })
+			],
+			sections: [
+				{
+					heading: m.email_changed_heading({}, { locale }),
+					lines: changes.map(({ name, from, to }) =>
+						to
+							? m.email_changed_lowered({ name: oneLine(name), from, to }, { locale })
+							: m.email_changed_missing({ name: oneLine(name) }, { locale })
+					)
+				}
+			]
+		})
+	),
 	'unused-account': template(z.strictObject({ link: webLink }), ({ link }, store, locale) => ({
 		subject: m.email_unused_subject({ store }, { locale }),
 		paragraphs: [m.email_unused_text({ store }, { locale }), m.email_unused_keep({}, { locale })],

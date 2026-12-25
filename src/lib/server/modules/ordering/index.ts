@@ -22,7 +22,7 @@ import { createOrderFlows } from './place-order.ts';
 export const textsOn = SMS_PROVIDER !== 'none';
 
 export { lastDelivered, listOrders, ownOrder } from './my-orders.ts';
-export type { Actor, StaffOutcome } from './staff.ts';
+export type { Actor, Quantity, QuantityPreview, StaffOutcome } from './staff.ts';
 export type { CancelOutcome, Cancelling } from './cancel.ts';
 export type { Again } from './flows.ts';
 export { cleanUp } from './clean-up.ts';
@@ -81,7 +81,9 @@ export const {
 	arrivals: newOrders,
 	order: staffOrder,
 	move: moveOrder,
-	cancel: cancelAsStaff
+	cancel: cancelAsStaff,
+	preview: previewQuantities,
+	lower: lowerQuantities
 } = createStaffOrders({
 	nameOf: async (tx, accountId) => (await headerAccount(tx, accountId))?.name ?? null,
 	addMessage

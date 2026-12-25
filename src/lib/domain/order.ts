@@ -205,3 +205,6 @@ export function orderSearch(value: string) {
 	const phone = /^\+?\d+$/.test(number) ? number.replace(/^(?:0046|0)/, '+46') : null;
 	return { text, number, phone };
 }
+
+/** Quantities are lowered while an order is packed, until it goes out. */
+export const canLower = (status: OrderStatus) => status === 'placed' || status === 'packed';

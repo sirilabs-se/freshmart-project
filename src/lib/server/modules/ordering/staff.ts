@@ -5,16 +5,21 @@ import type { Role } from '#lib/domain/account.ts';
 import { cashAmount } from '#lib/domain/cash.ts';
 import {
 	canBecome,
+	canLower,
 	orderSearch,
 	orderStatuses,
 	type CancelReason,
 	type OrderStatus
 } from '#lib/domain/order.ts';
-import { lineTotal } from '#lib/domain/totals.ts';
+import { shopDate } from '#lib/domain/prices.ts';
+import { lowering, reducedOrder, type Lowered } from '#lib/domain/reduced-order.ts';
+import { lineTotal, totals } from '#lib/domain/totals.ts';
+import { vatPercentOn } from '#lib/domain/vat.ts';
 import type { TenantTx } from '#lib/server/db/tenant.ts';
 import { orderEvents, orderItems, orders } from '#lib/server/db/schema/index.ts';
 import type { addMessage } from '#lib/server/notifications/index.ts';
 import { markCancelled } from './cancel.ts';
+import { vatRatesOf } from './orders.ts';
 
 export const staffOrdersPerPage = 50;
 
@@ -22,13 +27,26 @@ export type Actor = { accountId: string; role: Role };
 
 /**
  * `changed`: someone acted since the page was shown; `by` is their name, or null for the
- * customer. `not-allowed`: no such step from the order's status.
+ * customer. `not-allowed`: no such step from the order's status. For quantities: `invalid` and
+ * `nothing-left` as `lowering` says, `unchanged` if nothing is lowered, and `unsaved` for a step
+ * sent with quantities that are not saved.
  */
 export type StaffOutcome =
 	| { status: 'done' }
 	| { status: 'changed'; by: string | null }
 	| { status: 'not-allowed' }
-	| { status: 'not-found' };
+	| { status: 'not-found' }
+	| { status: 'invalid' | 'nothing-left' | 'unchanged' | 'unsaved' };
+
+/** What saving lower quantities would do. */
+export type QuantityPreview = {
+	status: 'ok';
+	changes: { name: string; from: number; to: number }[];
+	oldTotalOre: number;
+	newTotalOre: number;
+};
+
+export type Quantity = { productId: string; quantity: number };
 
 /** `seen` is the id of the newest event that the page showed. */
 type Step = { number: string; seen: string | null; now: Date };
@@ -147,22 +165,15 @@ export function createStaffOrders({ nameOf, addMessage }: StaffNeeds) {
 		if (!numbers.test(number)) return null;
 		const [found] = await tx.select().from(orders).where(eq(orders.number, number));
 		if (!found) return null;
-		const items = await tx
-			.select({
-				name: orderItems.name,
-				sizeText: orderItems.sizeText,
-				unitPriceOre: orderItems.unitPriceOre,
-				quantity: orderItems.quantity
-			})
-			.from(orderItems)
-			.where(eq(orderItems.orderId, found.id))
-			.orderBy(asc(orderItems.id));
+		const items = await linesOf(tx, found.id);
+		const lowered = items.some((item) => item.quantity < item.quantityOrdered);
 		const events = await tx
 			.select({
 				id: orderEvents.id,
 				type: orderEvents.type,
 				actorName: orderEvents.actorName,
-				createdAt: orderEvents.createdAt
+				createdAt: orderEvents.createdAt,
+				data: orderEvents.data
 			})
 			.from(orderEvents)
 			.where(eq(orderEvents.orderId, found.id))
@@ -190,18 +201,62 @@ export function createStaffOrders({ nameOf, addMessage }: StaffNeeds) {
 			collectedOre: found.collectedOre,
 			paidAt: found.paidAt,
 			cancelReason: found.cancelReason as CancelReason | null,
-			items: items.map((item) => ({ ...item, lineTotalOre: lineTotal(item) })),
+			/** Null unless quantities were lowered. */
+			orderedTotalOre: lowered
+				? totals({
+						lines: items.map((item) => ({ ...item, quantity: item.quantityOrdered })),
+						promoPercent: found.promoPercent ?? 0,
+						delivery: { savedFeeOre: found.deliveryFeeOre }
+					}).totalOre
+				: null,
+			items: items.map((item) => ({
+				productId: item.productId,
+				name: item.name,
+				sizeText: item.sizeText,
+				unitPriceOre: item.unitPriceOre,
+				quantity: item.quantity,
+				quantityOrdered: item.quantityOrdered,
+				lineTotalOre: lineTotal(item)
+			})),
 			/** Oldest first. An actor without a name is the customer. */
-			events,
+			events: events.map(({ data, ...event }) => ({
+				...event,
+				changes: event.type === 'quantities' ? (data as { changes: Lowered[] }).changes : null
+			})),
 			lastEventId: events.at(-1)?.id ?? null
 		};
 	}
 
+	/** The lines of an order, in the order the products were added. */
+	const linesOf = (tx: TenantTx, orderId: string) =>
+		tx
+			.select({
+				id: orderItems.id,
+				productId: orderItems.productId,
+				name: orderItems.name,
+				sizeText: orderItems.sizeText,
+				unitPriceOre: orderItems.unitPriceOre,
+				vatPercent: orderItems.vatPercent,
+				quantity: orderItems.quantity,
+				quantityOrdered: orderItems.quantityOrdered
+			})
+			.from(orderItems)
+			.where(eq(orderItems.orderId, orderId))
+			.orderBy(asc(orderItems.id));
+
+	type What = {
+		/** The type of the event that the step adds. */
+		event: string;
+		allowed: (status: OrderStatus) => boolean;
+		/** For a repeat: did the step before do just what is asked now? */
+		same?: (orderId: string) => Promise<boolean>;
+	};
+
 	/**
-	 * Locks the order, so that steps on it happen one after the other. Gives the order if `to` may
-	 * be taken now, else the outcome. The same step sent twice is done once.
+	 * Locks the order, so that steps on it happen one after the other. Gives the order if the step
+	 * may be taken now, else the outcome. The same step sent twice is done once.
 	 */
-	async function locked(tx: TenantTx, actor: Actor, to: OrderStatus, { number, seen }: Step) {
+	async function locked(tx: TenantTx, actor: Actor, what: What, { number, seen }: Step) {
 		refuseCustomer(actor);
 		if (!numbers.test(number)) return { outcome: { status: 'not-found' } as const };
 		const [found] = await tx.select().from(orders).where(eq(orders.number, number)).for('update');
@@ -219,15 +274,16 @@ export function createStaffOrders({ nameOf, addMessage }: StaffNeeds) {
 			.limit(2);
 		if ((last?.id ?? null) !== seen) {
 			const repeated =
-				last.type === to &&
+				last.type === what.event &&
 				last.actorAccountId === actor.accountId &&
-				(before?.id ?? null) === seen;
+				(before?.id ?? null) === seen &&
+				(!what.same || (await what.same(found.id)));
 			const outcome: StaffOutcome = repeated
 				? { status: 'done' }
 				: { status: 'changed', by: last?.actorName ?? null };
 			return { outcome };
 		}
-		if (!canBecome(found.status as OrderStatus, to, 'staff')) {
+		if (!what.allowed(found.status as OrderStatus)) {
 			return { outcome: { status: 'not-allowed' } as const };
 		}
 		return { found };
@@ -236,14 +292,114 @@ export function createStaffOrders({ nameOf, addMessage }: StaffNeeds) {
 	const staffName = async (tx: TenantTx, { accountId }: Actor) =>
 		(await nameOf(tx, accountId)) ?? '';
 
+	const becomes = (to: OrderStatus): What => ({
+		event: to,
+		allowed: (from) => canBecome(from, to, 'staff')
+	});
+
+	/** What lowering to these quantities would do, with the order locked. */
+	async function quantitiesOf(tx: TenantTx, actor: Actor, step: Step & { quantities: Quantity[] }) {
+		const what: What = {
+			event: 'quantities',
+			allowed: canLower,
+			same: async (orderId) => {
+				const lines = await linesOf(tx, orderId);
+				return step.quantities.every(({ productId, quantity }) =>
+					lines.some((line) => line.productId === productId && line.quantity === quantity)
+				);
+			}
+		};
+		const { found, outcome } = await locked(tx, actor, what, step);
+		if (!found) return { outcome };
+		const lines = await linesOf(tx, found.id);
+		const result = lowering(lines, step.quantities);
+		if ('problem' in result) return { outcome: { status: result.problem } };
+		if (!result.changes.length) return { outcome: { status: 'unchanged' } as const };
+
+		const to = new Map(result.changes.map((change) => [change.productId, change.to]));
+		const day = shopDate(Temporal.Instant.fromEpochMilliseconds(found.placedAt.getTime()));
+		const order = reducedOrder({
+			items: lines.map((line) => ({ ...line, quantity: to.get(line.productId) ?? line.quantity })),
+			promoPercent: found.promoPercent,
+			savedFeeOre: found.deliveryFeeOre,
+			// The rate the order was made with: that of the day it was placed.
+			deliveryVatPercent: found.deliveryFeeOre
+				? vatPercentOn(await vatRatesOf(tx), 'standard', day)
+				: 0
+		});
+		const changes = result.changes.map((change) => {
+			const line = lines.find((line) => line.productId === change.productId)!;
+			return { ...change, id: line.id, name: line.name };
+		});
+		return { found, order, changes };
+	}
+
+	async function preview(
+		tx: TenantTx,
+		actor: Actor,
+		step: Step & { quantities: Quantity[] }
+	): Promise<QuantityPreview | StaffOutcome> {
+		const { found, order, changes, outcome } = await quantitiesOf(tx, actor, step);
+		if (!found) return outcome;
+		return {
+			status: 'ok',
+			changes: changes.map(({ name, from, to }) => ({ name, from, to })),
+			oldTotalOre: found.totalOre,
+			newTotalOre: order.totalOre
+		};
+	}
+
+	/** "Save quantities". One email tells the customer what changed. */
+	async function lower(
+		tx: TenantTx,
+		actor: Actor,
+		step: Step & { quantities: Quantity[] }
+	): Promise<StaffOutcome> {
+		const { found, order, changes, outcome } = await quantitiesOf(tx, actor, step);
+		if (!found) return outcome;
+		for (const { id, to } of changes) {
+			await tx.update(orderItems).set({ quantity: to }).where(eq(orderItems.id, id));
+		}
+		await tx.update(orders).set(order).where(eq(orders.id, found.id));
+		await tx.insert(orderEvents).values({
+			tenantId: found.tenantId,
+			orderId: found.id,
+			type: 'quantities',
+			actorAccountId: actor.accountId,
+			actorName: await staffName(tx, actor),
+			data: { changes: changes.map(({ productId, from, to }) => ({ productId, from, to })) },
+			createdAt: step.now
+		});
+		if (found.email) {
+			await addMessage(tx, {
+				template: 'order-changed',
+				recipient: found.email,
+				locale: found.locale as 'sv' | 'en',
+				payload: {
+					number: found.number,
+					totalOre: order.totalOre,
+					changes: changes.map(({ name, from, to }) => ({ name, from, to }))
+				}
+			});
+		}
+		return { status: 'done' };
+	}
+
 	/** "Mark as packed" and "Send out". The customer gets no message. */
 	async function move(
 		tx: TenantTx,
 		actor: Actor,
-		step: Step & { to: 'packed' | 'out_for_delivery' }
+		step: Step & { to: 'packed' | 'out_for_delivery'; quantities?: Quantity[] }
 	): Promise<StaffOutcome> {
-		const { found, outcome } = await locked(tx, actor, step.to, step);
+		const { found, outcome } = await locked(tx, actor, becomes(step.to), step);
 		if (!found) return outcome;
+		if (step.quantities?.length) {
+			const lines = await linesOf(tx, found.id);
+			const saved = step.quantities.every(({ productId, quantity }) =>
+				lines.some((line) => line.productId === productId && line.quantity === quantity)
+			);
+			if (!saved) return { status: 'unsaved' };
+		}
 		await tx.update(orders).set({ status: step.to }).where(eq(orders.id, found.id));
 		await tx.insert(orderEvents).values({
 			tenantId: found.tenantId,
@@ -261,7 +417,7 @@ export function createStaffOrders({ nameOf, addMessage }: StaffNeeds) {
 		actor: Actor,
 		step: Step & { reason: CancelReason }
 	): Promise<StaffOutcome> {
-		const { found, outcome } = await locked(tx, actor, 'cancelled', step);
+		const { found, outcome } = await locked(tx, actor, becomes('cancelled'), step);
 		if (!found) return outcome;
 		const staff = { name: await staffName(tx, actor), reason: step.reason };
 		const by = { actorAccountId: actor.accountId, staff, now: step.now };
@@ -269,5 +425,5 @@ export function createStaffOrders({ nameOf, addMessage }: StaffNeeds) {
 		return { status: 'done' };
 	}
 
-	return { list, arrivals, order, move, cancel };
+	return { list, arrivals, order, move, cancel, preview, lower };
 }

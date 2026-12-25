@@ -197,7 +197,7 @@
 				? 'border-brand-800 text-brand-800'
 				: 'border-transparent text-muted hover:text-ink'}"
 		>
-			{statusLooks[status].text()}
+			{statusLooks[status].tab()}
 			<span
 				class="min-w-7 rounded-full px-2 py-0.5 text-center text-sm tabular-nums {selected
 					? 'bg-brand-800 text-white'
@@ -297,7 +297,7 @@
 				<div class="mt-2 flex flex-wrap justify-center gap-2">
 					{#each elsewhere as status (status)}
 						<Button variant="secondary" href={address({ tab: status })}>
-							{statusLooks[status].text()} ({counts[status]})
+							{statusLooks[status].tab()} ({counts[status]})
 						</Button>
 					{/each}
 				</div>

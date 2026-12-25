@@ -1,9 +1,9 @@
 <!-- "Cancel order" asks for a reason: in a dialog, and without JavaScript on the page itself. -->
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { applyAction, deserialize } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
-	import { cancelReasons } from '#lib/domain/order.ts';
+	import { cancelReasons, type CancelReason } from '#lib/domain/order.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import Button from '#lib/ui/Button.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
@@ -16,11 +16,13 @@
 		keepHref: string;
 		asked: boolean;
 		reasonMissing: boolean;
+		/** Without JavaScript: the question, with this reason chosen. */
+		suggested?: CancelReason;
 		/** Told when the server has answered. */
 		done: () => void;
 	};
 
-	let { number, seen, askHref, keepHref, asked, reasonMissing, done }: Props = $props();
+	let { number, seen, askHref, keepHref, asked, reasonMissing, suggested, done }: Props = $props();
 
 	let mounted = $state(false);
 	onMount(() => (mounted = true));
@@ -28,8 +30,16 @@
 	let saving = $state(false);
 	let failed = $state(false);
 	let missing = $state(false);
-	let chosen = $state('');
+	let chosen = $state<string>(untrack(() => suggested ?? ''));
 	let dialogForm = $state<HTMLFormElement>();
+
+	/** Opens the question with a reason already chosen. */
+	export function askWith(reason: CancelReason) {
+		chosen = reason;
+		failed = false;
+		missing = false;
+		open = true;
+	}
 
 	function ask(event: MouseEvent) {
 		if (event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -93,7 +103,7 @@
 {/snippet}
 
 <!-- A form sent without JavaScript that had no reason asks again. -->
-{#if (asked || reasonMissing) && !mounted}
+{#if (asked || reasonMissing || suggested) && !mounted}
 	<form method="POST" action="?/cancel" class="w-full rounded-control border border-danger p-4">
 		<p class="mb-2 font-bold">{m.admin_cancel_order()}</p>
 		{@render fields(reasonMissing)}
