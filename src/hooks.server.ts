@@ -122,6 +122,17 @@ const handleSession: Handle = async ({ event, resolve }) => {
 	return resolve(event);
 };
 
+/** The private link's page tells no one its address, also when the answer is "not found". */
+const handleOrderPage: Handle = async ({ event, resolve }) => {
+	const response = await resolve(event);
+	if (event.route.id === '/(shop)/o/[token]') {
+		response.headers.set('cache-control', 'no-store');
+		response.headers.set('x-robots-tag', 'noindex');
+		response.headers.set('referrer-policy', 'strict-origin');
+	}
+	return response;
+};
+
 const handleParaglide: Handle = async ({ event, resolve }) => {
 	const response = await paraglideMiddleware(event.request, ({ request, locale }) => {
 		return resolve(
@@ -140,7 +151,7 @@ const handleParaglide: Handle = async ({ event, resolve }) => {
 	return response;
 };
 
-export const handle = sequence(handleStore, handleSession, handleParaglide);
+export const handle = sequence(handleStore, handleSession, handleOrderPage, handleParaglide);
 
 /**
  * Without this hook SvelteKit writes the whole error, which can hold emails, hashes and tokens.

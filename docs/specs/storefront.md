@@ -60,16 +60,18 @@ Filters and sorting are kept in the address, so a filtered page can be shared.
 
 Promo errors: nothing typed, unknown code, expired, sign in to use it (with a link to sign in that comes back to the cart), only for a first order, too many refused codes. The error is at the field and what was typed stays. An applied code shows as "CODE: 20% off your first order" with "Remove", and the field is hidden. A code that has stopped working stays, says why and that there is no discount, and another can be typed. The sums, also in the drawer, have a "Discount" row when there is a discount. Free delivery is judged on the amount before it.
 
-**Checkout.**
-1. Address first, because the postcode decides whether delivery is possible. Outside the area: "We do not deliver to 123 45 yet", and the order button is off.
-2. Then contact details, then the note.
+**Checkout.** A button "Go to checkout" is on the cart page and in the drawer; a product that is not available turns it off.
+1. Address first, because the postcode decides whether delivery is possible. It is checked as it is typed; without JavaScript a button "Check" does it and keeps what was typed. Outside the area: "We do not deliver to 123 45 yet", and the order button is off.
+2. Then contact details, then "Note to the driver (optional)".
 3. "Delivery" shows the store's delivery text in place of day and time.
 4. "Payment" shows one line: pay by cash or card when the order arrives.
-5. If prices or availability changed, stay on the page, list each change and ask the customer to press "Place order" again.
+5. If prices, products, quantities, the discount or the delivery fee changed, stay on the page, list each change with the old and new value and ask the customer to press the order button again. The page never shows a new cart without listing what differs, also after another refusal or a change in the drawer.
 6. The email and phone fields say what they are used for: the confirmation, and calls about the delivery. Mention SMS only when it is on.
-6. The form asks for one "Full name". Pressing the button twice places one order. A product that ran out is named, and must be removed before the order can be placed; a promo code that stopped working shows as a changed total.
+7. The form asks for one "Full name". Pressing the button twice places one order. A product that ran out is named, and is removed on the page itself, so that nothing typed is lost; a promo code that stopped working shows as a changed discount, with the reason under the sums.
+8. The order button says "Order and pay on delivery", because by EU law the button itself must say that ordering means paying. "You pay … when the order arrives" and the links to the terms and the privacy policy are below it.
+9. A signed-in customer gets their details and default address filled in and can choose another saved address. A guest sees "Already have an account? Sign in" and comes back to the checkout.
 
-**Confirmation and order.** Show the delivery text instead of a date and time. Show the VAT per rate below the total. After delivery, show "Paid by card" or "Paid by cash". If staff removed products, show the old quantity struck through and "Some products were out of stock".
+**Confirmation and order.** Show the delivery text instead of a date and time. Show the VAT per rate below the total. After delivery, show "Paid by card" or "Paid by cash". If staff removed products, show the old quantity struck through and "Some products were out of stock". The pages show the order's own copies, without pictures; times are Stockholm time.
 
 **Order status shown to customers**
 
@@ -83,7 +85,7 @@ Promo errors: nothing typed, unknown code, expired, sign in to use it (with a li
 
 The design marks an order that is out as two finished steps; use the table above, and mark the last finished step as the current one.
 
-**Guest order link.** Shows the order and the cancel button while it is allowed. It works for 90 days. It never shows other orders.
+**Guest order link.** Shows the order and the cancel button while it is allowed (the button comes with cancelling). It works for 90 days from when the order was placed. It never shows other orders. A wrong, old or other store's link gives the same 404 page.
 
 **Register.** If the email already has an account, show the normal "check your email" page and send an email that says so. The side of the card shows the store's delivery terms. The 20% offer and its code come with task 4.2.
 
@@ -97,7 +99,7 @@ The design marks an order that is out as two finished steps; use the table above
 
 **Profile.** First name, last name and a Swedish phone number, stored as `+46…`. In these and in the address fields, control characters (line breaks included) and the characters that force the direction of text (U+202A to U+202E, U+2066 to U+2069) are refused, and a text with nothing visible in it counts as empty. The email is shown but cannot be changed in the MVP, because a new address would have to be confirmed. "Forgot password?" is next to the current password, and `/forgot-password` works for someone who is signed in. Add "Delete account", confirmed with the password; staff and owners do not see it.
 
-**Addresses.** At most 20. "Deliver to" in the header comes with the checkout.
+**Addresses.** At most 20. "Deliver to" in the header comes after the checkout (task 4.4b).
 
 ## Messages
 

@@ -14,6 +14,12 @@
 	const cart = setCart(data.cart);
 	$effect.pre(() => cart.adopt(data.cart));
 	// With Back or Forward the browser may show a page, and its cart, as it was before.
+	// A tab that empties the cart, by ordering, tells the others to read it again.
+	onMount(() => {
+		const channel = new BroadcastChannel('cart');
+		channel.onmessage = () => cart.refresh();
+		return () => channel.close();
+	});
 	onMount(() => {
 		const [entry] = performance.getEntriesByType('navigation');
 		if ((entry as PerformanceNavigationTiming | undefined)?.type === 'back_forward') cart.refresh();

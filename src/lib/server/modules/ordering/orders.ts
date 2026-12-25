@@ -1,5 +1,7 @@
 // Reads and writes of orders.
-import { and, eq, gte, isNull, ne, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, gte, isNull, ne, or, sql } from 'drizzle-orm';
+import type { OrderStatus } from '#lib/domain/order.ts';
+import { lineTotal } from '#lib/domain/totals.ts';
 import type { TenantTx } from '#lib/server/db/tenant.ts';
 import { orderEvents, orderItems, orders, vatRates } from '#lib/server/db/schema/index.ts';
 import type { VatClass, VatRate } from '#lib/domain/vat.ts';
@@ -23,6 +25,63 @@ export async function orderByKey(tx: TenantTx, keyHash: string) {
 	const [order] = await tx.select(summary).from(orders).where(eq(orders.idempotencyKey, keyHash));
 	return order ?? null;
 }
+
+/** An order with its lines, as its page and its email show it, or null. */
+export async function orderDetails(
+	tx: TenantTx,
+	found: { id: string } | { linkTokenHash: string; placedAfter: Date }
+) {
+	const [order] = await tx
+		.select({
+			id: orders.id,
+			number: orders.number,
+			placedAt: orders.placedAt,
+			status: orders.status,
+			paymentStatus: orders.paymentStatus,
+			paymentMethod: orders.paymentMethod,
+			name: orders.name,
+			email: orders.email,
+			phone: orders.phone,
+			street: orders.street,
+			details: orders.details,
+			postcode: orders.postcode,
+			city: orders.city,
+			note: orders.note,
+			deliveryText: orders.deliveryText,
+			promoCode: orders.promoCode,
+			subtotalOre: orders.subtotalOre,
+			discountOre: orders.discountOre,
+			deliveryOre: orders.deliveryFeeOre,
+			totalOre: orders.totalOre,
+			vatLines: orders.vatLines
+		})
+		.from(orders)
+		.where(
+			'id' in found
+				? eq(orders.id, found.id)
+				: and(eq(orders.linkTokenHash, found.linkTokenHash), gt(orders.placedAt, found.placedAfter))
+		);
+	if (!order) return null;
+	const items = await tx
+		.select({
+			name: orderItems.name,
+			sizeText: orderItems.sizeText,
+			unitPriceOre: orderItems.unitPriceOre,
+			quantity: orderItems.quantity,
+			quantityOrdered: orderItems.quantityOrdered
+		})
+		.from(orderItems)
+		.where(eq(orderItems.orderId, order.id))
+		.orderBy(asc(orderItems.id));
+	return {
+		...order,
+		status: order.status as OrderStatus,
+		paymentMethod: order.paymentMethod as 'cash' | 'card' | null,
+		items: items.map((item) => ({ ...item, lineTotalOre: lineTotal(item) }))
+	};
+}
+
+export type OrderDetails = NonNullable<Awaited<ReturnType<typeof orderDetails>>>;
 
 type NewOrder = Omit<typeof orders.$inferInsert, 'id' | 'tenantId'>;
 type NewItem = Omit<typeof orderItems.$inferInsert, 'id' | 'tenantId' | 'orderId'>;

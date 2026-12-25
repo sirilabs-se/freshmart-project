@@ -1,7 +1,9 @@
 // Showing and changing a cart. Each function is made of its own transactions, because a new guest
 // cart is counted against a limit in one of its own.
 import { cartSums, maxLines, maxQuantity } from '#lib/domain/cart.ts';
+import { changesSince, type OrderChange, type Seen } from '#lib/domain/order.ts';
 import { normalizedCode, type PromoProblem } from '#lib/domain/promo.ts';
+import { uuidOrNull } from '#lib/server/account-input.ts';
 import type { TenantTx, WithTenant } from '#lib/server/db/tenant.ts';
 import { cartProducts, type At, type CartProduct } from '#lib/server/modules/catalogue/index.ts';
 import type { Branch } from '#lib/server/modules/tenancy/index.ts';
@@ -126,6 +128,10 @@ export function createCartFlows(needs: CartNeeds) {
 		now: Date
 	): Promise<Cart> {
 		const read = cartId ? await readCart(tx, cartId, branch, accountId, now) : null;
+		return shown(read, branch);
+	}
+
+	function shown(read: Awaited<ReturnType<typeof readCart>> | null, branch: Branch): Cart {
 		if (!read?.lines.length) return noCart(branch);
 		const lines = read.lines.map(({ product, quantity, unitPriceOre, lineTotalOre }) => {
 			const { id: productId, name, slug, imageKey, netQuantity, netUnit } = product;
@@ -158,6 +164,31 @@ export function createCartFlows(needs: CartNeeds) {
 			if (!branch || !owner) return noCart(branch);
 			const cartId = await carts.findCart(tx, owner, branch.id, now);
 			return cartOf(tx, cartId, branch, accountId, now);
+		});
+	}
+
+	/**
+	 * The cart to show at the checkout, with how it differs from what the customer saw, both from
+	 * one reading.
+	 */
+	function review(
+		storeId: string,
+		who: { accountId: string | null; token: string | null },
+		seen: Seen,
+		now: Date
+	): Promise<{ cart: Cart; changes: OrderChange[] }> {
+		return withTenant(storeId, async (tx) => {
+			const branch = await defaultBranch(tx);
+			const { accountId, token } = who;
+			const owner = accountId ? { accountId } : token ? { token } : null;
+			const cartId = branch && owner ? await carts.findCart(tx, owner, branch.id, now) : null;
+			if (!branch || !cartId) return { cart: noCart(branch), changes: [] };
+			const ids = seen.items.flatMap((item) => uuidOrNull(item.productId) ?? []);
+			const read = await readCart(tx, cartId, branch, accountId, now, ids.slice(0, maxLines));
+			const cart = shown(read, branch);
+			const nameOf = (id: string) => read.products.get(id)?.name ?? '';
+			// An empty cart is told apart, not listed as changes.
+			return { cart, changes: cart.lines.length ? changesSince(seen, cart, nameOf) : [] };
 		});
 	}
 
@@ -318,5 +349,5 @@ export function createCartFlows(needs: CartNeeds) {
 		});
 	}
 
-	return { view, change, merge };
+	return { view, change, merge, review };
 }

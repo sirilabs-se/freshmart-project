@@ -12,12 +12,24 @@ import { createWithTenant, type WithTenant } from '#lib/server/db/tenant.ts';
 import { describeError } from '#lib/server/error-log.ts';
 import { headerAccount, lockAccount } from '#lib/server/modules/accounts/index.ts';
 import { productsInCategory, savePopularity } from '#lib/server/modules/catalogue/index.ts';
-import { defaultBranch, deliversTo, nextOrderNumber } from '#lib/server/modules/tenancy/index.ts';
+import {
+	contentPage,
+	defaultBranch,
+	deliversTo,
+	nextOrderNumber,
+	storeSettings
+} from '#lib/server/modules/tenancy/index.ts';
+import { addMessage } from '#lib/server/notifications/index.ts';
 import { limits } from '#lib/server/rate-limits.ts';
 import { newToken } from '#lib/server/tokens.ts';
 import { createCartFlows, type Cart, type Shopper } from './flows.ts';
 import { hasEarlierOrder, unitsOrdered } from './orders.ts';
-import { createOrderFlows, type NewOrder, type OrderResult } from './place-order.ts';
+import {
+	createOrderFlows,
+	type NewOrder,
+	type OrderNeeds,
+	type OrderResult
+} from './place-order.ts';
 
 // The other modules' index reads this setting of the app. Their pool is never used here.
 vi.mock('$app/env/private', () => ({ DATABASE_APP_URL: '' }));
@@ -30,6 +42,7 @@ let app: pg.Pool;
 let withTenant: WithTenant;
 let carts: ReturnType<typeof createCartFlows>;
 let orders: ReturnType<typeof createOrderFlows>;
+let orderNeeds: OrderNeeds;
 
 /** A store that delivers to 12…, for 49 SEK, free from 500 SEK. */
 type Shop = TestStore & { category: string; apples: string; soap: string };
@@ -75,7 +88,15 @@ beforeAll(async () => {
 		hasEarlierOrder
 	};
 	carts = createCartFlows(needs);
-	orders = createOrderFlows({ ...needs, deliversTo, nextOrderNumber });
+	orderNeeds = {
+		...needs,
+		deliversTo,
+		nextOrderNumber,
+		storeSettings,
+		hasReturnsPage: async (tx, locale) => !!(await contentPage(tx, 'returns', locale)),
+		addMessage
+	};
+	orders = createOrderFlows(orderNeeds);
 	a = await shop('a');
 	b = await shop('b');
 });
@@ -140,6 +161,7 @@ async function checkout(shopper: Shopper, over: Partial<NewOrder> = {}): Promise
 		note: 'Ring.\r\nTwice.',
 		key: newToken(),
 		locale: 'sv',
+		origin: 'https://a.example.se',
 		seen: seen(await show(shopper)),
 		...over
 	};
@@ -577,6 +599,82 @@ describe('the limits', () => {
 		const order = async () => place(await filled([a.apples], guest(a, { ip })));
 		for (let i = 0; i < limits.orderByIp.max; i++) placed(await order());
 		expect(await order()).toMatchObject({ reason: 'too-many' });
+	});
+});
+
+type Mail = { recipient: string; locale: string; payload: Record<string, unknown> };
+
+async function mails(email: string) {
+	const { rows } = await platform.query<Mail>(
+		`select recipient, locale, payload from notifications
+		where tenant_id = $1 and template = 'order-placed' and recipient = $2`,
+		[a.tenantId, email]
+	);
+	return rows;
+}
+
+const ownEmail = () => `${randomUUID()}@example.com`;
+
+describe('the confirmation email', () => {
+	it('is added once, with what the order holds and its private link', async () => {
+		const shopper = await filled([a.apples]);
+		const email = ownEmail();
+		const input = await checkout(shopper, { email, locale: 'en' });
+		const first = placed(await orders.placeOrder(shopper, input));
+		placed(await orders.placeOrder(shopper, input));
+
+		const [mail, ...rest] = await mails(email);
+		expect(rest).toEqual([]);
+		expect(mail.locale).toBe('en');
+		expect(mail.payload).toMatchObject({
+			link: `https://a.example.se/o/${first.linkToken}`,
+			returnsLink: null,
+			number: first.order.number,
+			totalOre: first.order.totalOre,
+			items: [{ name: 'apples', quantity: 1, totalOre: 2000 }],
+			note: 'Ring.\nTwice.'
+		});
+	});
+
+	it('that cannot be added leaves no order, and nothing personal in the log', async () => {
+		const shopper = await filled([a.apples]);
+		const email = ownEmail();
+		const input = await checkout(shopper, { email, street: 'Secretgatan 7' });
+		const failing = createOrderFlows({
+			...orderNeeds,
+			// The database refuses the language, with the whole message as the query's values.
+			addMessage: (tx, message) => addMessage(tx, { ...message, locale: 'de' as 'sv' })
+		});
+
+		const error = await failing.placeOrder(shopper, input).then(
+			() => null,
+			(failure: unknown) => failure
+		);
+		expect(error).toBeInstanceOf(Error);
+		const line = describeError(error);
+		for (const secret of [email, 'Secretgatan', input.key, input.phone]) {
+			expect(line).not.toContain(secret);
+		}
+
+		expect((await show(shopper)).count).toBe(1);
+		expect(await mails(email)).toEqual([]);
+		const { rows } = await platform.query('select 1 from orders where email = $1', [email]);
+		expect(rows).toEqual([]);
+	});
+});
+
+describe('the cart at the checkout', () => {
+	it('lists how it differs from what was seen, with the names of what is gone', async () => {
+		const shopper = await filled([a.apples, a.soap]);
+		const before = seen(await show(shopper));
+		await carts.change(shopper, { kind: 'remove', productId: a.soap });
+
+		const { cart, changes } = await carts.review(shopper.storeId, shopper, before, start);
+		expect(cart.count).toBe(1);
+		expect(changes).toContainEqual({ kind: 'gone', productId: a.soap, name: 'soap' });
+		expect(await carts.review(shopper.storeId, shopper, seen(cart), start)).toMatchObject({
+			changes: []
+		});
 	});
 });
 

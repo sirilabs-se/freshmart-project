@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { normalizedNote, orderProblems, type OrderInput } from './order.ts';
+import {
+	changesSince,
+	finishedSteps,
+	normalizedNote,
+	orderProblems,
+	seenOf,
+	type OrderInput,
+	type PricedCart
+} from './order.ts';
 
 const good: OrderInput = {
 	name: 'Test Testsson',
@@ -49,5 +57,59 @@ describe('what is typed at the checkout', () => {
 		const note = `${'a'.repeat(249)}\r\n${'b'.repeat(250)}`;
 		expect(orderProblems({ ...good, note })).toEqual({});
 		expect(normalizedNote(' a\rb ')).toBe('a\nb');
+	});
+});
+
+describe('what changed since the page was shown', () => {
+	const cart: PricedCart = {
+		lines: [{ productId: 'a', name: 'Apples', quantity: 2, unitPriceOre: 2000 }],
+		discountOre: 0,
+		deliveryOre: 4900,
+		totalOre: 8900
+	};
+	const nameOf = (id: string) => (id === 'b' ? 'Pears' : '');
+
+	it('is nothing when the cart is as it was', () => {
+		expect(changesSince(seenOf(cart), cart, nameOf)).toEqual([]);
+	});
+
+	it('is each price, quantity, product and fee that differs', () => {
+		const seen = {
+			items: [
+				{ productId: 'a', quantity: 1, unitPriceOre: 1500 },
+				{ productId: 'b', quantity: 1, unitPriceOre: 100 }
+			],
+			discountOre: 0,
+			deliveryOre: 0,
+			totalOre: 1600
+		};
+		expect(changesSince(seen, cart, nameOf).map((change) => change.kind)).toEqual([
+			'price',
+			'quantity',
+			'gone',
+			'delivery'
+		]);
+	});
+
+	it('leaves a product that ran out to be told by name', () => {
+		const blocked: PricedCart = {
+			lines: [{ productId: 'a', name: 'Apples', quantity: 2, unitPriceOre: null }],
+			discountOre: 0,
+			deliveryOre: 0,
+			totalOre: 0
+		};
+		const seen = seenOf(cart);
+		expect(changesSince(seen, blocked, nameOf).map((change) => change.kind)).toEqual(['delivery']);
+		expect(seenOf(blocked).items).toEqual([]);
+	});
+});
+
+describe('the steps of an order', () => {
+	it('are finished as the status table says', () => {
+		expect(
+			(['placed', 'packed', 'out_for_delivery', 'delivered', 'cancelled'] as const).map(
+				finishedSteps
+			)
+		).toEqual([1, 2, 3, 4, null]);
 	});
 });

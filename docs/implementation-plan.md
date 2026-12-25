@@ -55,6 +55,8 @@ This is the overview: all tasks, in build order, one pull request each. When a t
   Done when: tests cover a changed price, a product that ran out, a postcode outside the area, a double click, two orders at the same moment, and a first-order code used after an earlier guest order with the same email.
 - **4.4 Checkout and confirmation pages,** and the private order link. (PAY-1, ORD-6)
   Done when: a guest can order in a browser test with and without JavaScript, a changed price must be confirmed again, and a wrong or expired link shows nothing about the order.
+- **4.4b "Deliver to" in the header.** The postcode or saved address a customer delivers to, shown in the header.
+  Done when: it works with and without JavaScript and by keyboard, and the checkout starts with the same address.
 - **4.5 SMS.** Swappable sender with `preview`, `none` and `mac`, phone numbers to `+46`, limits. (ORD-6)
   Done when: an order's text shows on `/dev/messages`; `mac` sends only to `SMS_TEST_RECIPIENTS` and is refused in production. The owner tries `mac` once by hand.
 - **4.6 My orders.** List, details, cancel (also from the private link), order again, also on the home page. (ORD-7 to ORD-9)
@@ -110,7 +112,7 @@ This is the overview: all tasks, in build order, one pull request each. When a t
 - **9.5 Quality check.** Accessibility, speed, security review. (QUA-1 to QUA-3)
   Done when: the main flows work with keyboard and screen reader, automated accessibility checks pass, QUA-3 is measured, and no serious security finding is open.
 - **9.6 Legal.**
-  Done when: every point marked † in the requirements and data model is answered in writing, and the documents and code follow the answers.
+  Done when: every point marked † in the requirements and data model is answered in writing, and the documents and code follow the answers. This includes whether our stores need a withdrawal function (requirements, "Withdrawal").
 
 ## Review checklist
 
