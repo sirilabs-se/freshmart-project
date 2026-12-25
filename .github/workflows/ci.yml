@@ -13,8 +13,42 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# The work is split so that the two long parts run at the same time.
 jobs:
-  verify:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Local settings
+        run: cp .env.example .env
+
+      - name: Database
+        run: npm run db:setup
+
+      - run: npm run check
+
+      - run: npm run lint
+
+      - run: npm run lint:architecture
+
+      - run: npm run test:unit
+
+      - run: npm run test:db
+
+      - run: npm run build
+
+  browser:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -36,11 +70,10 @@ jobs:
         run: npm run db:setup
 
       - name: Chromium for Playwright
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
 
-      - run: npm run verify
-
-      - run: npm run build
+      # Builds the app before the tests.
+      - run: npm run test:browser
 
       - name: Keep the Playwright report
         if: failure()
@@ -52,3 +85,19 @@ jobs:
             test-results/
           retention-days: 14
           if-no-files-found: ignore
+
+  # The rule on main requires the check "verify". It runs also when a job fails: a skipped check
+  # would count as passed.
+  verify:
+    needs: [checks, browser]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Both jobs passed
+        env:
+          CHECKS: ${{ needs.checks.result }}
+          BROWSER: ${{ needs.browser.result }}
+        run: |
+          echo "checks: $CHECKS, browser: $BROWSER"
+          [ "$CHECKS" = success ] && [ "$BROWSER" = success ]
