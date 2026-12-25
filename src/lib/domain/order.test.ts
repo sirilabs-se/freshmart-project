@@ -7,7 +7,8 @@ import {
 	seenOf,
 	type OrderInput,
 	type PricedCart,
-	canBecome
+	canBecome,
+	orderSearch
 } from './order.ts';
 
 const good: OrderInput = {
@@ -134,4 +135,8 @@ describe('which step may follow which', () => {
 			'out_for_delivery cancelled'
 		]);
 	});
+});
+
+it('drops control characters from a search', () => {
+	expect(orderSearch('\u0000Anna\u001f Berg\u007f').text).toBe('Anna Berg');
 });

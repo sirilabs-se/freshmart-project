@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
-	import { goto } from '$app/navigation';
+	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { formatPostcode } from '#lib/domain/account.ts';
 	import { formatAmount } from '#lib/domain/format-amount.ts';
@@ -97,11 +97,27 @@
 		};
 	});
 
+	/**
+	 * What is in the search field. It is the person's while they type: the answer to an earlier
+	 * search must not put its own text back.
+	 */
+	let text = $state(untrack(() => search));
+	let typing: ReturnType<typeof setTimeout>;
+	const stopSearch = () => clearTimeout(typing);
+
+	// A search that waits must not take the person back from where they went.
+	beforeNavigate(stopSearch);
 	onMount(() => {
 		mounted = true;
+		return stopSearch;
+	});
+	// A link, Back and Forward change the search; the field follows them.
+	afterNavigate(({ type, to }) => {
+		if (type === 'link' || type === 'popstate') text = to?.url.searchParams.get('q') ?? '';
 	});
 
 	async function showArrived() {
+		text = '';
 		await goto(resolve('/admin/orders'), { refreshAll: true });
 		arrived = 0;
 		await tick();
@@ -116,18 +132,17 @@
 		if (next === undefined) return;
 		event.preventDefault();
 		const to = orderStatuses[Math.min(last, Math.max(0, next))];
+		text = search;
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- made with resolve()
 		await goto(address({ tab: to }), { reset: false });
 		tabs.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
 	}
 
-	let typing: ReturnType<typeof setTimeout>;
-	function typed(event: Event) {
-		const value = (event.currentTarget as HTMLInputElement).value;
-		clearTimeout(typing);
+	function typed() {
+		stopSearch();
 		typing = setTimeout(() => {
 			// eslint-disable-next-line svelte/no-navigation-without-resolve -- made with resolve()
-			void goto(address({ search: value.trim() }), { reset: false, replace: true });
+			void goto(address({ search: text.trim() }), { reset: false, replace: true });
 		}, 300);
 	}
 
@@ -149,7 +164,7 @@
 				name="q"
 				maxlength="100"
 				autocomplete="off"
-				value={search}
+				bind:value={text}
 				oninput={typed}
 				placeholder={m.admin_search_placeholder()}
 				class="field pl-10"

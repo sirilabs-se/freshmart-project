@@ -196,7 +196,11 @@ export type CancelReason = (typeof cancelReasons)[number];
  * and `phone`, if the text can be part of a phone number, in numbers as they are stored (+46…).
  */
 export function orderSearch(value: string) {
-	const text = value.trim().slice(0, 100);
+	// Control characters are never meant, and the database refuses the character 0.
+	const text = value
+		.replace(/\p{Cc}/gu, '')
+		.trim()
+		.slice(0, 100);
 	const number = text.replace(/[\s-]/g, '');
 	const phone = /^\+?\d+$/.test(number) ? number.replace(/^(?:0046|0)/, '+46') : null;
 	return { text, number, phone };

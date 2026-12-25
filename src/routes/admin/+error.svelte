@@ -6,7 +6,16 @@
 	import Message from '#lib/ui/admin/Message.svelte';
 	import NoAccess from '#lib/ui/admin/NoAccess.svelte';
 	import Button from '#lib/ui/Button.svelte';
+
+	const title = $derived(
+		page.status === 404 ? m.admin_order_not_found() : m.admin_load_failed_title()
+	);
 </script>
+
+<!-- "No access" names its own page. -->
+<svelte:head>
+	{#if page.status !== 403}<title>{title} | {m.admin()}</title>{/if}
+</svelte:head>
 
 {#if page.status === 403}
 	<NoAccess />

@@ -238,9 +238,14 @@ test('new orders are told about without moving the list', async ({ page }) => {
 	await expect(tab(page, 'New')).toHaveText(/New\s*2/);
 	await expect(page.getByRole('link', { name: second.number })).toHaveCount(0);
 
+	// A search in the field, which "new orders" clears.
+	await page.getByRole('searchbox').fill('Testsson');
+	await page.clock.fastForward(500);
+	await expect(page).toHaveURL(at(host, '/admin/orders?q=Testsson'));
 	await placed();
 	await page.clock.fastForward(31_000);
-	await button(page, '2 new orders').click();
+	await button(page, /new order/).click();
+	await expect(page.getByRole('searchbox')).toHaveValue('');
 	await expect(page.getByRole('link', { name: second.number })).toBeVisible();
 	await expect(page.getByRole('link', { name: first.number })).toBeVisible();
 	await expect(tab(page, 'New')).toBeFocused();
@@ -266,6 +271,96 @@ test('tabs and search are in the address, and arrows move between tabs', async (
 	await page.getByRole('link', { name: 'Packed (1)' }).click();
 	await expect(page).toHaveURL(/tab=packed&q=/);
 	await expect(page.getByRole('link', { name: packed.number })).toBeVisible();
+});
+
+test('a search that waits does not take the person back from an order', async ({ page }) => {
+	const order = await placed();
+	await signInStaff(page);
+	await page.goto(at(host, '/admin/orders'));
+	await ready(page);
+	await page.getByRole('searchbox').fill('Test');
+	await page.getByRole('link', { name: order.number }).click();
+	await expect(heading(page, `Order ${order.number}`)).toBeVisible();
+	// Longer than the search waits.
+	await page.waitForTimeout(600);
+	await expect(page).toHaveURL(at(host, `/admin/orders/${order.number}`));
+});
+
+test('a slow answer keeps what is typed, and Back changes the field', async ({ page }) => {
+	await signInStaff(page);
+	await page.goto(at(host, '/admin/orders'));
+	await ready(page);
+	await tab(page, 'Packed').click();
+	await expect(page).toHaveURL(at(host, '/admin/orders?tab=packed'));
+	const first = Promise.withResolvers<void>();
+	const later = Promise.withResolvers<void>();
+	let asked = 0;
+	await page.route(/__data\.json/, async (route) => {
+		await (asked++ ? later : first).promise;
+		await route.continue();
+	});
+	const field = page.getByRole('searchbox');
+	await field.pressSequentially('Kund');
+	await expect.poll(() => asked).toBe(1);
+	await field.pressSequentially(' nummer');
+	first.resolve();
+	await expect(page).toHaveURL(/q=Kund$/);
+	expect(await field.inputValue()).toBe('Kund nummer');
+	later.resolve();
+	await field.pressSequentially(' tolv');
+	await expect(page).toHaveURL(/q=Kund\+nummer\+tolv$/);
+	await expect(field).toHaveValue('Kund nummer tolv');
+
+	await page.goBack();
+	await expect(page).toHaveURL(at(host, '/admin/orders'));
+	await expect(field).toHaveValue('');
+	await page.goForward();
+	await expect(field).toHaveValue('Kund nummer tolv');
+});
+
+test('the way back to the list keeps the search and the page', async ({ page }) => {
+	const order = await placed();
+	await signInStaff(page);
+	const list = '/admin/orders?q=Testsson&page=1';
+	await page.goto(at(host, list));
+	await ready(page);
+	await page.getByRole('link', { name: order.number }).click();
+	await button(page, 'Mark as packed').click();
+	await expect(button(page, 'Send out')).toBeVisible();
+	await page.getByRole('main').getByRole('link', { name: 'Orders' }).click();
+	await expect(page).toHaveURL(at(host, list));
+});
+
+test('a session that has ended leads to sign-in when cancelling', async ({ page }) => {
+	const order = await placed();
+	await signInStaff(page);
+	const errors: Error[] = [];
+	page.on('pageerror', (error) => errors.push(error));
+	await page.goto(at(host, `/admin/orders/${order.number}`));
+	await ready(page);
+	await page.getByRole('link', { name: 'Cancel order' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Cancel order' });
+	await dialog.getByRole('radio', { name: 'Out of stock' }).check();
+	await page.context().clearCookies();
+	await dialog.getByRole('button', { name: 'Cancel order' }).click();
+	await page.waitForURL(/\/login/);
+	// What followed the answer has had time to fail.
+	await page.waitForTimeout(500);
+	expect(errors).toEqual([]);
+	expect(await statusOf(order.id)).toBe('placed');
+});
+
+test('control characters in a search are ignored, and a missing order has a title', async ({
+	page
+}) => {
+	const order = await placed();
+	await signInStaff(page);
+	const reply = await page.goto(at(host, '/admin/orders?q=%00Testsson%1F'));
+	expect(reply!.status()).toBe(200);
+	await expect(page.getByRole('searchbox')).toHaveValue('Testsson');
+	await expect(page.getByRole('link', { name: order.number })).toBeVisible();
+	await page.goto(at(host, '/admin/orders/XX-0'));
+	await expect(page).toHaveTitle('The order was not found | Store admin');
 });
 
 test('works without JavaScript', async ({ browser }) => {

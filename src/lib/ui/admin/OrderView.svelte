@@ -2,6 +2,7 @@
 	import { onMount, tick } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { applyAction, enhance, type SubmitFunction } from '$app/forms';
+	import { afterNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { formatPostcode } from '#lib/domain/account.ts';
 	import { formatAmount } from '#lib/domain/format-amount.ts';
@@ -80,8 +81,16 @@
 	);
 	const canCancel = $derived(['placed', 'packed', 'out_for_delivery'].includes(order.status));
 	const self = $derived(resolve('/admin/orders/[number]', { number: order.number }));
+	/** The list as the person left it, with its tab, search and page. */
+	let cameFrom = $state<string>();
+	afterNavigate(({ from }) => {
+		const path = resolve('/admin/orders');
+		if (from?.url.pathname === path) cameFrom = path + from.url.search;
+	});
+	/** Else the tab of the order's status. */
 	const list = $derived(
-		`${resolve('/admin/orders')}${order.status === 'placed' ? '' : `?tab=${order.status}`}`
+		cameFrom ??
+			`${resolve('/admin/orders')}${order.status === 'placed' ? '' : `?tab=${order.status}`}`
 	);
 	const ended = $derived(order.events.findLast((event) => event.type === order.status));
 	const collector = $derived(order.events.findLast((event) => event.type === 'delivered'));
@@ -106,8 +115,9 @@
 	/** The button that had the focus may be gone: then the heading gets it. */
 	async function keepFocus() {
 		await tick();
-		if (!document.activeElement || document.activeElement === document.body) heading.focus();
-		alerts.querySelector<HTMLElement>('a, button')?.focus();
+		// Neither is there when the answer led to another page, such as signing in.
+		if (!document.activeElement || document.activeElement === document.body) heading?.focus();
+		alerts?.querySelector<HTMLElement>('a, button')?.focus();
 	}
 
 	async function answered() {
