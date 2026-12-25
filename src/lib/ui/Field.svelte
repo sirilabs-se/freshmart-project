@@ -16,6 +16,8 @@
 		hint?: string;
 		/** A problem with the value, usually sent back by the server. */
 		error?: string;
+		/** The ids of other texts about the field, separated by spaces. */
+		describedby?: string;
 		value?: string | number | null;
 		class?: string;
 	} & Omit<HTMLInputAttributes, 'class' | 'name' | 'id' | 'value' | 'children'>;
@@ -27,6 +29,7 @@
 		id = name,
 		hint,
 		error,
+		describedby,
 		type = 'text',
 		value = $bindable(),
 		class: className = '',
@@ -44,7 +47,7 @@
 	const hintId = $derived(`${id}-hint`);
 	const errorId = $derived(`${id}-error`);
 	const describedBy = $derived(
-		[hint ? hintId : '', error ? errorId : ''].filter(Boolean).join(' ') || undefined
+		[hint ? hintId : '', error ? errorId : '', describedby].filter(Boolean).join(' ') || undefined
 	);
 </script>
 
