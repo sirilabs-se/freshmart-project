@@ -170,3 +170,27 @@ describe('the warning of an unused account', () => {
 		expect(written.html).toContain(`href="${link}"`);
 	});
 });
+
+describe('order-changed', () => {
+	it.each([
+		['sv', 'beställning FM000007 har ändrats', '2 i stället för 3', 'saknas'],
+		['en', 'order FM000007 has changed', '2 instead of 3', 'missing']
+	] as const)('says what changed and what to pay, with no link, in %s', (locale, ...parts) => {
+		const [subject, lowered, missing] = parts;
+		const payload = {
+			number: 'FM000007',
+			totalOre: 123_450,
+			changes: [
+				{ name: 'Oat\nmilk', from: 3, to: 2 },
+				{ name: '<Rye>', from: 1, to: 0 }
+			]
+		};
+		const written = render('order-changed', payload, locale, store);
+		expect(written.subject).toBe(`${store.name}: ${subject}`);
+		expect(written.text).toContain(`Oat milk: ${lowered}`);
+		expect(written.text).toContain(`<Rye>: ${missing}`);
+		expect(written.html).toContain(`&lt;Rye&gt;: ${missing}`);
+		expect(written.text.replace(/\s/g, ' ')).toMatch(locale === 'sv' ? /1 234,50/ : /1,234[.]50/);
+		expect(written.text + written.html).not.toMatch(/https?:|<a |href=|undefined/);
+	});
+});

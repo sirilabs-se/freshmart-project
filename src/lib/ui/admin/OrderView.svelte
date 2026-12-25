@@ -1,18 +1,22 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
-	import { SvelteSet } from 'svelte/reactivity';
+	import { SvelteMap, SvelteSet, SvelteURLSearchParams } from 'svelte/reactivity';
 	import { applyAction, enhance, type SubmitFunction } from '$app/forms';
 	import { afterNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { formatPostcode } from '#lib/domain/account.ts';
 	import { formatAmount } from '#lib/domain/format-amount.ts';
-	import type { CancelReason, OrderStatus } from '#lib/domain/order.ts';
+	import { canLower, type CancelReason, type OrderStatus } from '#lib/domain/order.ts';
+	import { lineTotal } from '#lib/domain/totals.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import Button from '#lib/ui/Button.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import { getToasts } from '#lib/ui/toast.svelte.ts';
 	import CancelOrder from './CancelOrder.svelte';
+	import QuantityQuestion from './QuantityQuestion.svelte';
+	import type { Review } from './review.ts';
+	import SaveQuantities from './SaveQuantities.svelte';
 	import { statusLooks } from './status.ts';
 	import { when } from './when.ts';
 
@@ -38,14 +42,23 @@
 		collectedOre: number | null;
 		paidAt: Date | null;
 		cancelReason: CancelReason | null;
+		orderedTotalOre: number | null;
 		items: {
+			productId: string;
 			name: string;
 			sizeText: string;
 			unitPriceOre: number;
 			quantity: number;
+			quantityOrdered: number;
 			lineTotalOre: number;
 		}[];
-		events: { id: string; type: string; actorName: string | null; createdAt: Date }[];
+		events: {
+			id: string;
+			type: string;
+			actorName: string | null;
+			createdAt: Date;
+			changes: { productId: string; from: number; to: number }[] | null;
+		}[];
 		lastEventId: string | null;
 	};
 
@@ -54,6 +67,9 @@
 		problem?: string;
 		by?: string | null;
 		reasonMissing?: boolean;
+		/** The fields as they were sent, after a form that saved nothing. */
+		quantities?: Record<string, number>;
+		review?: Review & { quantities: Record<string, number> };
 	} | null;
 
 	type Props = { order: Order; now: Date; asked: boolean; form: Form };
@@ -64,14 +80,64 @@
 	let mounted = $state(false);
 	onMount(() => (mounted = true));
 	/** A help while packing. Not saved. */
-	const picked = new SvelteSet<number>();
+	const picked = new SvelteSet<string>();
+	/** Lowered quantities that are not saved yet, by product. */
+	const draft = new SvelteMap<string, number>();
 	let saving = $state(false);
 	let offline = $state(false);
 	let heading: HTMLHeadingElement;
 	let alerts: HTMLDivElement;
+	let packingTitle: HTMLHeadingElement;
+	let cancelOrder = $state<{ askWith: (reason: CancelReason) => void }>();
+	let quantities = $state<{ ask: () => unknown; focus: () => void }>();
 
 	const amount = (ore: number) => formatAmount(ore, getLocale());
-	const conflict = $derived(!!form?.problem);
+	/** Someone else acted, or the step is not to be had: the page is old. */
+	const conflict = $derived(form?.problem === 'changed' || form?.problem === 'not-allowed');
+	const editable = $derived(canLower(order.status));
+	const changed = $derived(
+		editable
+			? order.items.filter((item) => (draft.get(item.productId) ?? item.quantity) < item.quantity)
+			: []
+	);
+	const nothingLeft = $derived(
+		order.items.every((item) => (draft.get(item.productId) ?? item.quantity) === 0)
+	);
+	const refusal = $derived(
+		{
+			invalid: m.admin_quantities_invalid,
+			unchanged: m.admin_quantities_unchanged,
+			unsaved: m.admin_save_first,
+			'nothing-left': m.admin_nothing_left_text
+		}[form?.problem ?? '']
+	);
+
+	const fieldName = (productId: string) => `quantity:${productId}`;
+	/** The quantity as the page has it: with what is lowered and not saved. */
+	const wanted = (item: Order['items'][number]) =>
+		(editable ? draft.get(item.productId) : undefined) ?? item.quantity;
+	/** Without JavaScript a field keeps what was sent, even if it was refused. */
+	const typed = (item: Order['items'][number]) =>
+		form?.quantities?.[item.productId] ?? item.quantity;
+
+	function fields() {
+		return new SvelteURLSearchParams([
+			['seen', order.lastEventId ?? ''],
+			...order.items.map((item) => [fieldName(item.productId), String(wanted(item))])
+		]);
+	}
+
+	function lower(item: Order['items'][number]) {
+		const now = wanted(item);
+		if (now > 0) draft.set(item.productId, now - 1);
+	}
+
+	async function undo() {
+		draft.clear();
+		await tick();
+		packingTitle.focus();
+		packingTitle.scrollIntoView({ block: 'nearest' });
+	}
 	const next = $derived(
 		order.status === 'placed'
 			? { to: 'packed', label: m.admin_mark_packed() }
@@ -96,7 +162,17 @@
 	const collector = $derived(order.events.findLast((event) => event.type === 'delivered'));
 	const staffName = (name: string) => name || m.role_staff();
 
+	function changesText(changes: NonNullable<Order['events'][number]['changes']>) {
+		return changes
+			.map(({ productId, from, to }) => {
+				const name = order.items.find((item) => item.productId === productId)?.name ?? '';
+				return to ? m.admin_change_reduced({ name, from, to }) : m.admin_change_missing({ name });
+			})
+			.join(', ');
+	}
+
 	function eventText(event: Order['events'][number]) {
+		if (event.changes) return m.admin_event_quantities({ changes: changesText(event.changes) });
 		if (event.type === 'cancelled') {
 			// Only staff give a reason.
 			return event.actorName !== null && order.cancelReason
@@ -122,11 +198,32 @@
 
 	async function answered() {
 		await tick();
-		if (form?.done === 'cancelled') toasts.show(m.admin_cancelled_toast({ number: order.number }));
+		if (form?.done === 'cancelled') {
+			draft.clear();
+			toasts.show(m.admin_cancelled_toast({ number: order.number }));
+		}
 		await keepFocus();
 	}
 
-	const send: SubmitFunction = ({ cancel }) => {
+	async function saved() {
+		draft.clear();
+		toasts.show(m.admin_quantities_saved());
+		await keepFocus();
+	}
+
+	const send: SubmitFunction = ({ cancel, action }) => {
+		// Enter in the form asks about the quantities, as the bar's button does.
+		if (action.search === '?/review') {
+			cancel();
+			if (changed.length) quantities?.ask();
+			return;
+		}
+		if (changed.length) {
+			cancel();
+			toasts.show(m.admin_save_first(), 'problem');
+			quantities?.focus();
+			return;
+		}
 		if (saving) return cancel();
 		saving = true;
 		offline = false;
@@ -158,6 +255,24 @@
 	<Icon name="back" class="size-5" />{m.admin_nav_orders().replaceAll('\u00ad', '')}
 </a>
 
+{#if form?.review}
+	<!-- Without JavaScript the question has a page of its own. -->
+	<form method="POST" action="?/quantities" class="card mt-4 max-w-xl p-4 sm:p-6">
+		<h1 class="mb-3 text-xl font-bold">{m.admin_confirm_title()}</h1>
+		<input type="hidden" name="seen" value={order.lastEventId ?? ''} />
+		{#each Object.entries(form.review.quantities) as [productId, quantity] (productId)}
+			<input type="hidden" name={fieldName(productId)} value={quantity} />
+		{/each}
+		<QuantityQuestion review={form.review} />
+		<div class="mt-6 flex flex-wrap gap-3">
+			<Button type="submit">{m.admin_save_quantities()}</Button>
+			<Button variant="secondary" href={self} data-sveltekit-reload>
+				{m.admin_keep_editing()}
+			</Button>
+		</div>
+	</form>
+{/if}
+
 <div bind:this={alerts} role="alert">
 	{#if conflict}
 		<div
@@ -174,6 +289,12 @@
 			<!-- A whole new page, with or without JavaScript. -->
 			<Button variant="secondary" href={self} data-sveltekit-reload>{m.admin_reload()}</Button>
 		</div>
+	{:else if refusal}
+		<p
+			class="mt-4 flex items-start gap-3 rounded-control border border-danger bg-white p-4 font-semibold text-danger"
+		>
+			<Icon name="alert" class="size-5 shrink-0" />{refusal()}
+		</p>
 	{:else if offline}
 		<div
 			class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-control border border-danger bg-white p-4"
@@ -187,7 +308,17 @@
 </div>
 
 <!-- Nothing can be changed until the person reloads after someone else's change. -->
-<div inert={conflict}>
+<div inert={conflict} class={{ hidden: form?.review }}>
+	{#if editable}
+		<!-- The fields and buttons that belong to it name it, so that the ticks do not. -->
+		<form id="quantities" method="POST" action="?/review" {@attach enhance(send)}>
+			<input type="hidden" name="seen" value={order.lastEventId ?? ''} />
+			<!-- The button that Enter presses, so that it never takes a step. -->
+			<button type="submit" class="sr-only" tabindex="-1" aria-hidden="true">
+				{m.admin_save_quantities()}
+			</button>
+		</form>
+	{/if}
 	<div class="mt-2 flex flex-wrap items-end justify-between gap-4">
 		<div class="min-w-0">
 			<h1 bind:this={heading} tabindex="-1" class="text-2xl font-bold tracking-tight wrap-anywhere">
@@ -207,24 +338,29 @@
 		</div>
 		<div class="flex flex-wrap gap-2">
 			{#if next}
-				<form method="POST" action="?/move" {@attach enhance(send)} class="flex grow sm:grow-0">
-					<input type="hidden" name="to" value={next.to} />
-					<input type="hidden" name="seen" value={order.lastEventId ?? ''} />
-					<button
-						type="submit"
-						class="btn btn-primary grow"
-						aria-disabled={saving}
-						onclick={once}
-						onkeydown={(event) => event.repeat && event.preventDefault()}
-					>
-						{saving ? m.admin_saving() : next.label}
-					</button>
-				</form>
+				<button
+					type="submit"
+					form="quantities"
+					formaction="?/move"
+					name="to"
+					value={next.to}
+					class="btn btn-primary grow sm:grow-0"
+					aria-disabled={saving}
+					onclick={once}
+					onkeydown={(event) => event.repeat && event.preventDefault()}
+				>
+					{saving ? m.admin_saving() : next.label}
+				</button>
 			{:else if order.status === 'out_for_delivery'}
 				<Button href={resolve('/admin/deliveries')}>{m.admin_deliver_and_pay()}</Button>
 			{/if}
+			<Button variant="secondary" href="{self}/slip">
+				<Icon name="print" class="size-5" />{m.admin_print_slip()}
+			</Button>
 			{#if canCancel}
 				<CancelOrder
+					bind:this={cancelOrder}
+					suggested={form?.problem === 'nothing-left' ? 'out_of_stock' : undefined}
 					number={order.number}
 					seen={order.lastEventId}
 					askHref="{self}?cancel"
@@ -258,45 +394,123 @@
 	<div class="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
 		<section class="card min-w-0 self-start p-4 sm:p-6" aria-labelledby="packing-title">
 			<div class="flex flex-wrap items-baseline justify-between gap-2">
-				<h2 id="packing-title" class="text-lg font-bold">{m.admin_packing_list()}</h2>
+				<h2 bind:this={packingTitle} id="packing-title" tabindex="-1" class="text-lg font-bold">
+					{m.admin_packing_list()}
+				</h2>
 				{#if mounted}
 					<p class="text-sm font-semibold text-muted" aria-live="polite">
 						{m.admin_picked_count({ picked: picked.size, total: order.items.length })}
 					</p>
 				{/if}
 			</div>
-			<p class="mt-1 text-sm text-muted">{m.admin_packing_hint()}</p>
+			<p class="mt-1 text-sm text-muted">
+				{editable
+					? m.admin_packing_hint()
+					: order.status === 'cancelled'
+						? m.admin_packing_hint_cancelled()
+						: m.admin_packing_hint_out()}
+			</p>
 			<ul class="mt-3">
-				{#each order.items as item, index (index)}
+				{#each order.items as item (item.productId)}
+					{const now = $derived(wanted(item))}
 					<li
-						class="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line py-3 has-[:checked]:bg-brand-50 sm:flex-nowrap"
+						class="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line py-3 has-[[type=checkbox]:checked]:bg-brand-50 sm:flex-nowrap"
 					>
 						<label class="flex min-h-11 min-w-0 grow basis-full items-center gap-3 sm:basis-auto">
 							<input
 								type="checkbox"
 								class="size-6 shrink-0"
-								checked={picked.has(index)}
+								checked={picked.has(item.productId)}
 								onchange={(event) =>
-									event.currentTarget.checked ? picked.add(index) : picked.delete(index)}
+									event.currentTarget.checked
+										? picked.add(item.productId)
+										: picked.delete(item.productId)}
 							/>
 							<span class="min-w-0">
 								<span class="block font-medium wrap-anywhere">{item.name}</span>
 								<span class="block text-sm text-muted">
 									{item.sizeText} · {amount(item.unitPriceOre)}
 								</span>
+								{#if now === 0}
+									<span
+										class="mt-1 inline-flex items-center gap-1 rounded-full border border-danger px-2 py-0.5 text-sm font-semibold text-danger"
+									>
+										<Icon name="alert" class="size-4" />{m.admin_missing()}
+									</span>
+								{:else if now < item.quantityOrdered}
+									<span
+										class="mt-1 inline-flex items-center gap-1 rounded-full bg-offer-100 px-2 py-0.5 text-sm font-semibold text-offer-800"
+									>
+										<Icon name="minus" class="size-4" />
+										{m.admin_reduced_from({ count: item.quantityOrdered })}
+									</span>
+								{/if}
 							</span>
 						</label>
 						<div class="ml-9 flex grow items-center justify-between gap-4 sm:ml-0 sm:grow-0">
-							<span class="w-20 font-semibold tabular-nums">
-								{m.admin_quantity({ count: item.quantity })}
-							</span>
+							{#if !editable}
+								<span class="w-32 text-center font-semibold tabular-nums">
+									{m.admin_quantity({ count: now })}
+								</span>
+							{:else if mounted}
+								<div
+									role="group"
+									aria-label={m.admin_quantity_of({ name: item.name })}
+									class="stepper w-32 shrink-0"
+								>
+									<button
+										type="button"
+										aria-label={m.admin_one_less({ name: item.name })}
+										aria-disabled={now === 0}
+										class={{ 'cursor-not-allowed opacity-40': now === 0 }}
+										onclick={() => lower(item)}
+									>
+										<Icon name="minus" class="size-5" />
+									</button>
+									<span class="grow pr-11 text-center font-semibold tabular-nums">{now}</span>
+								</div>
+								<input
+									type="hidden"
+									form="quantities"
+									name={fieldName(item.productId)}
+									value={now}
+								/>
+							{:else}
+								<input
+									type="number"
+									form="quantities"
+									name={fieldName(item.productId)}
+									value={typed(item)}
+									min="0"
+									max={item.quantity}
+									step="1"
+									inputmode="numeric"
+									aria-label={m.admin_quantity_of({ name: item.name })}
+									class="field w-32 shrink-0 text-center"
+								/>
+							{/if}
 							<span class="w-24 text-right font-semibold tabular-nums">
-								{amount(item.lineTotalOre)}
+								{amount(lineTotal({ unitPriceOre: item.unitPriceOre, quantity: now }))}
 							</span>
 						</div>
 					</li>
 				{/each}
 			</ul>
+			{#if editable && !mounted}
+				<Button type="submit" form="quantities" variant="secondary" class="mt-2">
+					{m.admin_save_quantities()}
+				</Button>
+			{/if}
+			<SaveQuantities
+				bind:this={quantities}
+				count={changed.length}
+				{nothingLeft}
+				{fields}
+				onundo={undo}
+				oncancelorder={() => cancelOrder?.askWith('out_of_stock')}
+				onsaved={saved}
+				onoffline={() => (offline = true)}
+			/>
 		</section>
 
 		<div class="grid min-w-0 content-start gap-6">
@@ -359,6 +573,12 @@
 						<dt>{m.admin_total()}</dt>
 						<dd class="tabular-nums">{amount(order.totalOre)}</dd>
 					</div>
+					{#if order.orderedTotalOre !== null}
+						<div class="flex justify-between gap-4 text-sm text-muted">
+							<dt>{m.admin_total_when_ordered()}</dt>
+							<dd class="tabular-nums">{amount(order.orderedTotalOre)}</dd>
+						</div>
+					{/if}
 				</dl>
 				{#if order.paymentMethod && order.collectedOre !== null}
 					<div class="mt-4 rounded-control bg-brand-50 p-3">

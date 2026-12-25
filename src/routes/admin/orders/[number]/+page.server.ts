@@ -4,9 +4,12 @@ import { cancelReasons } from '#lib/domain/order.ts';
 import { withTenant, type TenantTx } from '#lib/server/db/index.ts';
 import {
 	cancelAsStaff,
+	lowerQuantities,
 	moveOrder,
+	previewQuantities,
 	staffOrder,
 	type Actor,
+	type Quantity,
 	type StaffOutcome
 } from '#lib/server/modules/ordering/index.ts';
 import { requireStaff } from '#lib/server/require-account.ts';
@@ -19,6 +22,17 @@ const seen = z
 	.transform((id) => id || null);
 const moveForm = z.object({ to: z.enum(['packed', 'out_for_delivery']), seen });
 const cancelForm = z.object({ reason: z.enum(cancelReasons), seen });
+const quantityForm = z.object({ seen });
+const field = 'quantity:';
+
+/** The quantities of a form. What is not a number stays one that is refused. */
+const quantitiesOf = (data: FormData): Quantity[] =>
+	[...data]
+		.filter(([name]) => name.startsWith(field))
+		.map(([name, value]) => ({
+			productId: name.slice(field.length),
+			quantity: typeof value === 'string' && value.trim() ? Number(value) : Number.NaN
+		}));
 
 export const load: PageServerLoad = async (event) => {
 	const { id, role, storeId } = requireStaff(event);
@@ -30,20 +44,31 @@ export const load: PageServerLoad = async (event) => {
 	return { order, asked: event.url.searchParams.has('cancel'), now: new Date() };
 };
 
+/** A page shows the fields as they were sent, after a form that saved nothing. */
+const sent = (quantities: Quantity[]) =>
+	Object.fromEntries(quantities.map(({ productId, quantity }) => [productId, quantity]));
+
+/** What the page says about a step that was not taken. */
+function refused(outcome: StaffOutcome, quantities: Quantity[] = []) {
+	if (outcome.status === 'not-found') error(404);
+	const conflict = outcome.status === 'changed' || outcome.status === 'not-allowed';
+	return fail(conflict ? 409 : 400, {
+		problem: outcome.status,
+		by: outcome.status === 'changed' ? outcome.by : null,
+		quantities: sent(quantities)
+	});
+}
+
 /** Runs one step on the order, and answers what the page says about it. */
 async function step(
 	{ storeId }: { storeId: string },
 	actor: Actor,
-	done: 'packed' | 'out_for_delivery' | 'cancelled',
-	run: (tx: TenantTx, actor: Actor) => Promise<StaffOutcome>
+	done: 'packed' | 'out_for_delivery' | 'cancelled' | 'quantities',
+	run: (tx: TenantTx, actor: Actor) => Promise<StaffOutcome>,
+	quantities: Quantity[] = []
 ) {
 	const outcome = await withTenant(storeId, (tx) => run(tx, actor));
-	if (outcome.status === 'not-found') error(404);
-	if (outcome.status === 'done') return { done };
-	return fail(409, {
-		problem: outcome.status,
-		by: outcome.status === 'changed' ? outcome.by : null
-	});
+	return outcome.status === 'done' ? { done } : refused(outcome, quantities);
 }
 
 const actorOf = (event: RequestEvent) => {
@@ -54,11 +79,49 @@ const actorOf = (event: RequestEvent) => {
 export const actions: Actions = {
 	move: async (event) => {
 		const { storeId, actor } = actorOf(event);
-		const input = moveForm.safeParse(Object.fromEntries(await event.request.formData()));
+		const data = await event.request.formData();
+		const input = moveForm.safeParse(Object.fromEntries(data));
 		if (!input.success) error(400);
 		const number = event.params.number;
-		return step({ storeId }, actor, input.data.to, (tx, who) =>
-			moveOrder(tx, who, { number, ...input.data, now: new Date() })
+		const quantities = quantitiesOf(data);
+		return step(
+			{ storeId },
+			actor,
+			input.data.to,
+			(tx, who) => moveOrder(tx, who, { number, ...input.data, quantities, now: new Date() }),
+			quantities
+		);
+	},
+	/** Asks before quantities are saved: what changes, and the old and new total. */
+	review: async (event) => {
+		const { storeId, actor } = actorOf(event);
+		const data = await event.request.formData();
+		const { seen } = quantityForm.parse(Object.fromEntries(data));
+		const quantities = quantitiesOf(data);
+		const found = await withTenant(storeId, (tx) =>
+			previewQuantities(tx, actor, {
+				number: event.params.number,
+				seen,
+				quantities,
+				now: new Date()
+			})
+		);
+		if (found.status !== 'ok') return refused(found, quantities);
+		const { changes, oldTotalOre, newTotalOre } = found;
+		return { review: { changes, oldTotalOre, newTotalOre, quantities: sent(quantities) } };
+	},
+	quantities: async (event) => {
+		const { storeId, actor } = actorOf(event);
+		const data = await event.request.formData();
+		const { seen } = quantityForm.parse(Object.fromEntries(data));
+		const quantities = quantitiesOf(data);
+		const number = event.params.number;
+		return step(
+			{ storeId },
+			actor,
+			'quantities',
+			(tx, who) => lowerQuantities(tx, who, { number, seen, quantities, now: new Date() }),
+			quantities
 		);
 	},
 	cancel: async (event) => {

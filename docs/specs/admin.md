@@ -23,9 +23,9 @@ Staff see Orders and Deliveries. Owners see everything.
 - "Print" gives a packing slip.
 - If someone else changed the order meanwhile, nothing is overwritten: "This order was changed by Anna. Reload to continue."
 
-**Not built yet:** lowering quantities and "Print" (task 5.2b), "Deliver and take payment" and "Correct payment" (task 5.3). Until then an order that is out has a link to Deliveries.
+**Not built yet:** "Deliver and take payment" and "Correct payment" (task 5.3). Until then an order that is out has a link to Deliveries.
 
-**Differs from the designs:** the tabs, the search and the page are in the address, so that they work without JavaScript; the list has 50 orders a page. A change by the customer says "by the customer". An order the customer cancelled has no reason.
+**Differs from the designs:** the tabs, the search and the page are in the address, so that they work without JavaScript; the list has 50 orders a page. A change by the customer says "by the customer". An order the customer cancelled has no reason. The delivery fee stays when quantities are lowered. A customer may still cancel a new order whose quantities were lowered. The packing slip has no menu, and its store name and order number are repeated above the table's heading on every page.
 
 ### Deliveries, `/admin/deliveries`
 Made for a phone in one hand.

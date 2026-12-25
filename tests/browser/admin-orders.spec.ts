@@ -430,10 +430,16 @@ test('fits every width in both languages, with long texts and 40 products', asyn
 		await page.context().addCookies([{ name: 'PARAGLIDE_LOCALE', value: locale, url: at(host) }]);
 		for (const width of [360, 768, 1024, 1280]) {
 			await page.setViewportSize({ width, height: 700 });
-			for (const path of ['/admin/orders', `/admin/orders/${order.number}`]) {
+			const paths = ['', `/${order.number}`, `/${order.number}/slip`];
+			for (const path of paths.map((rest) => `/admin/orders${rest}`)) {
 				await page.goto(at(host, path));
 				await ready(page);
 				const where = `${locale} ${width} ${path}`;
+				const fewer = page.getByRole('button', { name: /^(One fewer|En färre) / });
+				// The bar of unsaved changes is measured too.
+				if (path.endsWith(order.number)) await fewer.first().click();
+				if (locale === 'sv' && path === '/admin/orders')
+					await expect(tab(page, 'Nya')).toBeVisible();
 				expect(
 					await page.evaluate(() => document.documentElement.scrollWidth),
 					where
@@ -445,7 +451,281 @@ test('fits every width in both languages, with long texts and 40 products', asyn
 						.map((element) => element.textContent)
 				);
 				expect(cut, where).toEqual([]);
+				if (!path.endsWith(order.number)) continue;
+				await page.getByRole('button', { name: /^(Save quantities|Spara antal)$/ }).click();
+				const dialog = page.getByRole('dialog');
+				await expect(dialog).toBeVisible();
+				expect(
+					await dialog.evaluate((element) => element.scrollWidth - element.clientWidth),
+					where
+				).toBeLessThanOrEqual(0);
+				await page.keyboard.press('Escape');
+				await expect(dialog).toBeHidden();
+				await expect(
+					page.getByRole('button', { name: /^(Save quantities|Spara antal)$/ })
+				).toBeFocused();
 			}
 		}
 	}
+});
+
+/** Three oat milks and one rye bread at 20 kronor, 10 % off, and a delivery fee: 121 kronor. */
+async function twoProducts(order: TestOrder = {}) {
+	const { rows } = await platform.query<{ id: string }>(
+		`insert into products (tenant_id, category_id, slug, name, vat_class)
+		values ($1, $2, 'rye-bread', 'Rye bread', 'food') returning id`,
+		[store.tenantId, store.categoryId]
+	);
+	const added = await placed({
+		...order,
+		items: [
+			{ productId: store.productId, name: 'Oat milk', quantity: 3 },
+			{ productId: rows[0].id, name: 'Rye bread' }
+		]
+	});
+	await platform.query(
+		`update orders set promo_code = 'TEN', promo_percent = 10, subtotal_ore = 8000,
+		discount_ore = 800, total_ore = 12100 where id = $1`,
+		[added.id]
+	);
+	return added;
+}
+const oneLess = (page: Page, name: string) => button(page, `One fewer ${name}`);
+const totals = (page: Page) => page.getByRole('region', { name: 'Totals' });
+const quantitiesOf = async (id: string) =>
+	(
+		await platform.query<{ quantity: number }>(
+			'select quantity from order_items where order_id = $1 order by id',
+			[id]
+		)
+	).rows.map((row) => row.quantity);
+const emails = async (recipient: string) =>
+	(await platform.query('select 1 from notifications where recipient = $1', [recipient])).rowCount;
+
+test('quantities are lowered, asked about and saved, and the customer sees them', async ({
+	page,
+	browser
+}) => {
+	const customer = await addPerson('customer', 'Carl');
+	const email = `${randomUUID()}@example.com`;
+	const order = await twoProducts({ accountId: customer.id, email });
+	await signInStaff(page);
+	await page.goto(at(host, `/admin/orders/${order.number}`));
+	await ready(page);
+
+	await oneLess(page, 'Oat milk').click();
+	await oneLess(page, 'Rye bread').click();
+	await expect(oneLess(page, 'Rye bread')).toBeFocused();
+	await expect(oneLess(page, 'Rye bread')).toHaveAttribute('aria-disabled', 'true');
+	await expect(page.getByRole('main')).toContainText('2 changes are not saved');
+	await expect(page.getByRole('main')).toContainText('Lowered from 3');
+	await expect(page.getByRole('main')).toContainText('Missing');
+
+	// A step saves nothing while changes wait.
+	await button(page, 'Mark as packed').click();
+	await expect(page.getByRole('status').filter({ hasText: 'Save or undo' }).first()).toBeAttached();
+	await expect(button(page, 'Save quantities')).toBeFocused();
+	expect(await statusOf(order.id)).toBe('placed');
+
+	await button(page, 'Undo').click();
+	await expect(page.getByRole('heading', { name: 'Packing list' })).toBeFocused();
+	await expect(page.getByRole('main')).not.toContainText(/\d changes? (is|are) not saved/);
+	await oneLess(page, 'Oat milk').click();
+	await oneLess(page, 'Rye bread').click();
+
+	await button(page, 'Save quantities').click();
+	const dialog = page.getByRole('dialog', { name: 'Save the new quantities?' });
+	await expect(dialog.getByRole('listitem')).toHaveText(['Oat milk 3 → 2', 'Rye bread is missing']);
+	await expect(dialog).toContainText(/Old total.*121[.]00.*New total.*85[.]00/s);
+
+	// Without a connection the dialog stays, and so do the changes.
+	await page.context().setOffline(true);
+	await dialog.getByRole('button', { name: 'Save quantities' }).click();
+	await expect(dialog).toContainText('Could not save');
+	await page.context().setOffline(false);
+	await dialog.getByRole('button', { name: 'Save quantities' }).dblclick();
+	await expect(dialog).toBeHidden();
+	await expect(totals(page)).toContainText(/85[.]00/);
+	await expect(totals(page)).toContainText(/Total when ordered.*121[.]00/s);
+	await expect(history(page).first()).toContainText(
+		'Anna Berg changed quantities: Oat milk 3 → 2, Rye bread is missing'
+	);
+	expect(await quantitiesOf(order.id)).toEqual([2, 0]);
+	expect(await eventCount(order.id)).toBe(2);
+	expect(await emails(email)).toBe(1);
+
+	const theirs = await browser.newPage();
+	await theirs.setExtraHTTPHeaders({ 'x-forwarded-for': randomUUID() });
+	await signIn(theirs, customer.email);
+	await theirs.goto(at(host, '/account/orders'));
+	await expect(theirs.getByRole('main')).toContainText(/85[.]00/);
+	await expect(theirs.getByRole('main')).toContainText('2 × Oat milk');
+	await expect(theirs.getByRole('main')).not.toContainText('Rye bread');
+	await theirs.goto(at(host, `/account/orders/${order.number}`));
+	await expect(theirs.getByRole('main')).toContainText('Some products were');
+	await expect(theirs.getByRole('main')).toContainText(/85[.]00/);
+	await theirs.close();
+});
+
+test('with nothing left, the page offers to cancel the order as out of stock', async ({ page }) => {
+	const order = await placed();
+	await signInStaff(page);
+	await page.goto(at(host, `/admin/orders/${order.number}`));
+	await ready(page);
+	await oneLess(page, 'Oat milk').click();
+	await oneLess(page, 'Oat milk').click();
+	await button(page, 'Save quantities').click();
+	const nothing = page.getByRole('dialog', { name: 'Nothing is left in the order' });
+	await nothing.getByRole('button', { name: 'Cancel order' }).click();
+	const cancel = page.getByRole('dialog', { name: 'Cancel order' });
+	await expect(cancel.getByRole('radio', { name: 'Out of stock' })).toBeChecked();
+	await cancel.getByRole('button', { name: 'Cancel order' }).click();
+	await expect(page.getByRole('main')).toContainText(/Cancelled today \d\d:\d\d: Out of stock/);
+	await expect(page.getByRole('main')).not.toContainText(/\d changes? (is|are) not saved/);
+	await expect(page.getByRole('group', { name: 'Quantity of Oat milk' })).toHaveCount(0);
+	expect(await quantitiesOf(order.id)).toEqual([2]);
+});
+
+test('lowering on an order that someone else changed saves nothing', async ({ page }) => {
+	const order = await twoProducts();
+	await signInStaff(page);
+	await page.goto(at(host, `/admin/orders/${order.number}`));
+	await ready(page);
+	await oneLess(page, 'Oat milk').click();
+	await platform.query(
+		`insert into order_events (tenant_id, order_id, type, created_at) values ($1, $2, 'cancelled', now())`,
+		[store.tenantId, order.id]
+	);
+	await button(page, 'Save quantities').click();
+	await expect(page.getByRole('alert').first()).toContainText('changed by the customer');
+	expect(await quantitiesOf(order.id)).toEqual([3, 1]);
+});
+
+test('lowering works without JavaScript, with a question on a page of its own', async ({
+	browser
+}) => {
+	const order = await twoProducts();
+	const context = await browser.newContext({ javaScriptEnabled: false });
+	const page = await context.newPage();
+	await page.setExtraHTTPHeaders({ 'x-forwarded-for': randomUUID() });
+	const staff = await addPerson('staff', 'Anna');
+	await page.goto(at(host, '/login'));
+	await page.getByRole('textbox', { name: 'Email address' }).fill(staff.email);
+	await page.getByLabel('Password', { exact: true }).fill(password);
+	await button(page, 'Sign in').click();
+	await page.goto(at(host, `/admin/orders/${order.number}`));
+	const oat = page.getByRole('spinbutton', { name: 'Quantity of Oat milk' });
+	const rye = page.getByRole('spinbutton', { name: 'Quantity of Rye bread' });
+
+	await oat.fill('1');
+	await button(page, 'Mark as packed').click();
+	await expect(page.getByRole('main')).toContainText('Save or undo the quantity changes first');
+	await expect(oat).toHaveValue('1');
+	expect(await statusOf(order.id)).toBe('placed');
+
+	// Enter asks about the quantities, and takes no step.
+	await rye.fill('0');
+	await rye.press('Enter');
+	await expect(heading(page, 'Save the new quantities?')).toBeVisible();
+	expect(await quantitiesOf(order.id)).toEqual([3, 1]);
+	await button(page, 'Save quantities').click();
+	await expect(oat).toHaveValue('1');
+	await expect(rye).toHaveValue('0');
+	expect(await quantitiesOf(order.id)).toEqual([1, 0]);
+
+	await oat.fill('0');
+	await button(page, 'Save quantities').click();
+	await expect(page.getByRole('main')).toContainText('Every product is missing');
+	await expect(page.getByRole('radio', { name: 'Out of stock' })).toBeChecked();
+	expect(await quantitiesOf(order.id)).toEqual([1, 0]);
+	await context.close();
+});
+
+test('lower quantities made by hand are refused', async ({ page }) => {
+	const order = await twoProducts();
+	await signInStaff(page);
+	const session = (await page.context().cookies()).find(({ name }) => name === 'session')!;
+	const { rows } = await platform.query<{ id: string; product_id: string }>(
+		`select e.id, i.product_id from order_events e
+		join order_items i on i.order_id = e.order_id where e.order_id = $1 order by i.id`,
+		[order.id]
+	);
+	const [{ id: seen, product_id: oat }, { product_id: rye }] = rows;
+	for (const fields of [
+		{ [oat]: '4' },
+		{ [oat]: '-1' },
+		{ [oat]: '1.5' },
+		{ [oat]: '' },
+		{ [randomUUID()]: '0' },
+		{ [oat]: '0', [rye]: '0' }
+	]) {
+		const body = new URLSearchParams({ seen });
+		for (const [id, value] of Object.entries(fields)) body.set(`quantity:${id}`, value);
+		const reply = await request(host, `/admin/orders/${order.number}?/quantities`, {
+			method: 'POST',
+			headers: {
+				cookie: `session=${session.value}`,
+				origin: at(host, ''),
+				accept: 'text/html',
+				'content-type': 'application/x-www-form-urlencoded'
+			},
+			body: body.toString()
+		});
+		expect(reply.status, JSON.stringify(fields)).toBe(400);
+	}
+	expect(await quantitiesOf(order.id)).toEqual([3, 1]);
+	expect(await eventCount(order.id)).toBe(1);
+});
+
+test('a small order prints on one A4 page, and forty products on more', async ({ page }) => {
+	const small = await twoProducts();
+	const items = [];
+	for (let i = 0; i < 40; i++) {
+		const { rows } = await platform.query<{ id: string }>(
+			`insert into products (tenant_id, category_id, slug, name, vat_class)
+			values ($1, $2, $3, 'P', 'food') returning id`,
+			[store.tenantId, store.categoryId, `p-${i}`]
+		);
+		items.push({ productId: rows[0].id, name: `Product ${i} with a rather long name` });
+	}
+	const big = await placed({ items });
+	await platform.query('update order_items set quantity = 0 where order_id = $1 and name like $2', [
+		big.id,
+		'Product 7 %'
+	]);
+	await signInStaff(page);
+	await page.goto(at(host, `/admin/orders/${small.number}`));
+	await ready(page);
+	await page.getByRole('link', { name: 'Print packing slip' }).click();
+	await expect(heading(page, 'Packing slip')).toBeVisible();
+	await expect(page.getByRole('navigation')).toHaveCount(0);
+	await expect(button(page, 'Print')).toBeVisible();
+	const pages = async (name: string) => {
+		const pdf = await page.pdf({
+			preferCSSPageSize: true,
+			path: test.info().outputPath(`${name}.pdf`)
+		});
+		return pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)!.length;
+	};
+	expect(await pages('small')).toBe(1);
+	await page.goto(at(host, `/admin/orders/${big.number}/slip`));
+	await ready(page);
+	await expect(page.getByRole('main')).toContainText('Missing: Product 7 with a rather long name');
+	expect(await pages('forty')).toBeGreaterThan(1);
+});
+
+test('a customer gets no packing slip, and a cancelled order says so', async ({ page }) => {
+	const order = await placed({ status: 'cancelled' });
+	const customer = await addPerson('customer', 'Carl');
+	await signIn(page, customer.email);
+	const reply = await page.goto(at(host, `/admin/orders/${order.number}/slip`));
+	expect(reply!.status()).toBe(403);
+	await expect(heading(page, 'No access')).toBeVisible();
+	await expect(page.getByRole('main')).not.toContainText(order.number);
+
+	await page.context().clearCookies();
+	await signInStaff(page);
+	await page.goto(at(host, `/admin/orders/${order.number}/slip`));
+	await expect(page.getByRole('main')).toContainText('Cancelled. Do not deliver.');
+	await expect(page.getByRole('main')).not.toContainText('To pay at the door');
 });

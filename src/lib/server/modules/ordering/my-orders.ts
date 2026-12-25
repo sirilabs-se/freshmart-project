@@ -33,7 +33,8 @@ const itemsOf = (tx: TenantTx, orderIds: string[]) =>
 			orderId: orderItems.orderId,
 			productId: orderItems.productId,
 			name: orderItems.name,
-			quantity: orderItems.quantityOrdered
+			quantity: orderItems.quantity,
+			quantityOrdered: orderItems.quantityOrdered
 		})
 		.from(orderItems)
 		.where(inArray(orderItems.orderId, orderIds))
@@ -42,8 +43,11 @@ const itemsOf = (tx: TenantTx, orderIds: string[]) =>
 /** What was first ordered, for "Order again". Null: the account has no such order. */
 export async function orderedItems(tx: TenantTx, accountId: string, number: string) {
 	const id = await ownOrderId(tx, accountId, number);
-	return id ? itemsOf(tx, [id]) : null;
+	return id ? ordered(await itemsOf(tx, [id])) : null;
 }
+
+const ordered = (items: Awaited<ReturnType<typeof itemsOf>>) =>
+	items.map(({ quantityOrdered, ...item }) => ({ ...item, quantity: quantityOrdered }));
 
 /**
  * A page of the account's orders, newest first. `search` is a cleaned text that is looked for in
@@ -101,7 +105,8 @@ export async function listOrders(
 		page: shown,
 		pages,
 		orders: rows.map(({ id, status, ...order }) => {
-			const lines = items.filter((item) => item.orderId === id);
+			// A product that was missing is not part of the order any more.
+			const lines = items.filter((item) => item.orderId === id && item.quantity > 0);
 			return {
 				...order,
 				status: status as OrderStatus,
@@ -122,5 +127,5 @@ export async function lastDelivered(tx: TenantTx, accountId: string) {
 		.limit(1);
 	if (!order) return null;
 	const items = await itemsOf(tx, [order.id]);
-	return { number: order.number, placedAt: order.placedAt, items };
+	return { number: order.number, placedAt: order.placedAt, items: ordered(items) };
 }
