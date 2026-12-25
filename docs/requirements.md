@@ -68,6 +68,7 @@ Market: Sweden. Currency: SEK. Payment: on delivery only.
 - **PAY-3** Cash is rounded to whole kronor. Card is exact. Both amounts are shown to the staff.
 - **PAY-4** If nobody is home or the customer refuses, staff cancel with a reason.
 - **PAY-5** An owner can correct a wrong payment record. The correction is logged.
+- **PAY-6** The customer gets a receipt when the order is delivered: by email, and printable from the order page. It shows the store's legal name and organisation number, order number, date of delivery, products, VAT per rate, the total and how it was paid.
 
 ### Store admin
 - **ADM-1** Order queue by status, with search and order details.
@@ -102,6 +103,7 @@ This is a summary for building, not legal advice. Confirm the points marked † 
 - **Prices.** Show the total price with VAT, the comparison price, and the lowest 30-day price for reductions. [Konsumentverket](https://konsumentverket.se/en/articles/the-price-information-act)
 - **VAT.** Food has 6% from 1 April 2026 to 31 December 2027, and 12% otherwise. [Riksdagen](https://www.riksdagen.se/en/news/articles/2026/feb/25/temporarily-reduced-vat-on-food_cmsd274f5ec-c794-4c1f-8eaf-7811a27dfcb5en/) The rate follows [the day of delivery, not the day of payment](https://data.riksdagen.se/dokument/sfs-2023-200.text) (VAT Act, chapter 7, section 4), so an order placed in December 2027 and delivered in January 2028 gets the new rate. † That this is right for our orders, which products count as food, and the VAT on the delivery fee.
 - **Cash register.** Distance and home sales are listed as exempt. [Skatteverket](https://skatteverket.se/foretag/drivaforetag/kassaregister/undantagfrankravpakassaregister.4.6efe6285127ab4f1d2580005105.html) † That this covers payment at the door.
+- **Receipt.** † What it must contain, how it shows a corrected payment, and what a business customer needs, below and above 4,000 kr.
 - **Withdrawal.** Perishable food cannot be returned, but other goods usually have a 14-day right. The returns page must say so. Since 19 June 2026 a web shop must offer a withdrawal function on the site for goods that have a right of withdrawal ([Act 2005:59](https://lagen.nu/2005:59), chapter 2, section 10 a). † Check with a lawyer if and how it applies to our stores.
 - **GDPR.** † Each store is expected to be the controller and the platform its processor, which needs an agreement with every store.
 - **Keeping data.** Bookkeeping records are kept for seven years; other personal data only as long as it is needed. The periods are in the [data model](data-model.md#keeping-and-deleting-data). † The periods, and which order details count as bookkeeping records.

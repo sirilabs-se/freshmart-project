@@ -1,9 +1,10 @@
 import { error, fail, type RequestEvent } from '@sveltejs/kit';
 import { z } from 'zod';
-import { cancelReasons } from '#lib/domain/order.ts';
+import { cancelReasons, commentProblem, paymentMethods } from '#lib/domain/order.ts';
 import { withTenant, type TenantTx } from '#lib/server/db/index.ts';
 import {
 	cancelAsStaff,
+	correctPayment,
 	lowerQuantities,
 	moveOrder,
 	previewQuantities,
@@ -12,7 +13,7 @@ import {
 	type Quantity,
 	type StaffOutcome
 } from '#lib/server/modules/ordering/index.ts';
-import { requireStaff } from '#lib/server/require-account.ts';
+import { requireOwner, requireStaff } from '#lib/server/require-account.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 /** The id of the newest event that the page showed. */
@@ -23,6 +24,7 @@ const seen = z
 const moveForm = z.object({ to: z.enum(['packed', 'out_for_delivery']), seen });
 const cancelForm = z.object({ reason: z.enum(cancelReasons), seen });
 const quantityForm = z.object({ seen });
+const correctForm = z.object({ method: z.enum(paymentMethods), comment: z.string(), seen });
 const field = 'quantity:';
 
 /** The quantities of a form. What is not a number stays one that is refused. */
@@ -40,8 +42,14 @@ export const load: PageServerLoad = async (event) => {
 		staffOrder(tx, { accountId: id, role }, event.params.number)
 	);
 	if (!order) error(404);
-	// `cancel` in the address: without JavaScript the question is asked on the page.
-	return { order, asked: event.url.searchParams.has('cancel'), now: new Date() };
+	// `cancel` or `correct` in the address: without JavaScript the question is asked on the page.
+	return {
+		order,
+		owner: role === 'owner',
+		asked: event.url.searchParams.has('cancel'),
+		correcting: event.url.searchParams.has('correct'),
+		now: new Date()
+	};
 };
 
 /** A page shows the fields as they were sent, after a form that saved nothing. */
@@ -63,7 +71,7 @@ function refused(outcome: StaffOutcome, quantities: Quantity[] = []) {
 async function step(
 	{ storeId }: { storeId: string },
 	actor: Actor,
-	done: 'packed' | 'out_for_delivery' | 'cancelled' | 'quantities',
+	done: 'packed' | 'out_for_delivery' | 'cancelled' | 'quantities' | 'corrected',
 	run: (tx: TenantTx, actor: Actor) => Promise<StaffOutcome>,
 	quantities: Quantity[] = []
 ) {
@@ -122,6 +130,18 @@ export const actions: Actions = {
 			'quantities',
 			(tx, who) => lowerQuantities(tx, who, { number, seen, quantities, now: new Date() }),
 			quantities
+		);
+	},
+	correct: async (event) => {
+		const { id, role, storeId } = requireOwner(event);
+		const input = correctForm.safeParse(Object.fromEntries(await event.request.formData()));
+		if (!input.success) error(400);
+		const { comment } = input.data;
+		const problem = commentProblem(comment);
+		if (problem) return fail(400, { commentProblem: problem, comment });
+		const number = event.params.number;
+		return step({ storeId }, { accountId: id, role }, 'corrected', (tx, who) =>
+			correctPayment(tx, who, { number, ...input.data, now: new Date() })
 		);
 	},
 	cancel: async (event) => {

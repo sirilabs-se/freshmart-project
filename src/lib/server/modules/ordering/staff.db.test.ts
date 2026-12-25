@@ -190,7 +190,10 @@ describe('who may', () => {
 			(tx) => staff.move(tx, customer, { ...step, to: 'packed' }),
 			(tx) => staff.cancel(tx, customer, { ...step, reason: 'other' }),
 			(tx) => staff.preview(tx, customer, { ...step, quantities: [] }),
-			(tx) => staff.lower(tx, customer, { ...step, quantities: [] })
+			(tx) => staff.lower(tx, customer, { ...step, quantities: [] }),
+			(tx) => staff.deliveries(tx, customer),
+			(tx) => staff.deliver(tx, customer, { ...step, method: 'card' }),
+			(tx) => staff.correctPayment(tx, customer, { ...step, method: 'card', comment: 'x' })
 		];
 		expect(calls).toHaveLength(Object.keys(staff).length);
 		for (const call of calls) await expect(inStore(call)).rejects.toThrow('Only staff');

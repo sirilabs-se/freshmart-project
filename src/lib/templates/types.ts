@@ -345,6 +345,8 @@ export type Order = {
 	status: OrderStatus;
 	paymentStatus: string;
 	paymentMethod: 'cash' | 'card' | null;
+	/** What was paid; null until then. */
+	collectedOre: number | null;
 	name: string;
 	phone: string | null;
 	street: string;

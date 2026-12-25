@@ -23,8 +23,6 @@ Staff see Orders and Deliveries. Owners see everything.
 - "Print" gives a packing slip.
 - If someone else changed the order meanwhile, nothing is overwritten: "This order was changed by Anna. Reload to continue."
 
-**Not built yet:** "Deliver and take payment" and "Correct payment" (task 5.3). Until then an order that is out has a link to Deliveries.
-
 **Differs from the designs:** the tabs, the search and the page are in the address, so that they work without JavaScript; the list has 50 orders a page. A change by the customer says "by the customer". An order the customer cancelled has no reason. The delivery fee stays when quantities are lowered. A customer may still cancel a new order whose quantities were lowered. The packing slip has no menu, and its store name and order number are repeated above the table's heading on every page.
 
 ### Deliveries, `/admin/deliveries`
@@ -39,6 +37,9 @@ Made for a phone in one hand.
 
 - One tap picks the method, a second tap on "Confirm paid" saves. "Could not deliver" is below, and asks for a reason.
 - Without a connection, show an error and keep the choice, so that staff can try again. There is no offline mode.
+- "Could not deliver" cannot be pressed while a payment is being saved.
+- "Map" sends Google only the street, postcode and city, in a new tab and without a referrer. "Call" is left out once the phone number is emptied.
+- Without JavaScript, "Deliver" opens a page of its own, `/admin/orders/[number]/deliver`, with the same choices.
 
 ### Products, `/admin/products` (owner)
 - Table with picture, name, category, price, offer and an availability switch that saves at once. Staff may use this switch too.
@@ -68,7 +69,7 @@ Code, percentage, dates, first order only, active. The list shows how many order
 - **Staff:** invite by email, change role, remove. The last owner cannot be removed. Removing someone signs them out at once and makes them an ordinary customer; their name stays in the order history. They can be invited again.
 
 ### Payment correction (owner)
-On a delivered order, "Correct payment" changes the method, with a required comment. It is added to the history.
+On a delivered order, "Correct payment" changes the method and with it the amount, with a comment of at most 500 characters that is required. Who took the payment, when, and the VAT stay as they were. It is added to the history.
 
 ## Platform admin, `admin.PLATFORM_DOMAIN`
 
