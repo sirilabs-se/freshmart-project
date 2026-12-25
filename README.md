@@ -129,6 +129,30 @@ PROTOCOL_HEADER=x-forwarded-proto node --env-file=.env build
 
 The built app needs a proxy in front of it that sends `X-Forwarded-Proto` (in production, Caddy). Without the header it assumes `https`, so every form posted over plain `http` is refused as coming from another site. `ORIGIN` must not be set: it would give every request the same hostname. Behind a proxy also set `ADDRESS_HEADER=x-forwarded-for` and `XFF_DEPTH=1`, or all visitors share one sign-in limit. The browser tests send the header themselves.
 
+### Test online
+
+To try the app from any device: it runs on your Mac, the database is on [Neon](https://neon.com), and a [Cloudflare Quick Tunnel](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) gives it a public address that only the email addresses you list get through. For testing only. The local setup does not change.
+
+Once:
+
+1. Create a free account at neon.com and a project: Postgres 18, region AWS Europe (Frankfurt). The region cannot be changed later.
+2. `brew install cloudflared` (2026.9.3 or later).
+3. Copy `.env.online.example` to `.env.online`. Paste Neon's **direct** address (connection pooling off) and the email addresses that may get in. Never share this file or paste it into a chat.
+4. `npm run online:setup`
+
+Then, each time:
+
+```sh
+npm run online                          # the freshmart store
+npm run online -- --store=akes-livs     # the other store
+```
+
+It prints the public address. Visitors give their email address and the code sent to it. Emails and texts are not sent: they show on http://localhost:3000/dev/messages on the Mac. Stop with Ctrl+C.
+
+- The Mac must stay on and awake. The address changes at every start, and links in old messages stop working.
+- The app looks in the database every 5 seconds, so Neon never sleeps while it runs. The free plan gives about 400 hours a month: stop the app after testing.
+- Use made-up customer details only.
+
 ### Checks
 
 To run every check, with the database running:

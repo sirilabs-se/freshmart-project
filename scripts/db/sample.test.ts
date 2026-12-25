@@ -28,6 +28,11 @@ describe('db:sample', () => {
 		});
 	});
 
+	it('refuses a Neon address', () => {
+		const address = 'postgres://fm_platform:pw@ep-a-1.eu-central-1.aws.neon.tech/freshmart';
+		expect(run({ ...local, DATABASE_PLATFORM_URL: address }).status).toBe(1);
+	});
+
 	it('refuses when an address is missing', () => {
 		expect(run({ ...local, DATABASE_APP_URL: undefined })).toEqual({
 			status: 1,

@@ -9,7 +9,7 @@ export { listStores, messageStore } from './message-store.ts';
 export { nextOrderNumber } from './order-number.ts';
 export { storeSettings, type StoreSettings } from './settings.ts';
 export type { Store } from './find-store.ts';
-export { hostPlace, mainHostname, normalizeHostname } from './hostname.ts';
+export { hostPlace, isPlatformName, mainHostname, normalizeHostname } from './hostname.ts';
 
 /** The store for a hostname, or null. Answers are kept for 60 seconds, "not found" included. */
 export const findStore = createFindStore({ readPlatform, withTenant });

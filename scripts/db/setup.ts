@@ -54,16 +54,32 @@ export async function setupDatabase(env: Env, log: (line: string) => void = cons
 		const literal = (value: string) => client.escapeLiteral(value);
 
 		for (const role of roles) {
-			const { rowCount } = await client.query('select 1 from pg_roles where rolname = $1', [
-				role.name
-			]);
-			const verb = rowCount ? 'alter' : 'create';
-			// The attributes are set every time, so a run also repairs a role that was changed by hand.
-			await client.query(
-				`${verb} role ${id(role.name)} with login password ${literal(role.password)} ` +
-					'nosuperuser nocreatedb nocreaterole noreplication nobypassrls'
+			const { rows } = await client.query<Record<string, boolean>>(
+				`select rolcanlogin, rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls
+				from pg_roles where rolname = $1`,
+				[role.name]
 			);
-			log(`Role ${role.name}: ${rowCount ? 'updated' : 'created'}`);
+			const found = rows[0];
+			// Only wrong attributes are named, so a run repairs a role that was changed by hand, and
+			// an admin that is not a superuser, such as Neon's, is not refused for naming the others.
+			const repairs = found
+				? Object.entries({
+						rolsuper: 'nosuperuser',
+						rolcreatedb: 'nocreatedb',
+						rolcreaterole: 'nocreaterole',
+						rolreplication: 'noreplication',
+						rolbypassrls: 'nobypassrls'
+					})
+						.filter(([column]) => found[column])
+						.map(([, attribute]) => ` ${attribute}`)
+						.join('')
+				: '';
+			// A new role has none of them.
+			await client.query(
+				`${found ? 'alter' : 'create'} role ${id(role.name)} ` +
+					`with login password ${literal(role.password)}${repairs}`
+			);
+			log(`Role ${role.name}: ${found ? 'updated' : 'created'}`);
 		}
 
 		const { rowCount } = await client.query('select 1 from pg_database where datname = $1', [
@@ -72,6 +88,13 @@ export async function setupDatabase(env: Env, log: (line: string) => void = cons
 		if (rowCount) {
 			log(`Database ${database}: already there`);
 		} else {
+			// An admin that is not a superuser must be able to act as the owner to give it a database.
+			const may = await client.query<{ may: boolean }>(
+				"select pg_has_role(current_user, $1, 'SET') as may",
+				[owner.name]
+			);
+			if (!may.rows[0].may)
+				await client.query(`grant ${id(owner.name)} to current_user with inherit false, set true`);
 			await client.query(`create database ${id(database)} owner ${id(owner.name)}`);
 			log(`Database ${database}: created`);
 		}

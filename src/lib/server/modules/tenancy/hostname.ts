@@ -10,6 +10,13 @@ export function normalizeHostname(hostname: string): string {
 	return hostname.toLowerCase().replace(/\.$/, '');
 }
 
+/** True for the platform domain and the names below it, never for a store's own domain. */
+export function isPlatformName(hostname: string, platformDomain: string): boolean {
+	const host = normalizeHostname(hostname);
+	const domain = normalizeHostname(platformDomain);
+	return host === domain || host.endsWith(`.${domain}`);
+}
+
 export type HostPlace =
 	| { kind: 'platform-admin' }
 	| { kind: 'platform-domain' }
