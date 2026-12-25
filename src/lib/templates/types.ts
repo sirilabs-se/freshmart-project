@@ -111,7 +111,12 @@ export type CartAnswer = {
 };
 
 /** Who is signed in. The name is null until the profile has one. */
-export type Account = { email: string; name: string | null };
+export type Account = {
+	email: string;
+	name: string | null;
+	/** Of the default address, which is delivered to. */
+	street: string | null;
+};
 
 export type Profile = {
 	email: string;

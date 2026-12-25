@@ -451,5 +451,19 @@
 	"email_order_seller": "Seller",
 	"email_order_org": "Organisation number {number}",
 	"checkout_no_answer": "We could not reach the store. Press the button again; you will not get two orders.",
-	"checkout_no_answer_remove": "We could not reach the store. Press \"Remove\" again."
+	"checkout_no_answer_remove": "We could not reach the store. Press \"Remove\" again.",
+	"deliver_to": "Deliver to",
+	"deliver_add": "Add an address",
+	"deliver_title": "Where should we deliver?",
+	"deliver_here": "Deliver here",
+	"deliver_new": "Add a new address",
+	"deliver_edit": "Edit saved addresses",
+	"deliver_save": "Save and deliver here",
+	"deliver_back": "Back to saved addresses",
+	"deliver_done": "Delivering to {street}",
+	"deliver_loading": "Loading your addresses…",
+	"deliver_signed_out": "You have been signed out.",
+	"deliver_gone": "That address no longer exists. Choose another one.",
+	"deliver_no_answer": "We could not reach the store. Try again.",
+	"deliver_retry": "Try again"
 }

@@ -8,6 +8,7 @@ export { findSession, type NewSession } from './sessions.ts';
 export { headerAccount, lockAccount, profileOf, saveDetails, type Profile } from './profile.ts';
 export {
 	addAddress,
+	addDefaultAddress,
 	changeAddress,
 	deleteAddress,
 	findAddress,

@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
+	import { setDelivery } from '#lib/delivery-state.svelte.ts';
 	import { setCart } from '#lib/cart-state.svelte.ts';
 	import { storeShades, templateShades } from '#lib/domain/brand-colours.ts';
 	import { seedlingFavicon } from '#lib/ui/seedling.ts';
@@ -12,6 +13,7 @@
 	// Later carts are taken over below.
 	// svelte-ignore state_referenced_locally
 	const cart = setCart(data.cart);
+	setDelivery();
 	$effect.pre(() => cart.adopt(data.cart));
 	// A tab that empties the cart, by ordering, tells the others to read it again.
 	onMount(() => {

@@ -4,6 +4,7 @@ works without JavaScript; with it the postcode is checked as it is typed. -->
 	import { onMount, tick, untrack } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import { getDelivery } from '#lib/delivery-state.svelte.ts';
 	import { getCart } from '#lib/cart-state.svelte.ts';
 	import {
 		formatPostcode,
@@ -27,13 +28,27 @@ works without JavaScript; with it the postcode is checked as it is typed. -->
 	let { shop, page, form }: Props = $props();
 
 	const cart = getCart();
+	const delivery = getDelivery();
 	const amount = (ore: number) => formatAmount(ore, getLocale());
 	const storeLang = $derived(getLocale() === shop.defaultLocale ? undefined : shop.defaultLocale);
 
-	// What the page shows, and sends back as seen. It follows the answers of the server, and the
-	// customer's own changes in the drawer: whatever is new is listed.
-	let shown: CartView = $derived(form?.cart ?? page.current);
-	let changes: OrderChange[] = $derived(form?.changes ?? []);
+	// One order per key: it stays while the page does, also when the page's data is read again.
+	// svelte-ignore state_referenced_locally
+	const key = form?.key ?? page.key;
+
+	// What the page shows, and sends back as seen. An answer of the server replaces it with its own
+	// list of changes. Any other newer cart, from the drawer or because the page's data was read
+	// again, is compared with it, so that whatever is new is listed.
+	// svelte-ignore state_referenced_locally
+	let shown = $state.raw<CartView>(form?.cart ?? page.current);
+	// svelte-ignore state_referenced_locally
+	let changes = $state.raw<OrderChange[]>(form?.changes ?? []);
+	$effect.pre(() => {
+		if (!form) return;
+		const { cart: answered, changes: listed } = form;
+		shown = answered;
+		changes = listed;
+	});
 	$effect.pre(() => {
 		const live = cart.view;
 		untrack(() => {
@@ -100,6 +115,18 @@ works without JavaScript; with it the postcode is checked as it is typed. -->
 		Object.assign(values, { street, details: details ?? '', postcode: chosen, city });
 		void ask();
 	}
+
+	// Another address chosen in the header: the fields follow, and everything else stays.
+	const before = delivery.chosen;
+	$effect(() => {
+		const chosen = delivery.chosen;
+		if (!chosen || chosen === before) return;
+		untrack(() => {
+			const { id: saved, street, details, postcode: there, city } = chosen;
+			Object.assign(values, { saved, street, details: details ?? '', postcode: there, city });
+			void ask();
+		});
+	});
 
 	const unavailable = $derived(shown.lines.filter((line) => line.unitPriceOre === null));
 	const lines = $derived(shown.lines.filter((line) => line.unitPriceOre !== null));
@@ -234,7 +261,7 @@ works without JavaScript; with it the postcode is checked as it is typed. -->
 			>
 				<!-- The first button of a form is the one that Enter presses. -->
 				<button type="submit" hidden tabindex="-1">{m.checkout_order()}</button>
-				<input type="hidden" name="key" value={form?.key ?? page.key} />
+				<input type="hidden" name="key" value={key} />
 				<input type="hidden" name="seen" value={seen} />
 
 				{#if lost}

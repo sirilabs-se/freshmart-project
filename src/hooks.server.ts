@@ -133,6 +133,14 @@ const handleOrderPage: Handle = async ({ event, resolve }) => {
 	return response;
 };
 
+/** A signed-in page names its customer and where they live: no shared cache may keep it. */
+const handlePrivate: Handle = async ({ event, resolve }) => {
+	const response = await resolve(event);
+	const already = response.headers.get('cache-control')?.includes('no-store');
+	if (event.locals.account && !already) response.headers.set('cache-control', 'private, no-store');
+	return response;
+};
+
 const handleParaglide: Handle = async ({ event, resolve }) => {
 	const response = await paraglideMiddleware(event.request, ({ request, locale }) => {
 		return resolve(
@@ -151,7 +159,13 @@ const handleParaglide: Handle = async ({ event, resolve }) => {
 	return response;
 };
 
-export const handle = sequence(handleStore, handleSession, handleOrderPage, handleParaglide);
+export const handle = sequence(
+	handleStore,
+	handleSession,
+	handlePrivate,
+	handleOrderPage,
+	handleParaglide
+);
 
 /**
  * Without this hook SvelteKit writes the whole error, which can hold emails, hashes and tokens.

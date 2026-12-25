@@ -1,9 +1,9 @@
 // The details of a signed-in account. Every function takes the account of the session, never one
 // named by the request.
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { normalizedPhone, type Details, type Role } from '#lib/domain/account.ts';
 import type { TenantTx } from '#lib/server/db/tenant.ts';
-import { accounts } from '#lib/server/db/schema/index.ts';
+import { accounts, addresses } from '#lib/server/db/schema/index.ts';
 
 export type Profile = {
 	email: string;
@@ -40,12 +40,21 @@ export async function lockAccount(tx: TenantTx, accountId: string): Promise<bool
 	return !!account;
 }
 
-/** What the header shows about who is signed in. */
+/** What the header shows about who is signed in, with the street that is delivered to. */
 export async function headerAccount(tx: TenantTx, accountId: string) {
-	const found = await profileOf(tx, accountId);
+	const [found] = await tx
+		.select({
+			email: accounts.email,
+			firstName: accounts.firstName,
+			lastName: accounts.lastName,
+			street: addresses.street
+		})
+		.from(accounts)
+		.leftJoin(addresses, and(eq(addresses.accountId, accounts.id), eq(addresses.isDefault, true)))
+		.where(eq(accounts.id, accountId));
 	if (!found) return null;
 	const name = [found.firstName, found.lastName].filter(Boolean).join(' ');
-	return { email: found.email, name: name || null };
+	return { email: found.email, name: name || null, street: found.street };
 }
 
 /** For details that meet the rules. */
