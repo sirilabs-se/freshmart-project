@@ -31,7 +31,13 @@ import { clearSessionCookie, sessionToken, setSessionCookie } from '#lib/server/
 import { describeError } from '#lib/server/error-log.ts';
 import { withoutEndSlash } from '#lib/server/same-site-path.ts';
 import { startOutbox } from '#lib/server/notifications/index.ts';
-import { findStore, hostPlace, normalizeHostname } from '#lib/server/modules/tenancy/index.ts';
+import {
+	findStore,
+	hostPlace,
+	mainHostname,
+	normalizeHostname
+} from '#lib/server/modules/tenancy/index.ts';
+import { startNightlyJob } from '#lib/server/jobs/start.ts';
 import plainPageTemplate from './plain-page.html?raw';
 
 /** True if the route is `prefix` or below it. */
@@ -104,8 +110,8 @@ const handleStore: Handle = async ({ event, resolve }) => {
 
 	const { id, slug, name, defaultLocale } = store;
 	// Links in emails use this name, whatever the request came with.
-	const mainHostname = store.primaryHostname ?? `${slug}.${normalizeHostname(PLATFORM_DOMAIN)}`;
-	event.locals.store = { id, slug, name, defaultLocale, mainHostname };
+	const linkHostname = mainHostname(store.primaryHostname, slug, PLATFORM_DOMAIN);
+	event.locals.store = { id, slug, name, defaultLocale, mainHostname: linkHostname };
 	return resolve(event);
 };
 
@@ -181,7 +187,7 @@ export const handleError: HandleServerError = ({ kind, error, event }) => {
 	);
 };
 
-/** Starts the notification worker with the app, never during the build. */
+/** Starts the notification worker and the nightly job with the app, never during the build. */
 export const init: ServerInit = () => {
 	if (building) return;
 	startOutbox({
@@ -193,4 +199,5 @@ export const init: ServerInit = () => {
 		smsRecipients: SMS_TEST_RECIPIENTS,
 		dev
 	});
+	startNightlyJob({ platformDomain: PLATFORM_DOMAIN, dev });
 };

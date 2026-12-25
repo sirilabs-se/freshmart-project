@@ -1,7 +1,7 @@
 // The ordering module: carts, promo codes and orders.
 import { SMS_PROVIDER } from '$app/env/private';
 import { withTenant, type TenantTx } from '#lib/server/db/index.ts';
-import { orderLinkLifeMs } from '#lib/domain/order.ts';
+import { orderLinkLifeMs } from '#lib/domain/retention.ts';
 import { headerAccount, lockAccount } from '#lib/server/modules/accounts/index.ts';
 import {
 	contentPage,

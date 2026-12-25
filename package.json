@@ -25,6 +25,7 @@
 		"db:migrate": "node --env-file-if-exists=.env scripts/db/migrate.ts",
 		"db:reset": "node --env-file-if-exists=.env scripts/db/check-local.ts && docker compose down --volumes && npm run db:setup && npm run db:sample",
 		"db:sample": "node --env-file-if-exists=.env scripts/db/sample.ts",
+		"job:nightly": "node --env-file-if-exists=.env scripts/job-nightly.ts",
 		"lint:architecture": "depcruise src scripts tests --config .dependency-cruiser.js && node scripts/check-colours.ts",
 		"test:unit": "vitest run --project unit",
 		"test:db": "node tests/db/check-running.ts && vitest run --project db",

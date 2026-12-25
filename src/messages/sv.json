@@ -511,5 +511,8 @@
 	"home_all_orders": "Alla tidigare beställningar",
 	"email_cancelled_subject": "{store}: beställning {number} är avbokad",
 	"email_cancelled_text": "Beställning {number} är avbokad och levereras inte.",
-	"email_cancelled_total": "Summa: {amount}. Du har inget att betala."
+	"email_cancelled_total": "Summa: {amount}. Du har inget att betala.",
+	"email_unused_subject": "{store}: ditt konto raderas om 30 dagar",
+	"email_unused_text": "Du har inte använt ditt konto hos {store} på länge, så det raderas om 30 dagar.",
+	"email_unused_keep": "Logga in före dess om du vill behålla det."
 }

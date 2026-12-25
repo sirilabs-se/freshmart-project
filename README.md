@@ -41,6 +41,15 @@ For a forgotten password, follow "Forgot password?" on `/login`; the link is at 
 
 After 3 emails to one address, or 10 from your machine, within an hour, nothing more is sent. That is the rate limit, not a fault.
 
+The nightly clean-up job runs in the app, after 03:00 and shortly after a start if a night was missed. To run it once by hand on the local database:
+
+```
+npm run job:nightly
+npm run job:nightly -- --now=2029-01-01
+```
+
+**A later date deletes local data for good**: carts, sessions, old accounts and order details, as they would be then. `npm run db:reset` starts over.
+
 `npm run db:sample` can run again at any time: it puts the sample stores' values back and leaves everything else alone. `npm run db:setup` does not run it, so it never overwrites what you changed by hand.
 
 No email is sent in development. The messages the app would send show at `/dev/messages`, where a test message can be added. To send them over SMTP, set `EMAIL_PROVIDER=smtp`, `SMTP_URL` and `EMAIL_FROM` in `.env` (see `.env.example`).

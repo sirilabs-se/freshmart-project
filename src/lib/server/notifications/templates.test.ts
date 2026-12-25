@@ -156,3 +156,17 @@ describe('the email of a cancelled order', () => {
 		}
 	});
 });
+
+describe('the warning of an unused account', () => {
+	it.each([
+		['sv', 'ditt konto raderas om 30 dagar', 'Logga in före dess'],
+		['en', 'your account will be deleted in 30 days', 'sign in before then']
+	] as const)('says when, and links to the login page, in %s', (locale, subject, keep) => {
+		const link = 'https://shop.example/login';
+		const written = render('unused-account', { link }, locale, store);
+		expect(written.subject).toBe(`${store.name}: ${subject}`);
+		expect(written.text).toContain(keep);
+		expect(written.text).toContain(link);
+		expect(written.html).toContain(`href="${link}"`);
+	});
+});

@@ -1,7 +1,7 @@
 // The cookie that holds a guest's cart token, like the session cookie: a neutral name and no
 // Domain. And short notes of what became of a change sent without JavaScript.
 import type { Cookies } from '@sveltejs/kit';
-import { guestCartLifeMs } from '#lib/domain/cart.ts';
+import { guestCartLifeMs } from '#lib/domain/retention.ts';
 
 const name = 'cart';
 const noteName = 'cart_note';

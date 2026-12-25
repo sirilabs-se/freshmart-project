@@ -3,7 +3,7 @@ import type pg from 'pg';
 
 // Platform tables, listed by name: they have no store, or (tenant_domains) are read before the
 // store is known. Every other table must have tenant_id and is a T table (docs/agents/RULES.md).
-export const platformTables = ['tenants', 'tenant_domains', 'vat_rates', 'rate_limits'];
+export const platformTables = ['tenants', 'tenant_domains', 'vat_rates', 'rate_limits', 'job_runs'];
 
 export type CatalogueTable = {
 	table: string;

@@ -511,5 +511,8 @@
 	"home_all_orders": "All previous orders",
 	"email_cancelled_subject": "{store}: order {number} is cancelled",
 	"email_cancelled_text": "Order {number} is cancelled and will not be delivered.",
-	"email_cancelled_total": "Total: {amount}. You have nothing to pay."
+	"email_cancelled_total": "Total: {amount}. You have nothing to pay.",
+	"email_unused_subject": "{store}: your account will be deleted in 30 days",
+	"email_unused_text": "You have not used your account at {store} for a long time, so it will be deleted in 30 days.",
+	"email_unused_keep": "To keep it, sign in before then."
 }

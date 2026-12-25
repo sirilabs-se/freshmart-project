@@ -71,7 +71,7 @@ The app role may only read `tenants`, `tenant_domains` and `vat_rates`, may read
 
 | Table (all **T**) | Main columns |
 | --- | --- |
-| `accounts` | `email`, `password_hash` (null until an invite is accepted), `role` (`customer`, `staff`, `owner`), `first_name`, `last_name`, `phone`, `email_verified_at`, `last_active_at` (updated by any signed-in visit, at most once a day), `created_at` (moved forward when an unconfirmed account registers again). Unique `(tenant_id, email)` |
+| `accounts` | `email`, `password_hash` (null until an invite is accepted), `role` (`customer`, `staff`, `owner`), `first_name`, `last_name`, `phone`, `email_verified_at`, `last_active_at` (updated by any signed-in visit, the first page after signing in included, at most once a day), `deletion_warned_at` (when the customer was told that the unused account will be deleted), `created_at` (moved forward when an unconfirmed account registers again). Unique `(tenant_id, email)` |
 | `sessions` | `account_id`, `token_hash`, `remembered` (extended while used), `expires_at` |
 | `account_tokens` | `account_id`, `purpose` (`verify_email`, `reset_password`, `invite`), `invite_role`, `token_hash`, `expires_at`, `used_at` |
 | `addresses` | `account_id`, `label`, `street`, `details` (may be empty), `postcode` (five digits), `city`, `is_default` (exactly one while the account has addresses; an index allows no second). At most 20 per account. The oldest address takes over when the default is deleted |
@@ -169,27 +169,30 @@ The rate that counts is the one on the day of delivery ([VAT Act](https://data.r
 
 **Placing an order.** The key is 32 random bytes that the server makes for each checkout page. Only its hash is stored, and the token of the order's private link is derived from the key with SHA-256 and a fixed label, so the same key always gives the same order and link. Name, email, phone and address follow the rules of the profile and the addresses; the name is one field of at most 161 characters. The note is at most 500 characters and may have line breaks. `order_items.size_text` is written in the order's language.
 
+**`job_runs`** (no store): `name`, `last_started_at`, `last_finished_at`. The nightly job writes it so that it runs once a night.
+
 **Popularity.** `branch_products.popularity` is the units ordered in the branch in the last 30 days, cancelled orders left out. `ordering` counts them and `catalogue` saves them.
 
 **Order number.** `ordering` calls `nextOrderNumber(tx)` in `tenancy`, inside the order's transaction. It runs `update tenant_settings set next_order_number = next_order_number + 1 … returning`. The number is the prefix plus six digits, such as `FM001236`.
 
 ## Keeping and deleting data
 
-A nightly job deletes what is no longer needed. It goes through the stores one by one with `withTenant()`, and calls the `cleanUp(tx, now)` function of each module and of `notifications/`. No module's tables are touched from outside. Only `rate_limits` and the platform sessions are cleaned directly. The periods are our proposal †, kept in one settings file.
+A nightly job deletes what is no longer needed. It goes through the stores one by one with `withTenant()`, and calls the `cleanUp(tx, now)` function of each module and of `notifications/`. No module's tables are touched from outside. Only `rate_limits` and the platform sessions are cleaned directly. The periods are our proposal †, kept in one settings file, `src/lib/domain/retention.ts`. Months and years are counted with the calendar in Stockholm time: one month before 31 March is the last day of February.
 
 | Data | Kept |
 | --- | --- |
 | Guest carts | 30 days after the last change |
 | Carts of signed-in customers | 12 months after the last change |
-| Sessions, email links, rate limits | 1 day after they expire |
+| Sessions, email links | 1 day after they expire |
+| Rate limits | 2 days after their window started (the longest window is 24 hours) |
 | Accounts that never confirmed their email, including invites never accepted | 30 days |
-| Customer accounts, with addresses, lists and saved products | 24 months after they were last used. Any signed-in visit counts as use, so active customers are never warned. An email warns 30 days before; visiting while signed in keeps the account |
+| Customer accounts, with addresses, lists and saved products | 24 months after they were last used, or after they were confirmed if they were never used since. Signing in and any signed-in visit count as use, so active customers are never warned. An email warns after 23 months, in the store's default language; the account is deleted only when the warning is 30 days old and it has not been used since. A new unused period gives a new warning. Customers of a closed store cannot sign in, so they are neither warned nor deleted, and are warned anew when the store opens |
 | Staff and owner accounts | As long as they have the role. After removal they are customer accounts, so the 24 months apply |
 | Staff names in the order history | As long as the order |
 | Messages in `notifications` | Recipient and content are emptied 30 days after sending or failing (content earlier, see above); the row stays for counting |
 | Private order link | 90 days |
-| Orders: phone, email, door code, note | Emptied 12 months after delivery or cancellation |
-| Orders: name, address, products, amounts, VAT, payment | Through the seventh year after the calendar year in which the store's financial year ended, as the [Accounting Act](https://lagen.nu/1999:1078) requires for bookkeeping records. Then the order is deleted |
+| Orders: phone, email, door code, note | Emptied 12 months after delivery or cancellation; an order that never got that far is counted from when it was placed |
+| Orders: name, address, products, amounts, VAT, payment | Through the eighth calendar year after the year of delivery or cancellation (or of placing). The [Accounting Act](https://lagen.nu/1999:1078) requires bookkeeping records to be kept for seven years after the calendar year in which the financial year ends, and a financial year can end in the next calendar year. Then the order is deleted, with its lines and events |
 | Backups and logs | 30 days |
 
 Because backups last 30 days, deleted data is fully gone 30 days after the job has run. When a store closes, its data is handed over and deleted as its agreement says †.

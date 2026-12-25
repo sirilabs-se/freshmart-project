@@ -151,6 +151,11 @@ export const templates = {
 			]
 		})
 	),
+	'unused-account': template(z.strictObject({ link: webLink }), ({ link }, store, locale) => ({
+		subject: m.email_unused_subject({ store }, { locale }),
+		paragraphs: [m.email_unused_text({ store }, { locale }), m.email_unused_keep({}, { locale })],
+		link: { label: m.sign_in({}, { locale }), url: link }
+	})),
 	'confirm-address': template(z.strictObject({ link: webLink }), ({ link }, store, locale) => ({
 		subject: m.email_confirm_subject({ store }, { locale }),
 		paragraphs: [

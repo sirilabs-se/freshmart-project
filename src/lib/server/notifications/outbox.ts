@@ -13,13 +13,13 @@ import {
 	type TemplateName
 } from './templates.ts';
 import { isSwedishMobile } from '#lib/domain/account.ts';
+import { messageKeptMs } from '#lib/domain/retention.ts';
 
 export const maxAttempts = 5;
 /** The pause after the first, second, third and fourth attempt, in minutes. */
 const pauses = [1, 5, 15, 30];
 /** After the last attempt: longer than sending may take. */
 const lastWait = 1;
-const keptDays = 30;
 
 const minutesAfter = (now: Date, minutes: number) => new Date(now.getTime() + minutes * 60_000);
 
@@ -150,7 +150,7 @@ export async function markFailed(
 
 /** Empties recipient and payload 30 days after sending or failing. The row stays, for counting. */
 export async function cleanUp(tx: TenantTx, now: Date): Promise<void> {
-	const before = new Date(now.getTime() - keptDays * 24 * 60 * 60_000);
+	const before = new Date(now.getTime() - messageKeptMs);
 	await tx
 		.update(notifications)
 		.set({ recipient: null, payload: null })

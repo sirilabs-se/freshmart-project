@@ -167,6 +167,3 @@ export const orderFilter = (value: string | null): OrderFilter =>
 /** How many of the four steps are finished; null for a cancelled order, which has none. */
 export const finishedSteps = (status: OrderStatus): number | null =>
 	({ placed: 1, packed: 2, out_for_delivery: 3, delivered: 4, cancelled: null })[status];
-
-/** The private link of an order works for this long after the order was placed. */
-export const orderLinkLifeMs = 90 * 24 * 60 * 60_000;

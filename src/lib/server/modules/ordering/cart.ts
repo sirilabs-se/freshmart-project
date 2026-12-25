@@ -1,7 +1,8 @@
 // One cart and its lines. Whoever changes a cart locks it first, so that changes at the same
 // moment are made one after the other. An account's cart needs the account locked before that.
 import { and, asc, eq, gt, sql } from 'drizzle-orm';
-import { guestCartLifeMs, maxLines, maxQuantity } from '#lib/domain/cart.ts';
+import { maxLines, maxQuantity } from '#lib/domain/cart.ts';
+import { guestCartLifeMs } from '#lib/domain/retention.ts';
 import type { TenantTx } from '#lib/server/db/tenant.ts';
 import { cartItems, carts } from '#lib/server/db/schema/index.ts';
 import { hashToken } from '#lib/server/tokens.ts';
