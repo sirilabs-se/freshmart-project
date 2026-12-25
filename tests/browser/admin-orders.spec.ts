@@ -408,25 +408,26 @@ test('emptied details leave nothing behind', async ({ page }) => {
 	await expect(customer).not.toContainText(/door code|Note/);
 });
 
-test('fits every width in both languages, with long texts and 40 products', async ({ page }) => {
-	const long = 'Väldigtlångtnamnutanettendamellanslag'.repeat(2);
-	const items = [];
-	for (let i = 0; i < 40; i++) {
-		const { rows } = await platform.query<{ id: string }>(
-			`insert into products (tenant_id, category_id, slug, name, vat_class)
+// One test for each language: together they come too close to the time limit.
+for (const locale of ['en', 'sv']) {
+	test(`fits every width in ${locale}, with long texts and 40 products`, async ({ page }) => {
+		const long = 'Väldigtlångtnamnutanettendamellanslag'.repeat(2);
+		const items = [];
+		for (let i = 0; i < 40; i++) {
+			const { rows } = await platform.query<{ id: string }>(
+				`insert into products (tenant_id, category_id, slug, name, vat_class)
 			values ($1, $2, $3, 'P', 'food') returning id`,
-			[store.tenantId, store.categoryId, `p-${i}`]
-		);
-		items.push({ productId: rows[0].id, name: i ? `Product ${i}` : long });
-	}
-	const order = await placed({ items });
-	await platform.query('update orders set name = $2, note = $3, details = $2 where id = $1', [
-		order.id,
-		long,
-		`${long} ${long} ${long}`
-	]);
-	await signInStaff(page);
-	for (const locale of ['en', 'sv']) {
+				[store.tenantId, store.categoryId, `p-${i}`]
+			);
+			items.push({ productId: rows[0].id, name: i ? `Product ${i}` : long });
+		}
+		const order = await placed({ items });
+		await platform.query('update orders set name = $2, note = $3, details = $2 where id = $1', [
+			order.id,
+			long,
+			`${long} ${long} ${long}`
+		]);
+		await signInStaff(page);
 		await page.context().addCookies([{ name: 'PARAGLIDE_LOCALE', value: locale, url: at(host) }]);
 		for (const width of [360, 768, 1024, 1280]) {
 			await page.setViewportSize({ width, height: 700 });
@@ -466,8 +467,8 @@ test('fits every width in both languages, with long texts and 40 products', asyn
 				).toBeFocused();
 			}
 		}
-	}
-});
+	});
+}
 
 /** Three oat milks and one rye bread at 20 kronor, 10 % off, and a delivery fee: 121 kronor. */
 async function twoProducts(order: TestOrder = {}) {
