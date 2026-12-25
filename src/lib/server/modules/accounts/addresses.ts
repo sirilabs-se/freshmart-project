@@ -97,13 +97,24 @@ export async function addAddress(
 	return typeof added === 'string' ? added : 'ok';
 }
 
-/** Adds an address and makes it the default: what "Deliver to" in the header does. */
+/**
+ * Adds an address and makes it the default: what "Deliver to" in the header does. An address with
+ * exactly these fields that is there already is chosen instead, so that sending the same one again,
+ * after a double press or a lost answer, adds nothing.
+ */
 export async function addDefaultAddress(
 	tx: TenantTx,
 	accountId: string,
 	input: AddressInput
 ): Promise<{ id: string } | 'full' | 'gone'> {
-	const added = await insert(tx, accountId, input);
+	// Locked first: of two at the same moment, the second finds what the first added.
+	if (!(await lockAccount(tx, accountId))) return 'gone';
+	const wanted = values(input);
+	const fields = ['label', 'street', 'details', 'postcode', 'city'] as const;
+	const same = (await listAddresses(tx, accountId)).find((address) =>
+		fields.every((field) => address[field] === wanted[field])
+	);
+	const added = same ? { id: same.id } : await insert(tx, accountId, input);
 	if (typeof added !== 'string') await makeDefault(tx, accountId, added.id);
 	return added;
 }

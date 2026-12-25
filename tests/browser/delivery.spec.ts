@@ -20,6 +20,8 @@ test.beforeAll(async () => {
 	platform = platformPool();
 	store = await addStore(platform, 'delivery');
 	host = `${store.slug}.localhost`;
+	// Before any request: the app keeps what it knows of a store for a while.
+	await platform.query("update tenants set name = 'FreshMart' where id = $1", [store.tenantId]);
 	await platform.query("update tenant_settings set default_locale = 'en' where tenant_id = $1", [
 		store.tenantId
 	]);
@@ -241,6 +243,76 @@ test('a list that cannot be fetched can be asked for again', async ({ page }) =>
 	await expect(said(page)).toContainText('We could not reach the store.');
 	await inDialog(page, 'Try again').click();
 	await expect(dialog(page).getByRole('radio', { name: /^Home/ })).toBeChecked();
+});
+
+test('a double click while the store is slow saves the address once', async ({ page }) => {
+	const { email } = await signedIn(page, ['Home', 'Homestreet 1']);
+	await open(page);
+	await inDialog(page, 'Add a new address').click();
+	await fill(page);
+	let sent = 0;
+	await page.route('**/delivery-address', async (route) => {
+		sent++;
+		await new Promise((resolve) => setTimeout(resolve, 500));
+		await route.continue();
+	});
+	await inDialog(page, 'Save and deliver here').dblclick();
+	await expect(dialog(page)).toBeHidden();
+	expect(sent).toBe(1);
+	expect(await stored(email)).toHaveLength(2);
+});
+
+test('saving again after the answer was lost adds nothing', async ({ page }) => {
+	const { email } = await signedIn(page, ['Home', 'Homestreet 1']);
+	await open(page);
+	await inDialog(page, 'Add a new address').click();
+	await fill(page);
+	await page.route(
+		'**/delivery-address',
+		async (route) => {
+			// Sent from here, because the route's own fetch does not resolve the store's hostname.
+			const reply = await request(host, '/delivery-address', {
+				method: 'POST',
+				headers: await route.request().allHeaders(),
+				body: route.request().postData()!
+			});
+			expect(reply.status).toBe(200);
+			await route.abort();
+		},
+		{ times: 1 }
+	);
+	await inDialog(page, 'Save and deliver here').click();
+	await expect(said(page)).toContainText('We could not reach the store.');
+	await expectKept(page);
+	expect(await stored(email)).toHaveLength(2);
+
+	await inDialog(page, 'Save and deliver here').click();
+	await expect(dialog(page)).toBeHidden();
+	expect(await stored(email)).toHaveLength(2);
+	expect(await defaultStreet(email)).toBe('Cabin road 3');
+});
+
+test('the store name stays whole beside a long street, from 1024 px', async ({ page }) => {
+	await signedIn(page, ['Home', longStreet]);
+	for (const width of [1024, 1100, 1150, 1280]) {
+		await page.setViewportSize({ width, height: 800 });
+		await page.goto(at(host, '/c/fruit'));
+		await ready(page);
+		const banner = page.getByRole('banner');
+		await expect(button(page)).toBeVisible();
+		// One line of the name, and one row of the header.
+		const name = await banner.getByText('FreshMart', { exact: true }).boundingBox();
+		expect(name!.height).toBeLessThan(36);
+		const search = await banner.getByRole('search').boundingBox();
+		expect(search!.width).toBeGreaterThanOrEqual(230);
+		const street = await button(page).boundingBox();
+		expect(Math.abs(street!.y + street!.height / 2 - search!.y - search!.height / 2)).toBeLessThan(
+			8
+		);
+		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+			width
+		);
+	}
 });
 
 test('an address deleted meanwhile says so', async ({ page }) => {

@@ -42,6 +42,8 @@ Whatever goes wrong is said here, and what is typed stays. -->
 	/** A new address's postcode, if the store does not deliver there. */
 	let outside = $state<string | null>(null);
 	let typed = '';
+	/** A choice is on its way: another press adds nothing to it. */
+	let sending = false;
 	let box = $state<HTMLDivElement>();
 
 	afterNavigate(() => (open = false));
@@ -89,9 +91,12 @@ Whatever goes wrong is said here, and what is typed stays. -->
 	}
 
 	async function send(body: FormData) {
+		if (sending) return;
+		sending = true;
 		problem = null;
 		problems = {};
 		const found = await ask({ method: 'POST', body });
+		sending = false;
 		if (found?.address) return done(found.address);
 		problems = found?.problems ?? {};
 		if (!found?.problems) problem = found?.problem ?? 'no-answer';

@@ -186,6 +186,23 @@ describe('"Deliver to" in the header', () => {
 		expect(await header(account)).toMatchObject({ street: 'Street 1' });
 	});
 
+	it('chooses an address that is there already instead of adding it again', async () => {
+		const account = await newAccount();
+		await add(account, 'Home');
+		await Promise.all([choose(account, 'Cabin'), choose(account, 'Cabin')]);
+		expect(await list(account)).toHaveLength(2);
+		// The same fields as they are stored: tidied.
+		await choose(account, ' Home  ');
+		expect(await defaults(account)).toEqual(['Home']);
+		expect(await list(account)).toHaveLength(2);
+
+		for (let i = 2; i < 20; i++) await add(account, `More ${i}`);
+		expect(await choose(account, 'Cabin')).toHaveProperty('id');
+		expect(await defaults(account)).toEqual(['Cabin']);
+		expect(await choose(account, 'One more')).toBe('full');
+		expect(await list(account)).toHaveLength(20);
+	});
+
 	it('leaves exactly one default after two choices at the same moment', async () => {
 		const account = await newAccount();
 		await add(account, 'Home');
