@@ -15,6 +15,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { accounts } from './accounts.ts';
 import { products } from './catalogue.ts';
+import type { Seller } from '../../../domain/receipt.ts';
 import type { VatLine } from '../../../domain/vat.ts';
 import { tenantPolicies } from './tenant-policies.ts';
 import { branches, tenants } from './tenancy.ts';
@@ -158,6 +159,8 @@ export const orders = pgTable(
 		deliveryFeeOre: integer('delivery_fee_ore').notNull(),
 		totalOre: integer('total_ore').notNull(),
 		vatLines: jsonb('vat_lines').$type<VatLine[]>().notNull(),
+		// The store's details as they were at delivery, for the receipt. Empty until then.
+		seller: jsonb('seller').$type<Seller>(),
 		locale: text('locale').notNull(),
 		cancelReason: text('cancel_reason')
 	},

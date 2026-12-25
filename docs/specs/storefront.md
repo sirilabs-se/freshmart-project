@@ -111,6 +111,8 @@ The design marks an order that is out as two finished steps; use the table above
 
 **Cancel.** On the list, the order page and the private link, only while the order is `placed`, and only after a question (a dialog, or on the page without JavaScript): "Order … will not be delivered. This cannot be undone." If the store has packed it meanwhile, the page says so with the store's phone and email. Orders that are `packed` or out for delivery show how to contact the store instead. A cancelled order says "Nothing to pay". The email "Cancelled" has the number and total and no link; there is no text message.
 
+**Receipt.** A delivered order has "Show receipt", on the order page and behind the private link: `/account/orders/[number]/receipt` and `/o/[token]/receipt`, with the access rules and headers of the order page. It is black and white, without the shop's header and footer, with "Print", and holds the same values as the email, in the language of the page. The store's details are those of the day of delivery; an order delivered before receipts shows today's. After a corrected payment it shows the new method and amount and the day of the correction; no new email is sent. An order that is not delivered gives 404.
+
 **Order again.** On delivered and cancelled orders in the list, and on every order page of the account. It adds to what is in the cart, at today's prices, without the old promo code. It says how many items were added, names the products that are gone, hidden or out of stock, and says when a limit of the cart stopped some.
 
 ## Messages
@@ -124,7 +126,7 @@ The design marks an order that is out as two finished steps; use the table above
 | Order placed | Full order with VAT and link | Store, order number, total, link |
 | Products removed while packing | New total | |
 | Cancelled | Yes, with the reason if staff cancelled | |
-| Delivered | Receipt details: amount, method, VAT | |
+| Delivered | The receipt: the store's details, products, sums, VAT per rate and how it was paid; no link | |
 
 The email of a placed order does not include the customer's note to the driver: anyone can order with someone else's address, and the note would carry their text and links from the store. The order page shows it.
 

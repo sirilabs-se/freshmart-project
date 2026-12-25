@@ -28,9 +28,19 @@ it comes from the order's own copies. -->
 		/** The address asks whether to cancel. */
 		asked?: boolean;
 		cancelled?: CancelResult | null;
+		/** The page of the receipt, which a delivered order has. */
+		receiptHref: string;
 	};
 
-	let { shop, order, placed, account = false, asked = false, cancelled = null }: Props = $props();
+	let {
+		shop,
+		order,
+		placed,
+		account = false,
+		asked = false,
+		cancelled = null,
+		receiptHref
+	}: Props = $props();
 
 	/** A cancel made on this page; until then, what the page came with. */
 	let result = $derived(cancelled);
@@ -212,8 +222,11 @@ it comes from the order's own copies. -->
 			<StoreContact {shop} />
 		</div>
 	{/if}
-	{#if account || order.status === 'placed'}
+	{#if account || order.status === 'placed' || order.status === 'delivered'}
 		<div class="flex flex-wrap items-center gap-3">
+			{#if order.status === 'delivered'}
+				<Button variant="secondary" href={receiptHref}>{m.receipt_show()}</Button>
+			{/if}
 			{#if account}
 				<OrderAgain number={order.number} label={m.order_again()} />
 			{/if}

@@ -23,6 +23,7 @@ import type { TenantTx } from '#lib/server/db/tenant.ts';
 import { orderEvents, orderItems, orders } from '#lib/server/db/schema/index.ts';
 import type { addMessage } from '#lib/server/notifications/index.ts';
 import { markCancelled } from './cancel.ts';
+import { receiptOf, type StoreSeller } from './receipt.ts';
 import { vatRatesOf } from './orders.ts';
 
 export const staffOrdersPerPage = 50;
@@ -63,6 +64,7 @@ type Step = { number: string; seen: string | null; now: Date };
 export type StaffNeeds = {
 	nameOf: (tx: TenantTx, accountId: string) => Promise<string | null>;
 	addMessage: typeof addMessage;
+	storeSeller: StoreSeller;
 };
 
 const numbers = /^[\p{L}\p{N}-]{1,40}$/u;
@@ -86,7 +88,7 @@ function matching(search: string) {
 	);
 }
 
-export function createStaffOrders({ nameOf, addMessage }: StaffNeeds) {
+export function createStaffOrders({ nameOf, addMessage, storeSeller }: StaffNeeds) {
 	/**
 	 * A page of one tab, and how many each tab has. New: the oldest first; the others the newest.
 	 * `newest` is the last order that the answer covers, for `arrivals`. An order's id is made
@@ -526,7 +528,8 @@ export function createStaffOrders({ nameOf, addMessage }: StaffNeeds) {
 				collectedOre: amountOre,
 				paidAt: step.now,
 				collectedBy: actor.accountId,
-				vatLines
+				vatLines,
+				seller: await storeSeller(tx)
 			})
 			.where(eq(orders.id, found.id));
 		await tx.insert(orderEvents).values({
@@ -538,7 +541,27 @@ export function createStaffOrders({ nameOf, addMessage }: StaffNeeds) {
 			data: { method: step.method, amountOre } satisfies Payment,
 			createdAt: step.now
 		});
+		if (found.email) await sendReceipt(tx, found.id, found.email, found.locale as 'sv' | 'en');
 		return { status: 'done' };
+	}
+
+	/** The receipt, in the delivery's transaction: one for one delivery. */
+	async function sendReceipt(
+		tx: TenantTx,
+		orderId: string,
+		recipient: string,
+		locale: 'sv' | 'en'
+	) {
+		const receipt = await receiptOf(tx, { id: orderId }, storeSeller);
+		const { deliveredAt, correctedAt, ...rest } = receipt!;
+		// A new order has no correction.
+		void correctedAt;
+		await addMessage(tx, {
+			template: 'order-receipt',
+			recipient,
+			locale,
+			payload: { ...rest, deliveredAt: deliveredAt.toISOString() }
+		});
 	}
 
 	/** "Correct payment", for owners: the method and amount. Who took it, when and VAT stay. */

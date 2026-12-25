@@ -9,7 +9,9 @@ Updated in the last pull request of each milestone, or when a decision is made. 
 - Milestone 3, Accounts (3.1 to 3.4): the outbox and its email worker, registration and sign-in with rate limits, forgotten password, and the profile with addresses and account deletion.
 - Milestone 4, Ordering (4.1 to 4.7): the cart, promo codes, placing and confirming orders with email and SMS, "My orders" with cancel and order again, and the nightly clean-up job.
 
-**Now:** milestone 5. Next task: 5.1 Admin layout and access.
+- Milestone 5, Orders in the admin (5.1 to 5.3b): the admin layout and access, the order list and order page, lower quantities, the packing slip, deliveries and payment, and the customer's receipt.
+
+**Now:** milestone 6.
 
 **Waiting for a decision**
 

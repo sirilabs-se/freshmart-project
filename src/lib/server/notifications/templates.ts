@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { formatPostcode } from '#lib/domain/account.ts';
 import { storeShades, templateShades } from '#lib/domain/brand-colours.ts';
 import { formatAmount } from '#lib/domain/format-amount.ts';
+import { formatDate } from '#lib/domain/format-date.ts';
 import { fitSms } from '#lib/domain/sms.ts';
 import { m } from '#lib/paraglide/messages.js';
 
@@ -64,6 +65,36 @@ const orderPlaced = z.strictObject({
 		email: line,
 		phone: line,
 		address: line
+	})
+});
+
+const orderReceipt = z.strictObject({
+	number: z.string(),
+	deliveredAt: z.iso.datetime(),
+	items: z.array(
+		z.strictObject({
+			name: z.string(),
+			sizeText: z.string(),
+			quantity: ore,
+			unitPriceOre: ore,
+			totalOre: ore
+		})
+	),
+	subtotalOre: ore,
+	discountOre: ore,
+	promoCode: line,
+	deliveryOre: ore,
+	totalOre: ore,
+	vatLines: z.array(z.strictObject({ percent: ore, amountOre: ore, vatOre: ore })),
+	method: z.enum(['card', 'cash']),
+	paidOre: ore,
+	roundingOre: z.int(),
+	seller: z.strictObject({
+		legalName: z.string(),
+		orgNumber: line,
+		address: line,
+		email: line,
+		phone: line
 	})
 });
 
@@ -138,7 +169,70 @@ function writeOrder(order: z.output<typeof orderPlaced>, store: string, locale: 
 	};
 }
 
+function writeReceipt(
+	receipt: z.output<typeof orderReceipt>,
+	store: string,
+	locale: 'sv' | 'en'
+): Content {
+	const amount = (value: number) => formatAmount(value, locale);
+	const { number, seller, method } = receipt;
+	const date = formatDate(new Date(receipt.deliveredAt), locale);
+	return {
+		subject: m.email_receipt_subject({ store, number }, { locale }),
+		paragraphs: [m.email_receipt_text({ number, date }, { locale })],
+		sections: [
+			{
+				heading: m.order_products({}, { locale }),
+				lines: receipt.items.map(
+					({ name, sizeText, quantity, unitPriceOre, totalOre }) =>
+						`${quantity} × ${oneLine(name)}, ${sizeText}, ${m.receipt_each({ amount: amount(unitPriceOre) }, { locale })}: ${amount(totalOre)}`
+				)
+			},
+			{
+				heading: m.cart_total({}, { locale }),
+				lines: lines(
+					m.email_order_subtotal({ amount: amount(receipt.subtotalOre) }, { locale }),
+					receipt.discountOre
+						? m.email_order_discount(
+								{ code: receipt.promoCode ?? '', amount: amount(receipt.discountOre) },
+								{ locale }
+							)
+						: null,
+					m.email_order_delivery({ amount: amount(receipt.deliveryOre) }, { locale }),
+					m.email_order_total({ amount: amount(receipt.totalOre) }, { locale }),
+					...receipt.vatLines.map((vat) =>
+						m.receipt_vat_line(
+							{ percent: vat.percent, vat: amount(vat.vatOre), base: amount(vat.amountOre) },
+							{ locale }
+						)
+					)
+				)
+			},
+			{
+				heading: m.checkout_payment({}, { locale }),
+				lines: lines(
+					method === 'cash'
+						? m.receipt_rounding({ amount: amount(receipt.roundingOre) }, { locale })
+						: null,
+					m[`order_paid_${method}`]({ amount: amount(receipt.paidOre) }, { locale })
+				)
+			},
+			{
+				heading: m.email_order_seller({}, { locale }),
+				lines: lines(
+					seller.legalName,
+					seller.orgNumber ? m.email_order_org({ number: seller.orgNumber }, { locale }) : null,
+					seller.address,
+					seller.email,
+					seller.phone
+				)
+			}
+		]
+	};
+}
+
 export const templates = {
+	'order-receipt': template(orderReceipt, writeReceipt),
 	'order-placed': template(orderPlaced, writeOrder),
 	// No link: the token of the order's link is not stored.
 	'order-cancelled': template(

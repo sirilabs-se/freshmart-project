@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
@@ -21,4 +23,5 @@
 	placed={data.placed}
 	asked={data.asked}
 	cancelled={form?.cancel ?? null}
+	receiptHref={resolve('/(shop)/o/[token]/receipt', { token: page.params.token! })}
 />

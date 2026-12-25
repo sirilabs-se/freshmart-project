@@ -134,7 +134,7 @@ const handleSession: Handle = async ({ event, resolve }) => {
 /** The private link's page tells no one its address, also when the answer is "not found". */
 const handleOrderPage: Handle = async ({ event, resolve }) => {
 	const response = await resolve(event);
-	if (event.route.id === '/(shop)/o/[token]') {
+	if (under(event.route.id, '/(shop)/o/[token]')) {
 		response.headers.set('cache-control', 'no-store');
 		response.headers.set('x-robots-tag', 'noindex');
 		response.headers.set('referrer-policy', 'strict-origin');
