@@ -298,7 +298,45 @@ function openDialog(html, { sheet = false } = {}) {
   document.body.append(dialog);
   dialog.showModal();
   dialog.addEventListener("close", () => setTimeout(() => dialog.remove(), 350));
+  // While it saves, Escape does not close it, so that an error is always seen. setSaving() sets closedby="none";
+  // this is for browsers that do not know closedby yet.
+  dialog.addEventListener("cancel", (event) => dialog.hasAttribute("data-saving") && event.preventDefault());
   return dialog;
+}
+
+/*
+ * Shows that a dialog is saving. Nothing in it can be changed or closed until the save is done.
+ * The button keeps the focus (aria-disabled, not disabled), so that the focus is not lost.
+ */
+function setSaving(dialog, saving, button) {
+  dialog.toggleAttribute("data-saving", saving);
+  dialog.setAttribute("closedby", saving ? "none" : "any");
+  const form = dialog.querySelector("form");
+  if (saving) form.setAttribute("aria-busy", "true");
+  else form.removeAttribute("aria-busy");
+  dialog.querySelectorAll("fieldset, textarea, [data-close], #not-delivered").forEach((element) => (element.disabled = saving));
+  if (saving) {
+    button.setAttribute("aria-disabled", "true");
+    button.innerHTML = `${spinner()}${t("saving")}`;
+  } else {
+    button.removeAttribute("aria-disabled");
+  }
+}
+
+/* After a failed save: the error in the dialog, and the focus on the button that helps. */
+function showSaveProblem(dialog, area, failure, button, order) {
+  setSaving(dialog, false, button);
+  if (failure === "conflict") {
+    area.innerHTML = conflictMessage();
+    const reload = area.querySelector("[data-reload]");
+    reload.addEventListener("click", () => reloadAfterConflict(order));
+    button.hidden = true;
+    reload.focus();
+  } else {
+    area.innerHTML = problemBox(t("save_failed_kept"));
+    button.textContent = t("try_again");
+    button.focus();
+  }
 }
 
 const closeButton = () =>
@@ -330,13 +368,13 @@ const problemBox = (text) =>
  * Cancels an order with a reason. Used by "Cancel order" and "Could not deliver".
  * The dialog stays open while saving. Without a connection the chosen reason is kept, so that the person can try again.
  */
-function cancelWithReason(order, { title, reasons = CANCEL_REASONS, onDone }) {
+function cancelWithReason(order, { title, reasons = CANCEL_REASONS, selected = "", onDone }) {
   const dialog = openDialog(`
     <form novalidate>
       <div class="flex items-start justify-between gap-3"><h2 id="{title-id}" class="text-xl font-bold">${title}</h2>${closeButton()}</div>
       <fieldset id="reasons" class="mt-3" aria-describedby="reason-error">
         <legend class="mb-3 text-muted">${t("cancel_text", { number: order.number })}</legend>
-        <div class="grid gap-2">${reasons.map((reason) => `<label class="choice"><input type="radio" name="reason" value="${reason}">${t(`reason_${reason}`)}</label>`).join("")}</div>
+        <div class="grid gap-2">${reasons.map((reason) => `<label class="choice"><input type="radio" name="reason" value="${reason}" ${reason === selected ? "checked" : ""}>${t(`reason_${reason}`)}</label>`).join("")}</div>
       </fieldset>
       <p id="reason-error" class="error" hidden>${t("choose_reason")}</p>
       <div id="reason-problem" class="mt-3" role="alert"></div>
@@ -350,34 +388,24 @@ function cancelWithReason(order, { title, reasons = CANCEL_REASONS, onDone }) {
   const problem = dialog.querySelector("#reason-problem");
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (form.getAttribute("aria-busy")) return;
+    if (dialog.hasAttribute("data-saving")) return;
     const reason = form.elements.reason.value;
     dialog.querySelector("#reason-error").hidden = Boolean(reason);
     if (!reason) return dialog.querySelector("[name=reason]").focus();
     problem.innerHTML = "";
-    form.setAttribute("aria-busy", "true");
-    dialog.querySelector("#reasons").disabled = true;
-    button.innerHTML = `${spinner()}${t("saving")}`;
+    setSaving(dialog, true, button);
     try {
       await saveOrder(order, (changed) => {
         changed.status = "cancelled";
         changed.cancelReason = reason;
         addEvent(changed, "cancelled", { reason });
       });
+      setSaving(dialog, false, button);
       dialog.close();
       toast(t("cancelled_toast", { number: order.number }));
       onDone();
     } catch (failure) {
-      form.removeAttribute("aria-busy");
-      dialog.querySelector("#reasons").disabled = false;
-      button.textContent = t("try_again");
-      if (failure === "conflict") {
-        problem.innerHTML = conflictMessage();
-        problem.querySelector("[data-reload]").addEventListener("click", () => reloadAfterConflict(order));
-        button.hidden = true;
-      } else {
-        problem.innerHTML = problemBox(t("save_failed_kept"));
-      }
+      showSaveProblem(dialog, problem, failure, button, order);
     }
   });
 }
@@ -415,37 +443,27 @@ function openPaymentSheet(order, onDone) {
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const method = form.elements.method.value;
-    if (!method || form.getAttribute("aria-busy")) return;
+    if (!method || dialog.hasAttribute("data-saving")) return;
     problem.innerHTML = "";
-    form.setAttribute("aria-busy", "true");
-    dialog.querySelector("#methods").disabled = true;
-    confirm.disabled = true;
-    confirm.innerHTML = `${spinner()}${t("saving")}`;
+    setSaving(dialog, true, confirm);
     try {
       await saveOrder(order, (changed) => {
         changed.status = "delivered";
         changed.payment = { method, amount: amounts[method], by: person().name, at: new Date().toISOString() };
         addEvent(changed, "delivered", { method, amount: amounts[method] });
       });
+      setSaving(dialog, false, confirm);
       dialog.close();
       toast(t("delivered_toast", { number: order.number, method: methodName(method), amount: money(amounts[method]) }));
       onDone();
-    } catch (reason) {
-      form.removeAttribute("aria-busy");
-      dialog.querySelector("#methods").disabled = false;
-      if (reason === "conflict") {
-        problem.innerHTML = conflictMessage();
-        problem.querySelector("[data-reload]").addEventListener("click", () => reloadAfterConflict(order));
-        confirm.hidden = true;
-        return;
-      }
-      problem.innerHTML = problemBox(t("save_failed_kept"));
-      confirm.disabled = false;
-      confirm.textContent = t("try_again");
+    } catch (failure) {
+      showSaveProblem(dialog, problem, failure, confirm, order);
     }
   });
 
+  // "Could not deliver" is disabled while the payment is saving, so that an order is never both delivered and cancelled.
   dialog.querySelector("#not-delivered").addEventListener("click", () => {
+    if (dialog.hasAttribute("data-saving")) return;
     dialog.close();
     cancelWithReason(order, { title: t("could_not_deliver"), reasons: ["not_home", "refused", "customer_asked", "other"], onDone });
   });
@@ -459,7 +477,7 @@ document.addEventListener("click", (event) => {
     // A click on the dimmed area around a dialog closes it.
     const box = target.getBoundingClientRect();
     const outside = event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom;
-    if (outside) target.close();
+    if (outside && !target.hasAttribute("data-saving")) target.close();
     return;
   }
   const trigger = target.closest("a, button");
@@ -469,7 +487,7 @@ document.addEventListener("click", (event) => {
     trigger.closest("[popover]")?.hidePopover();
     toast(t("not_in_mockup"));
   } else if (trigger.matches("[data-close]")) {
-    trigger.closest("dialog").close();
+    if (!trigger.closest("dialog").hasAttribute("data-saving")) trigger.closest("dialog").close();
   } else if (trigger.matches("[data-reset]")) {
     localStorage.removeItem(ORDERS_KEY);
     sessionStorage.clear();

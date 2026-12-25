@@ -98,6 +98,8 @@ const TEXTS = {
     save_quantities: "Save quantities",
     save_first: "Save or undo the quantity changes first",
     confirm_quantities_title: "Save the new quantities?",
+    nothing_left_title: "Nothing is left in the order",
+    nothing_left_text: "Every product is missing, so there is nothing to deliver. Cancel the order instead.",
     confirm_quantities_text: "The customer pays the new total. The delivery fee stays the same. Quantities can't be raised again.",
     old_total: "Old total",
     new_total: "New total",
@@ -159,7 +161,6 @@ const TEXTS = {
     change_missing: "{name} missing",
     change_reduced: "{name} {from} → {to}",
 
-    save_failed: "Could not save. Check the connection and try again.",
     save_failed_kept: "Could not save. Check the connection and try again. Your choice is kept.",
     changed_by: "This order was changed by {name}. Reload to continue.",
 
@@ -233,12 +234,12 @@ const TEXTS = {
     status_packed: "Packad",
     status_out_for_delivery: "Ute för leverans",
     status_delivered: "Levererad",
-    status_cancelled: "Avbeställd",
+    status_cancelled: "Avbokad",
     tab_placed: "Nya",
     tab_packed: "Packade",
     tab_out_for_delivery: "Ute för leverans",
     tab_delivered: "Levererade",
-    tab_cancelled: "Avbeställda",
+    tab_cancelled: "Avbokade",
     tabs_label: "Beställningar efter status",
 
     search_label: "Sök beställningar",
@@ -260,7 +261,7 @@ const TEXTS = {
     empty_packed: "Inga packade beställningar",
     empty_out_for_delivery: "Inga beställningar ute för leverans",
     empty_delivered: "Inga levererade beställningar",
-    empty_cancelled: "Inga avbeställda beställningar",
+    empty_cancelled: "Inga avbokade beställningar",
     empty_hint: "Nya beställningar dyker upp här av sig själva. Listan uppdateras var 30:e sekund.",
     no_results: "Inga träffar för ”{query}”",
     found_in: "Det finns träffar under andra flikar:",
@@ -277,11 +278,11 @@ const TEXTS = {
     send_out: "Skicka ut",
     deliver_and_pay: "Leverera och ta betalt",
     print_slip: "Skriv ut plocklista",
-    cancel_order: "Avbeställ",
+    cancel_order: "Avboka beställningen",
     packed_toast: "{number} är packad",
     sent_toast: "{number} är ute för leverans",
-    cancelled_toast: "{number} är avbeställd",
-    cancelled_because: "Avbeställd: {reason}",
+    cancelled_toast: "Beställning {number} är avbokad",
+    cancelled_because: "Avbokad: {reason}",
     packing_list: "Plocklista",
     picked_count: "{picked} av {total} plockade",
     packing_hint_edit: "Bocka av varje vara när du packar den. Bockarna är bara en hjälp och sparas inte. Om något saknas sänker du antalet; noll betyder att varan saknas.",
@@ -297,6 +298,8 @@ const TEXTS = {
     save_quantities: "Spara antal",
     save_first: "Spara eller ångra ändringarna av antal först",
     confirm_quantities_title: "Spara de nya antalen?",
+    nothing_left_title: "Det finns inget kvar i beställningen",
+    nothing_left_text: "Alla varor saknas, så det finns inget att leverera. Avboka beställningen i stället.",
     confirm_quantities_text: "Kunden betalar den nya summan. Leveransavgiften är densamma. Antalen kan inte höjas igen.",
     old_total: "Tidigare summa",
     new_total: "Ny summa",
@@ -334,7 +337,7 @@ const TEXTS = {
     reason_refused: "Kunden tackade nej",
     reason_out_of_stock: "Slut i lager",
     reason_other: "Annat skäl",
-    cancel_text: "Varför avbeställs {number}?",
+    cancel_text: "Varför avbokas {number}?",
     choose_reason: "Välj ett skäl",
 
     correct_payment: "Rätta betalningen",
@@ -351,14 +354,13 @@ const TEXTS = {
     event_packed: "markerade den som packad",
     event_sent: "skickade ut den",
     event_delivered: "levererade den. Betalt med {method}: {amount}",
-    event_cancelled: "avbeställde den: {reason}",
+    event_cancelled: "avbokade den: {reason}",
     event_quantities: "ändrade antal: {changes}",
     event_corrected: "rättade betalningen från {from} till {to}: ”{comment}”",
     event_changed: "ändrade beställningen",
     change_missing: "{name} saknas",
     change_reduced: "{name} {from} → {to}",
 
-    save_failed: "Det gick inte att spara. Kontrollera anslutningen och försök igen.",
     save_failed_kept: "Det gick inte att spara. Kontrollera anslutningen och försök igen. Ditt val finns kvar.",
     changed_by: "Den här beställningen har ändrats av {name}. Ladda om för att fortsätta.",
 
@@ -411,6 +413,8 @@ function t(key, values = {}) {
   }
   return text.replace(/\{(\w+)\}/g, (_, name) => values[name] ?? "");
 }
+/* Without soft hyphens, for the browser tab title. */
+const plainText = (text) => text.replaceAll("\u00ad", "");
 const plural = (key, count) => t(`${key}_${count === 1 ? "one" : "other"}`, { count });
 
 /* ---------- Numbers, money, times and postcodes in the chosen language ---------- */

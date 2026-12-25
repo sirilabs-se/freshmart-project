@@ -15,7 +15,7 @@ themeStyle.textContent += `
   @starting-style { .sheet[open] { transform: translateY(100%); } }
   .sheet::backdrop { background: color-mix(in srgb, var(--color-brand-900) 45%, transparent); }
 
-  /* Menus that open from a button: account, mockup and "More". */
+  /* Menus that open from a button: the account menu and the mockup panel. */
   .menu { @apply m-0 rounded-card border border-line bg-white p-2 text-ink shadow-float; inset: auto; }
   .menu-link { @apply flex min-h-11 w-full items-center gap-3 rounded-control px-3 text-left font-medium transition-colors hover:bg-tile; }
 }

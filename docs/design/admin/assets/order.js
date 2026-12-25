@@ -48,7 +48,7 @@ function packingLine(item) {
 
 function saveBar() {
   const count = changes().length;
-  if (!count) return "";
+  if (!count || !canEdit()) return "";
   return `
     <div id="save-bar" class="sticky bottom-20 z-10 mt-2 flex flex-wrap items-center justify-between gap-3 rounded-control bg-white p-3 shadow-float ring-1 ring-line md:bottom-4">
       <p class="font-semibold">${plural("unsaved_changes", count)}</p>
@@ -162,14 +162,14 @@ function render() {
         ${actions()}
       </div>
       ${order.status === "cancelled" ? `<p class="mt-4 flex items-center gap-2 rounded-control border border-line bg-white p-4">${icon("close", "size-5 shrink-0 text-muted")}<span>${t("cancelled_because", { reason: t(`reason_${order.cancelReason}`) })}</span></p>` : ""}
-      <div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div class="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
         ${packingCard()}
         <div class="grid content-start gap-6">${customerCard()}${totalsCard()}${historyCard()}</div>
       </div>
     </div>`;
   // Nothing can be changed until the person reloads after someone else's change.
   document.getElementById("content").inert = problem === "conflict";
-  document.title = `${t("order_title", { number: order.number })} | ${STORE.name} ${t("admin")}`;
+  document.title = plainText(`${t("order_title", { number: order.number })} | ${STORE.name} ${t("admin")}`);
   // Keep the focus where it was. If that button is gone, for example "Cancel order" after cancelling, the heading gets it.
   const same = focusWasInMain && focused.id && document.getElementById(focused.id);
   if (same && !same.disabled && same.checkVisibility()) same.focus();
@@ -189,10 +189,22 @@ async function save(change, success) {
   }
   busy = false;
   render();
-  if (problem) main.querySelector("[role=alert]")?.scrollIntoView({ block: "center" });
+  if (problem) {
+    // The focus goes to the button that helps: "Reload" after someone else's change, otherwise "Close" on the message.
+    const alert = main.querySelector("[role=alert]");
+    alert.scrollIntoView({ block: "center" });
+    alert.querySelector("button").focus();
+  }
 }
 
 async function saveQuantities() {
+  if (!canEdit() || !changes().length) return;
+  // With nothing left, the order is cancelled instead.
+  if (order.items.every((item) => quantity(item) === 0)) {
+    const cancel = await askToConfirm({ title: t("nothing_left_title"), html: `<p>${t("nothing_left_text")}</p>`, action: t("cancel_order"), cancel: t("keep_editing"), danger: true });
+    if (cancel) cancelOrder("out_of_stock");
+    return;
+  }
   const before = orderTotals(order).total;
   const after = orderTotals(order, draft).total;
   const list = changes().map((item) => `<li>${escapeHtml(product(item.id).name)}: ${quantity(item) === 0 ? t("missing").toLowerCase() : `${item.quantity} → ${quantity(item)}`}</li>`).join("");
@@ -237,27 +249,52 @@ function correctPayment() {
       <p id="comment-hint" class="mb-1.5 text-sm text-muted">${t("comment_hint")}</p>
       <textarea id="comment" rows="3" maxlength="500" required aria-describedby="comment-hint comment-error" class="field py-2.5"></textarea>
       <p id="comment-error" class="error" hidden>${t("comment_required")}</p>
+      <div id="correct-problem" class="mt-3" role="alert"></div>
       <div class="mt-6 flex flex-wrap justify-end gap-3">
         <button type="button" data-close class="btn btn-secondary">${t("go_back")}</button>
-        <button class="btn btn-primary">${t("save_correction")}</button>
+        <button id="save-correction" class="btn btn-primary">${t("save_correction")}</button>
       </div>
     </form>`);
   const form = dialog.querySelector("form");
   const comment = form.elements.comment;
+  const button = dialog.querySelector("#save-correction");
+  const problemArea = dialog.querySelector("#correct-problem");
+  // The dialog stays open while saving. If saving fails, the error is shown here and the method and comment are kept.
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (dialog.hasAttribute("data-saving")) return;
     const text = comment.value.trim();
-    const error = dialog.querySelector("#comment-error");
-    error.hidden = Boolean(text);
+    dialog.querySelector("#comment-error").hidden = Boolean(text);
     if (text) comment.removeAttribute("aria-invalid");
     else comment.setAttribute("aria-invalid", "true");
     if (!text) return comment.focus();
     const method = form.elements.method.value;
-    dialog.close();
-    await save((changed) => {
-      changed.payment = { ...changed.payment, method, amount: amounts[method] };
-      addEvent(changed, "corrected", { from: current, to: method, comment: text });
-    }, t("payment_corrected"));
+    problemArea.innerHTML = "";
+    setSaving(dialog, true, button);
+    try {
+      await saveOrder(order, (changed) => {
+        changed.payment = { ...changed.payment, method, amount: amounts[method] };
+        addEvent(changed, "corrected", { from: current, to: method, comment: text });
+      });
+      setSaving(dialog, false, button);
+      dialog.close();
+      toast(t("payment_corrected"));
+      render();
+    } catch (failure) {
+      showSaveProblem(dialog, problemArea, failure, button, order);
+    }
+  });
+}
+
+/* Unsaved quantity changes are dropped when the order is cancelled. */
+function cancelOrder(selected = "") {
+  cancelWithReason(order, {
+    title: t("cancel_order"),
+    selected,
+    onDone: () => {
+      draft = {};
+      render();
+    },
   });
 }
 
@@ -292,7 +329,7 @@ main.addEventListener("click", async (event) => {
       addEvent(changed, next.event);
     }, t(next.toast, { number: order.number }));
   } else if (button.id === "cancel") {
-    cancelWithReason(order, { title: t("cancel_order"), onDone: render });
+    cancelOrder();
   } else if (button.id === "correct-payment") {
     correctPayment();
   } else if (button.id === "dismiss") {

@@ -10,7 +10,7 @@ let tab = TABS.includes(pageParams.get("tab")) ? pageParams.get("tab") : session
 let query = "";
 let waiting = []; // New orders that are not shown yet.
 
-document.title = `${t("nav_orders")} | ${STORE.name} ${t("admin")}`;
+document.title = plainText(`${t("nav_orders")} | ${STORE.name} ${t("admin")}`);
 
 const normalise = (text) => text.toLowerCase().replace(/[\s-]/g, "");
 const matches = (order) => {

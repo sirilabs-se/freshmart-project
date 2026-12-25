@@ -34,7 +34,7 @@ function renderSlip() {
       </div>
     </header>
 
-    <section class="mt-4 grid grid-cols-2 gap-6 break-inside-avoid">
+    <section class="mt-4 grid gap-4 break-inside-avoid sm:grid-cols-2 sm:gap-6 print:grid-cols-2 print:gap-6">
       <div>
         <h2 class="text-[9pt] font-bold uppercase">${t("customer")}</h2>
         <p class="mt-1 text-[12pt] font-bold wrap-anywhere">${escapeHtml(order.name)}</p>
@@ -53,9 +53,9 @@ function renderSlip() {
       <thead>
         <tr class="border-b-2 border-ink text-left text-[9pt] uppercase">
           <th scope="col" class="w-10 py-1.5"><span class="sr-only">${t("col_packed")}</span></th>
-          <th scope="col" class="w-16 py-1.5">${t("col_quantity")}</th>
+          <th scope="col" class="w-12 py-1.5 sm:w-16 print:w-16">${t("col_quantity")}</th>
           <th scope="col" class="py-1.5">${t("col_product")}</th>
-          <th scope="col" class="w-24 py-1.5">${t("col_size")}</th>
+          <th scope="col" class="w-20 py-1.5 sm:w-24 print:w-24">${t("col_size")}</th>
         </tr>
       </thead>
       <tbody>

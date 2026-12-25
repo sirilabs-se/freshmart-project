@@ -1,6 +1,6 @@
 /* Deliveries, made for a phone in one hand: the orders that are out, grouped by postcode. */
 const main = document.getElementById("main");
-document.title = `${t("nav_deliveries")} | ${STORE.name} ${t("admin")}`;
+document.title = plainText(`${t("nav_deliveries")} | ${STORE.name} ${t("admin")}`);
 
 // Only the address goes to Google Maps: never the name, phone or door code.
 const mapLink = (order) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${order.street}, ${order.postcode.slice(0, 3)} ${order.postcode.slice(3)} ${order.city}`)}`;
@@ -10,7 +10,7 @@ function card(order) {
   return `
     <li class="card p-4">
       <div class="flex items-baseline justify-between gap-3">
-        <a href="order.html?number=${order.number}" class="link">${order.number}</a>
+        <a href="order.html?number=${order.number}" class="link inline-flex min-h-11 items-center">${order.number}</a>
         <span class="text-lg font-bold tabular-nums">${money(total)}</span>
       </div>
       <p class="mt-2 text-lg font-semibold wrap-anywhere">${escapeHtml(order.name)}</p>
