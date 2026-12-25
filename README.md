@@ -20,12 +20,18 @@ npm run dev
 
 Then open the sample stores at http://freshmart.localhost:5173 and http://akes-livs.localhost:5173. The hostname decides the store: a store is at `http://<slug>.localhost:5173`, platform admin at `http://admin.localhost:5173`, and `localhost` itself shows only "page not found". Browsers send every `*.localhost` address to your own machine. The components are at `/dev/components` on any of these.
 
-Each sample store has one customer who can sign in at `/login`. The email is the same and the password differs, because accounts belong to one store:
+Each sample store has a customer, an owner and a staff member who can sign in at `/login`. The emails are the same and the passwords differ, because accounts belong to one store:
 
 | Store | Email | Password |
 | --- | --- | --- |
 | FreshMart | `customer@example.com` | `FreshMart-1!` |
+| FreshMart | `owner@example.com` | `FreshOwner-1!` |
+| FreshMart | `staff@example.com` | `FreshStaff-1!` |
 | Åkes Livs | `customer@example.com` | `AkesLivs-2?` |
+| Åkes Livs | `owner@example.com` | `AkesOwner-2?` |
+| Åkes Livs | `staff@example.com` | `AkesStaff-2?` |
+
+The owner and staff member use the store admin at `/admin`.
 
 To try registration:
 

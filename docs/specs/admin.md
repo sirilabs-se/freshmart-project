@@ -1,6 +1,6 @@
 # Admin pages
 
-There are no designs for these. Reuse the shop's tokens and components (`btn`, `field`, `card`, `choice`, `modal`), with a plain layout: menu on the left, content on the right. On phones the menu becomes a bar at the bottom.
+Orders, Order, Deliveries and the packing slip are designed in [design/admin](../design/admin/); the other pages have no designs yet. Reuse the shop's tokens and components (`btn`, `field`, `card`, `choice`, `modal`), with a plain layout: menu on the left, content on the right. On phones the menu becomes a bar at the bottom.
 
 The admin always uses the default green theme, not the store's colours. Interface language: Swedish or English, chosen per person.
 
@@ -78,3 +78,7 @@ On a delivered order, "Correct payment" changes the method, with a required comm
 ## States every page needs
 
 Loading, empty, error, no permission, and saved. Actions that cannot be undone ask first.
+
+- "Mark as packed" and "Send out" save without asking, because staff use them all the time and the order can still be cancelled.
+- If every quantity is zero, nothing is saved and the page offers "Cancel order" instead.
+- A dialog stays open while it saves, and keeps what was typed if saving fails.

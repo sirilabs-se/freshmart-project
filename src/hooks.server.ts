@@ -25,6 +25,7 @@ import {
 	type Locale
 } from '#lib/paraglide/runtime.js';
 import { paraglideMiddleware } from '#lib/paraglide/server.js';
+import { adminResponse } from '#lib/server/admin-access.ts';
 import { findSession } from '#lib/server/modules/accounts/index.ts';
 import { withTenant } from '#lib/server/db/index.ts';
 import { clearSessionCookie, sessionToken, setSessionCookie } from '#lib/server/session-cookie.ts';
@@ -149,6 +150,18 @@ const handlePrivate: Handle = async ({ event, resolve }) => {
 	return response;
 };
 
+/** `/admin` is for this store's staff and owners, and no cache or search engine keeps it. */
+const handleAdmin: Handle = async ({ event, resolve }) => {
+	if (!under(event.route.id, '/admin')) return resolve(event);
+	const response = await adminResponse(event, resolve, (request) => {
+		const locale = storeLocales.get(event.request);
+		if (locale) storeLocales.set(request, locale);
+	});
+	response.headers.set('cache-control', 'no-store');
+	response.headers.set('x-robots-tag', 'noindex');
+	return response;
+};
+
 const handleParaglide: Handle = async ({ event, resolve }) => {
 	const response = await paraglideMiddleware(event.request, ({ request, locale }) => {
 		return resolve(
@@ -172,6 +185,7 @@ export const handle = sequence(
 	handleSession,
 	handlePrivate,
 	handleOrderPage,
+	handleAdmin,
 	handleParaglide
 );
 

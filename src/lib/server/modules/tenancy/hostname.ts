@@ -1,11 +1,11 @@
 // What a hostname points to. Pure, so it is unit tested without a database.
 
-/** Lower case, without a dot at the end: `Shop.Example.se.` is `shop.example.se`. */
 /** The name that links to a store use: its own domain, or else its name under the platform's. */
 export function mainHostname(primary: string | null, slug: string, platformDomain: string) {
 	return primary ?? `${slug}.${normalizeHostname(platformDomain)}`;
 }
 
+/** Lower case, without a dot at the end: `Shop.Example.se.` is `shop.example.se`. */
 export function normalizeHostname(hostname: string): string {
 	return hostname.toLowerCase().replace(/\.$/, '');
 }

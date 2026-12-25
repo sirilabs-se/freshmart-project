@@ -56,7 +56,7 @@ erDiagram
 
 Task 1.1 makes `tenants` and `tenant_domains`; `vat_rates` comes in 2.1, `rate_limits` in 3.2, and `platform_admins` and `platform_sessions` in 7.1.
 
-The app role may only read `tenants`, `tenant_domains` and `vat_rates`, may read and write `rate_limits`, and has no access to the two admin tables. Anything private about a store goes in `tenant_settings`.
+The app role may only read `tenants`, `tenant_domains` and `vat_rates`, may read and write `rate_limits` and `job_runs`, and has no access to the two admin tables. Anything private about a store goes in `tenant_settings`.
 
 ### Store
 

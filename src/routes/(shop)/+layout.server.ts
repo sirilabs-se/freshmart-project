@@ -40,7 +40,7 @@ export const load: LayoutServerLoad = async (event) => {
 
 	return {
 		templateName: settings?.template ?? 'classic',
-		account,
+		account: account && { ...account, admin: locals.account?.role !== 'customer' },
 		cart: await currentCart(event),
 		cartNote: cartNoteOf(takeCartNote(cookies, url)),
 		shop: {

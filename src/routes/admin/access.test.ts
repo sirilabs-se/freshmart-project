@@ -1,0 +1,64 @@
+// Every admin load function and form action asks for the role itself: handle is not the only
+// check. The routes are found from the files, so that a new one cannot be forgotten.
+import { describe, expect, it } from 'vitest';
+import type { RequestEvent } from '@sveltejs/kit';
+import { requireOwner, requireStaff } from '#lib/server/require-account.ts';
+
+type Handler = (event: RequestEvent) => unknown;
+type Module = Record<string, Handler | Record<string, Handler> | string>;
+
+const views = Object.keys(import.meta.glob('./**/+page.svelte'));
+const servers = import.meta.glob<Module>(['./**/+{page,layout}.server.ts', './**/+server.ts']);
+
+const as = (role: 'customer' | 'staff' | 'owner') =>
+	({
+		locals: { account: { id: 'a', role }, store: { id: 's', name: 'Store' } },
+		url: new URL('http://store.localhost/admin'),
+		request: new Request('http://store.localhost/admin')
+	}) as unknown as RequestEvent;
+
+const refused = expect.objectContaining({ status: 403 }) as unknown;
+
+/** What the function throws, also when it is async. */
+async function thrownBy(run: () => unknown): Promise<unknown> {
+	try {
+		await run();
+	} catch (thrown) {
+		return thrown;
+	}
+}
+
+describe('admin routes', () => {
+	it('every page has a server file', () => {
+		expect(views.length).toBeGreaterThan(0);
+		for (const view of views)
+			expect(servers).toHaveProperty([view.replace('.svelte', '.server.ts')]);
+	});
+
+	// The layout is left out: it shows a customer "No access".
+	const guarded = Object.entries(servers).filter(([file]) => !file.endsWith('+layout.server.ts'));
+
+	it.each(guarded)('%s refuses a customer', async (_file, load) => {
+		const module = await load();
+		const handlers: [string, Handler][] = Object.entries(module).flatMap(([name, value]) => {
+			if (name === 'actions') return Object.entries(value as Record<string, Handler>);
+			return typeof value === 'function' ? [[name, value]] : [];
+		});
+		expect(handlers.length).toBeGreaterThan(0);
+		for (const [name, handler] of handlers)
+			expect(await thrownBy(() => handler(as('customer'))), name).toEqual(refused);
+	});
+});
+
+describe('requireStaff and requireOwner', () => {
+	it('lets staff and owners into what staff may do', () => {
+		expect(requireStaff(as('staff')).role).toBe('staff');
+		expect(requireStaff(as('owner')).role).toBe('owner');
+	});
+
+	it('keeps staff out of what only owners may do', async () => {
+		expect(requireOwner(as('owner')).role).toBe('owner');
+		expect(await thrownBy(() => requireOwner(as('staff')))).toEqual(refused);
+		expect(await thrownBy(() => requireOwner(as('customer')))).toEqual(refused);
+	});
+});

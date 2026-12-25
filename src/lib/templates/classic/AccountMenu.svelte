@@ -52,6 +52,16 @@
 					</a>
 				</li>
 			{/each}
+			{#if account.admin}
+				<li>
+					<a
+						href={resolve('/admin')}
+						class="flex min-h-11 items-center rounded-control px-3 transition-colors hover:bg-brand-50"
+					>
+						{m.admin_link()}
+					</a>
+				</li>
+			{/if}
 		</ul>
 		<form method="POST" action={resolve('/(shop)/logout')}>
 			<button

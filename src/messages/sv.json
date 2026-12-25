@@ -514,5 +514,17 @@
 	"email_cancelled_total": "Summa: {amount}. Du har inget att betala.",
 	"email_unused_subject": "{store}: ditt konto raderas om 30 dagar",
 	"email_unused_text": "Du har inte använt ditt konto hos {store} på länge, så det raderas om 30 dagar.",
-	"email_unused_keep": "Logga in före dess om du vill behålla det."
+	"email_unused_keep": "Logga in före dess om du vill behålla det.",
+	"admin": "Butiksadmin",
+	"admin_link": "Admin",
+	"admin_menu": "Meny",
+	"admin_account": "Konto: {name}",
+	"admin_nav_orders": "Beställ­ningar",
+	"admin_nav_deliveries": "Leve­ranser",
+	"admin_not_ready": "Den här sidan är inte klar än.",
+	"role_owner": "Ägare",
+	"role_staff": "Personal",
+	"to_the_shop": "Till butiken",
+	"denied_title": "Ingen åtkomst",
+	"denied_text": "Det här kontot kan inte öppna admin. Be butikens ägare att bjuda in dig."
 }
