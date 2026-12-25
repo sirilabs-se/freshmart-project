@@ -217,6 +217,30 @@ describe('db:sample', () => {
 		}
 	});
 
+	it.each([
+		['2026-06-01', 6],
+		['2028-03-01', 12]
+	])('gives a sample order placed on %s the VAT of that day', async (date, food) => {
+		await platform.query(
+			'delete from orders where tenant_id in (select id from tenants where slug = any($1))',
+			[slugs]
+		);
+		await addSampleStores(platformUrl, Temporal.Instant.from(`${date}T10:00:00Z`));
+		const { rows } = await platform.query<Row>(
+			`select distinct i.vat_class, i.vat_percent from order_items i
+			join orders o on o.id = i.order_id join tenants t on t.id = o.tenant_id
+			where t.slug = any($1) and i.vat_class = 'food'`,
+			[slugs]
+		);
+		expect(rows).toEqual([{ vat_class: 'food', vat_percent: food }]);
+		const lines = await platform.query<{ vat_lines: { percent: number }[] }>(
+			`select o.vat_lines from orders o join tenants t on t.id = o.tenant_id
+			where t.slug = any($1)`,
+			[slugs]
+		);
+		expect(lines.rows.flatMap((row) => row.vat_lines.map((line) => line.percent))).toContain(food);
+	});
+
 	it('leaves another store alone', async () => {
 		const before = await rowsOfStore(other.tenantId);
 		await addSampleStores(platformUrl);

@@ -12,8 +12,8 @@
 	import CancelNotice from './CancelNotice.svelte';
 	import CancelOrder from './CancelOrder.svelte';
 	import OrderAgain from './OrderAgain.svelte';
-	import { statusText } from './order-status.ts';
 	import Picture from './Picture.svelte';
+	import StatusBadge from './StatusBadge.svelte';
 	import StoreContact from './StoreContact.svelte';
 
 	type Props = { shop: Shop; view: OrderListView; cancelled: CancelResult | null };
@@ -105,9 +105,7 @@
 								{m.order_placed_at({ time: formatDateTime(order.placedAt, getLocale()) })}
 							</p>
 						</div>
-						<p class="rounded-full bg-brand-100 px-3 py-1 text-sm font-semibold text-brand-800">
-							{statusText(order.status)}
-						</p>
+						<StatusBadge status={order.status} />
 					</div>
 					<ul class="mt-4 flex flex-wrap gap-2" aria-label={m.order_products()}>
 						{#each order.products as product (product.productId)}

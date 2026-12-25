@@ -102,7 +102,6 @@ export type CartOutcome =
 	| 'code-too-many'
 	| 'no-cart';
 
-/** What a change of the cart answers. */
 /** What became of "Order again". */
 export type Again = {
 	/** How many items were added. */
@@ -138,6 +137,7 @@ export type OrderListView = {
 	}[];
 };
 
+/** What a change of the cart answers. */
 export type CartAnswer = {
 	again?: Again | null;
 	outcome?: CartOutcome;

@@ -16,7 +16,7 @@ it comes from the order's own copies. -->
 	import CancelNotice from './CancelNotice.svelte';
 	import CancelOrder from './CancelOrder.svelte';
 	import OrderAgain from './OrderAgain.svelte';
-	import { statusText } from './order-status.ts';
+	import StatusBadge from './StatusBadge.svelte';
 	import StoreContact from './StoreContact.svelte';
 
 	type Props = {
@@ -149,9 +149,7 @@ it comes from the order's own copies. -->
 		<h1 class="text-3xl font-bold tracking-tight wrap-anywhere sm:text-4xl">
 			{m.order_title({ number: order.number })}
 		</h1>
-		<p class="rounded-full bg-brand-100 px-3 py-1 text-sm font-semibold text-brand-800">
-			{statusText(order.status)}
-		</p>
+		<StatusBadge status={order.status} />
 		<p class="w-full text-muted">
 			{m.order_placed_at({ time: formatDateTime(order.placedAt, getLocale()) })}
 		</p>
