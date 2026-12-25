@@ -50,6 +50,8 @@ works without JavaScript; with it the postcode is checked as it is typed. -->
 	let values = $state({ ...(form?.values ?? page.initial) });
 	// What the page's own check found before anything was sent.
 	let checked = $state<Problems | null>(null);
+	// The order or the removal got no answer: it may or may not have been made.
+	let lost = $state<'order' | 'remove' | null>(null);
 	let interactive = $state(false);
 	onMount(() => (interactive = true));
 
@@ -141,6 +143,8 @@ works without JavaScript; with it the postcode is checked as it is typed. -->
 			: undefined
 	);
 
+	const has = (slug: 'terms' | 'privacy') => shop.pages.includes(slug);
+
 	const emptyName = $derived(problems.name === 'empty' ? m.checkout_name_empty() : undefined);
 
 	const focusProblem = () =>
@@ -194,7 +198,7 @@ works without JavaScript; with it the postcode is checked as it is typed. -->
 	</nav>
 	<h1 class="text-3xl font-bold tracking-tight sm:text-4xl">{m.checkout_title()}</h1>
 
-	{#if !shown.lines.length && !form}
+	{#if !shown.lines.length && !form && !lost}
 		<div class="card mt-6"><EmptyCart {shop} /></div>
 	{:else}
 		<div class="mt-6 grid items-start gap-5 lg:grid-cols-[1fr_24rem] lg:gap-8">
@@ -206,6 +210,7 @@ works without JavaScript; with it the postcode is checked as it is typed. -->
 				class="min-w-0 space-y-5"
 				{@attach enhance(({ formData, action, cancel }) => {
 					checked = null;
+					lost = null;
 					if (action.search === '?/order') {
 						const found = orderProblems(values);
 						if (Object.keys(found).length) {
@@ -216,8 +221,12 @@ works without JavaScript; with it the postcode is checked as it is typed. -->
 						}
 					}
 					formData.set('seen', seen);
-					return async ({ update }) => {
-						await update({ reset: false });
+					return async ({ result, update }) => {
+						// No answer, or a failing server: an update would replace the page and what
+						// is typed. The key stays, so pressing again cannot order twice.
+						if (result.type === 'error') {
+							lost = action.search === '?/remove' ? 'remove' : 'order';
+						} else await update({ reset: false });
 						await tick();
 						focusProblem();
 					};
@@ -227,6 +236,17 @@ works without JavaScript; with it the postcode is checked as it is typed. -->
 				<button type="submit" hidden tabindex="-1">{m.checkout_order()}</button>
 				<input type="hidden" name="key" value={form?.key ?? page.key} />
 				<input type="hidden" name="seen" value={seen} />
+
+				{#if lost}
+					<div
+						role="alert"
+						tabindex="-1"
+						data-problem
+						class="rounded-control border border-danger p-4 font-medium text-danger"
+					>
+						{lost === 'order' ? m.checkout_no_answer() : m.checkout_no_answer_remove()}
+					</div>
+				{/if}
 
 				{#if unavailable.length}
 					<div role="alert" tabindex="-1" data-problem class="card border-danger p-4 text-danger">
@@ -441,23 +461,29 @@ works without JavaScript; with it the postcode is checked as it is typed. -->
 					type="submit"
 					form="checkout-form"
 					class="mt-5 w-full"
-					disabled={outside || unavailable.length > 0 || !shown.lines.length}
+					disabled={!lost && (outside || unavailable.length > 0 || !shown.lines.length)}
 				>
 					{m.checkout_order()}
 				</Button>
 				<p class="mt-3 text-center text-sm font-medium">
 					{m.checkout_you_pay({ total: amount(shown.totalOre) })}
 				</p>
-				<p class="mt-2 text-center text-sm text-muted">
-					{m.checkout_accept()}
-					<a href={resolve('/(shop)/[page=contentPage]', { page: 'terms' })} class="link">
-						{m.checkout_terms()}
-					</a>
-					{m.checkout_and()}
-					<a href={resolve('/(shop)/[page=contentPage]', { page: 'privacy' })} class="link">
-						{m.checkout_privacy()}
-					</a>.
-				</p>
+				{#if has('terms') || has('privacy')}
+					<p class="mt-2 text-center text-sm text-muted">
+						{m.checkout_accept()}
+						{#if has('terms')}
+							<a href={resolve('/(shop)/[page=contentPage]', { page: 'terms' })} class="link">
+								{m.checkout_terms()}
+							</a>
+						{/if}
+						{#if has('terms') && has('privacy')}{m.checkout_and()}{/if}
+						{#if has('privacy')}
+							<a href={resolve('/(shop)/[page=contentPage]', { page: 'privacy' })} class="link">
+								{m.checkout_privacy()}
+							</a>
+						{/if}
+					</p>
+				{/if}
 			</section>
 		</div>
 	{/if}

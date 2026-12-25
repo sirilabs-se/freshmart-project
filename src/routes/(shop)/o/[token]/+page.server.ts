@@ -9,5 +9,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 	// The page shows neither the email nor the order's id.
 	// eslint-disable-next-line @typescript-eslint/no-unused-vars
 	const { id, email, ...shown } = order;
-	return { order: shown, placed: url.searchParams.has('placed') };
+	// The thanks are for an order that has not moved on: later the address shows the order.
+	const placed = url.searchParams.has('placed') && order.status === 'placed';
+	return { order: shown, placed };
 };

@@ -424,7 +424,7 @@
 	"order_vat_line": "varav moms {percent} %",
 	"order_reduced": "Vissa varor var slut",
 	"order_was_quantity": "Beställt:",
-	"order_now_quantity": "Levereras:",
+	"order_now_quantity": "Nu:",
 	"order_cancelled_text": "Beställningen har avbrutits. Du har inte betalat något.",
 	"status_processing": "Behandlas",
 	"status_out": "Ute för leverans",
@@ -449,5 +449,7 @@
 	"email_order_cancel": "Kontakta oss om du vill avbryta beställningen eller lämna tillbaka något.",
 	"email_order_returns": "Så fungerar returer: {link}",
 	"email_order_seller": "Säljare",
-	"email_order_org": "Organisationsnummer {number}"
+	"email_order_org": "Organisationsnummer {number}",
+	"checkout_no_answer": "Vi kunde inte nå butiken. Tryck på knappen igen; du får inte två beställningar.",
+	"checkout_no_answer_remove": "Vi kunde inte nå butiken. Tryck på ”Ta bort” igen."
 }

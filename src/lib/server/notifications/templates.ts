@@ -55,7 +55,6 @@ const orderPlaced = z.strictObject({
 	details: line,
 	postcode: z.string(),
 	city: z.string(),
-	note: line,
 	deliveryText: line,
 	seller: z.strictObject({
 		legalName: line,
@@ -113,7 +112,6 @@ function writeOrder(order: z.output<typeof orderPlaced>, store: string, locale: 
 					`${formatPostcode(order.postcode)} ${order.city}`
 				)
 			},
-			...(order.note ? [{ heading: m.order_note({}, { locale }), lines: lines(order.note) }] : []),
 			{
 				heading: m.checkout_delivery({}, { locale }),
 				lines: lines(order.deliveryText)

@@ -68,10 +68,11 @@ Promo errors: nothing typed, unknown code, expired, sign in to use it (with a li
 5. If prices, products, quantities, the discount or the delivery fee changed, stay on the page, list each change with the old and new value and ask the customer to press the order button again. The page never shows a new cart without listing what differs, also after another refusal or a change in the drawer.
 6. The email and phone fields say what they are used for: the confirmation, and calls about the delivery. Mention SMS only when it is on.
 7. The form asks for one "Full name". Pressing the button twice places one order. A product that ran out is named, and is removed on the page itself, so that nothing typed is lost; a promo code that stopped working shows as a changed discount, with the reason under the sums.
-8. The order button says "Order and pay on delivery", because by EU law the button itself must say that ordering means paying. "You pay … when the order arrives" and the links to the terms and the privacy policy are below it.
+8. The order button says "Order and pay on delivery", because by EU law the button itself must say that ordering means paying. "You pay … when the order arrives" and the links to the terms and the privacy policy are below it, each only if the store has that text.
 9. A signed-in customer gets their details and default address filled in and can choose another saved address. A guest sees "Already have an account? Sign in" and comes back to the checkout.
+10. If the order or a removal gets no answer, or the server fails, the page keeps what was typed and the same key and says to press again, which cannot order twice. Without JavaScript the browser shows its own error.
 
-**Confirmation and order.** Show the delivery text instead of a date and time. Show the VAT per rate below the total. After delivery, show "Paid by card" or "Paid by cash". If staff removed products, show the old quantity struck through and "Some products were out of stock". The pages show the order's own copies, without pictures; times are Stockholm time.
+**Confirmation and order.** The thanks of the confirmation show only while the order is `placed`; after that the same address shows the order. Show the delivery text instead of a date and time. Show the VAT per rate below the total. After delivery, show "Paid by card" or "Paid by cash". If staff removed products, show the old quantity struck through and "Some products were out of stock". The pages show the order's own copies, without pictures; times are Stockholm time.
 
 **Order status shown to customers**
 
@@ -114,5 +115,7 @@ The design marks an order that is out as two finished steps; use the table above
 | Out for delivery | Amount to pay | |
 | Cancelled | Yes, with the reason if staff cancelled | |
 | Delivered | Receipt details: amount, method, VAT | |
+
+The email of a placed order does not include the customer's note to the driver: anyone can order with someone else's address, and the note would carry their text and links from the store. The order page shows it.
 
 Messages use the language the customer ordered in.

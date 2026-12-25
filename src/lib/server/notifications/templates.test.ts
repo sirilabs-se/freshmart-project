@@ -67,7 +67,6 @@ describe('the order email', () => {
 		details: null,
 		postcode: '12345',
 		city: 'Stad',
-		note: '<script>x</script>\nSecond line',
 		deliveryText: 'We deliver on weekdays.',
 		seller: {
 			legalName: 'Shop AB',
@@ -94,21 +93,22 @@ describe('the order email', () => {
 			'123 45 Stad',
 			'We deliver on weekdays.',
 			'Shop AB',
-			'hello@shop.example',
-			'Second line'
+			'hello@shop.example'
 		]) {
 			expect(written.text).toContain(text);
 		}
 		expect(written.html).toContain('Apples &lt;i&gt;');
-		expect(written.html).toContain('&lt;script&gt;');
-		expect(written.html).not.toContain('<script>');
+	});
+
+	it("takes no note: a customer's own text is never sent from the store", () => {
+		const note = 'See https://elsewhere.example';
+		expect(() => render('order-placed', { ...order, note }, 'en', store)).toThrow();
 	});
 
 	it('leaves out what is empty', () => {
-		const bare = { ...order, returnsLink: null, discountOre: 0, note: null, deliveryText: null };
+		const bare = { ...order, returnsLink: null, discountOre: 0, deliveryText: null };
 		const { text } = render('order-placed', bare, 'en', store);
 		expect(text).not.toContain('returns');
 		expect(text).not.toContain('Discount');
-		expect(text).not.toContain('Note to the driver');
 	});
 });

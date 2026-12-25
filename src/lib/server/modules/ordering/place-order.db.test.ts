@@ -631,9 +631,10 @@ describe('the confirmation email', () => {
 			returnsLink: null,
 			number: first.order.number,
 			totalOre: first.order.totalOre,
-			items: [{ name: 'apples', quantity: 1, totalOre: 2000 }],
-			note: 'Ring.\nTwice.'
+			items: [{ name: 'apples', quantity: 1, totalOre: 2000 }]
 		});
+		// The note is for the driver and the order's page, never for the email.
+		expect(JSON.stringify(mail.payload)).not.toContain('Twice.');
 	});
 
 	it('that cannot be added leaves no order, and nothing personal in the log', async () => {

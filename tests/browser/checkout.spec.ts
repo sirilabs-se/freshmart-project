@@ -398,6 +398,110 @@ test('another tab shows the empty cart after ordering', async ({ page, context }
 	await expect(headerCart(tab)).toHaveAccessibleName(/^Cart, 0 items, /);
 });
 
+/** The requests that send the checkout's form to one action. */
+const sending = (action: string) => (url: URL) =>
+	url.pathname === '/checkout' && url.search === `?/${action}`;
+
+const noAnswer =
+	'We could not reach the store. Press the button again; you will not get two orders.';
+
+test('an order that never arrives keeps the page, and pressing again orders', async ({ page }) => {
+	await useCookie(page, await guestWith('apples'));
+	await openCheckout(page);
+	const values = typed();
+	await fill(page, values);
+	const key = await page.locator('input[name="key"]').inputValue();
+	await page.route(sending('order'), (route) => route.abort(), { times: 1 });
+	await orderButton(page).click();
+
+	await expect(problem(page)).toHaveText(noAnswer);
+	await expect(problem(page)).toBeFocused();
+	await expectKept(page, values);
+	await expect(page.locator('input[name="key"]')).toHaveValue(key);
+	expect(await orders(values.Email)).toEqual([]);
+
+	await orderButton(page).click();
+	await expect(thanks(page)).toBeVisible();
+	expect(await orders(values.Email)).toHaveLength(1);
+});
+
+test('an order whose answer is lost is not made twice by pressing again', async ({ page }) => {
+	await useCookie(page, await guestWith('apples'));
+	await openCheckout(page);
+	const values = typed();
+	await fill(page, values);
+	await page.route(
+		sending('order'),
+		async (route) => {
+			// Sent from here, because the route's own fetch does not resolve the store's hostname.
+			const reply = await request(host, '/checkout?/order', {
+				method: 'POST',
+				headers: await route.request().allHeaders(),
+				body: route.request().postData()!
+			});
+			expect(reply.status).toBe(200);
+			await route.abort();
+		},
+		{ times: 1 }
+	);
+	await orderButton(page).click();
+
+	await expect(problem(page)).toHaveText(noAnswer);
+	await expectKept(page, values);
+	expect(await orders(values.Email)).toHaveLength(1);
+
+	await orderButton(page).click();
+	await expect(thanks(page)).toBeVisible();
+	expect(await orders(values.Email)).toHaveLength(1);
+	expect(await mails(values.Email)).toBe(1);
+});
+
+test('a removal that the server fails keeps the page and what was typed', async ({ page }) => {
+	await useCookie(page, await guestWith('apples', 'pears'));
+	await sellPears(2000, false);
+	try {
+		await openCheckout(page);
+		const values = typed();
+		await fill(page, values);
+		await page.route(sending('remove'), (route) => route.fulfill({ status: 500, body: 'x' }), {
+			times: 1
+		});
+		const remove = page.getByRole('button', { name: 'Remove Pears', exact: true });
+		await remove.click();
+
+		const said = problem(page).filter({ hasText: 'could not reach' });
+		await expect(said).toHaveText('We could not reach the store. Press "Remove" again.');
+		await expect(said).toBeFocused();
+		await expectKept(page, values);
+
+		await remove.click();
+		await expect(remove).toHaveCount(0);
+		await expectKept(page, values);
+	} finally {
+		await sellPears(2000);
+	}
+});
+
+test('links to the terms and the privacy policy only when the store has them', async ({ page }) => {
+	const pages = (sql: string) => platform.query(sql, [store.tenantId]);
+	const link = (name: string) => page.getByRole('main').getByRole('link', { name, exact: true });
+	await useCookie(page, await guestWith('apples'));
+	await pages('delete from content_pages where tenant_id = $1');
+	await openCheckout(page);
+	await expect(orderButton(page)).toBeVisible();
+	await expect(page.getByText('By placing your order')).toHaveCount(0);
+	await expect(link('terms')).toHaveCount(0);
+	await expect(link('privacy policy')).toHaveCount(0);
+
+	await pages(
+		`insert into content_pages (tenant_id, slug, locale, body)
+		values ($1, 'terms', 'en', 'Terms')`
+	);
+	await page.reload();
+	await expect(link('terms')).toBeVisible();
+	await expect(link('privacy policy')).toHaveCount(0);
+});
+
 test('refuses what the page cannot have shown', async () => {
 	const cookie = await guestWith('apples');
 	const values = await filledForm(cookie);
@@ -562,6 +666,11 @@ test.describe("the order's private link", () => {
 		await expect(
 			page.getByRole('listitem').filter({ hasText: /Delivered, current step/ })
 		).toHaveAttribute('aria-current', 'step');
+
+		// The address of the confirmation shows the order once it has moved on.
+		await page.goto(at(host, `${path}?placed=1`));
+		await expect(heading(page, /^Order /)).toBeVisible();
+		await expect(thanks(page)).toHaveCount(0);
 
 		await change(`status = 'cancelled'`);
 		await page.reload();

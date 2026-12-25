@@ -424,7 +424,7 @@
 	"order_vat_line": "of which VAT {percent}%",
 	"order_reduced": "Some products were out of stock",
 	"order_was_quantity": "Ordered:",
-	"order_now_quantity": "Delivered:",
+	"order_now_quantity": "Now:",
 	"order_cancelled_text": "This order was cancelled. You have not been charged.",
 	"status_processing": "Processing",
 	"status_out": "Out for delivery",
@@ -449,5 +449,7 @@
 	"email_order_cancel": "To cancel your order or return something, contact us.",
 	"email_order_returns": "How returns work: {link}",
 	"email_order_seller": "Seller",
-	"email_order_org": "Organisation number {number}"
+	"email_order_org": "Organisation number {number}",
+	"checkout_no_answer": "We could not reach the store. Press the button again; you will not get two orders.",
+	"checkout_no_answer_remove": "We could not reach the store. Press \"Remove\" again."
 }

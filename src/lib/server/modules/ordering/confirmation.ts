@@ -1,5 +1,7 @@
 // The email of a placed order: a copy of what the order holds, with the private link and the
-// store's own details. It is added in the order's transaction (ORD-6).
+// store's own details. The customer's note is left out: anyone can order with another's address,
+// and it would carry their text and links from the store.
+//  It is added in the order's transaction (ORD-6).
 import type { TenantTx } from '#lib/server/db/tenant.ts';
 import type { StoreSettings } from '#lib/server/modules/tenancy/index.ts';
 import type { addMessage } from '#lib/server/notifications/index.ts';
@@ -47,7 +49,6 @@ export function createConfirmation(needs: ConfirmationNeeds) {
 				details: order.details,
 				postcode: order.postcode,
 				city: order.city,
-				note: order.note,
 				deliveryText: order.deliveryText,
 				seller: {
 					legalName: settings?.legalName ?? null,
