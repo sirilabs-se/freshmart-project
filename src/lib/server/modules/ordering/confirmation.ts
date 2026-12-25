@@ -1,7 +1,7 @@
 // The email of a placed order: a copy of what the order holds, with the private link and the
 // store's own details. The customer's note is left out: anyone can order with another's address,
 // and it would carry their text and links from the store.
-//  It is added in the order's transaction (ORD-6).
+// It is added in the order's transaction (ORD-6).
 import { isSwedishMobile } from '#lib/domain/account.ts';
 import type { TenantTx } from '#lib/server/db/tenant.ts';
 import type { StoreSettings } from '#lib/server/modules/tenancy/index.ts';

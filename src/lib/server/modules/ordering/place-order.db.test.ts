@@ -1,4 +1,3 @@
-import { count, countIfUnder, limits as rateLimits } from '#lib/server/rate-limits.ts';
 // Placing an order, with a set clock, as fm_app (ORD-1 to ORD-5, ACC-4, CAT-2).
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
@@ -21,7 +20,7 @@ import {
 	storeSettings
 } from '#lib/server/modules/tenancy/index.ts';
 import { addMessage, addText } from '#lib/server/notifications/index.ts';
-import { limits } from '#lib/server/rate-limits.ts';
+import { count, countIfUnder, limits } from '#lib/server/rate-limits.ts';
 import { newToken } from '#lib/server/tokens.ts';
 import { createCartFlows, type Cart, type Shopper } from './flows.ts';
 import { hasEarlierOrder, unitsOrdered } from './orders.ts';
@@ -820,7 +819,7 @@ describe('the confirmation text', () => {
 		const store = await shop('texts');
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 		await withTenant(store.tenantId, async (tx) => {
-			for (let i = 0; i < rateLimits.textByStore.max; i++) {
+			for (let i = 0; i < limits.textByStore.max; i++) {
 				await count(tx, store.tenantId, [{ limit: 'textByStore', who: [] }], start);
 			}
 		});

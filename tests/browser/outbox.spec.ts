@@ -2,6 +2,7 @@
 import { spawn } from 'node:child_process';
 import http from 'node:http';
 import { expect, test } from '@playwright/test';
+import { addCategory, addProduct } from '../db/catalogue-data.ts';
 import { platformPool } from '../db/connections.ts';
 import { testEnv } from '../db/env.ts';
 import { addStore } from '../db/stores.ts';
@@ -38,6 +39,20 @@ const status = (path: string) =>
 				resolve(reply.statusCode ?? 0);
 			})
 			.on('error', reject);
+	});
+
+/** A request to the started app; with a body it is a POST. */
+const send = (path: string, headers: Record<string, string>, body?: string) =>
+	new Promise<{ body: string; cookies: string[] }>((resolve, reject) => {
+		const method = body === undefined ? 'GET' : 'POST';
+		http
+			.request({ host: '127.0.0.1', port, path, method, headers }, (reply) => {
+				let text = '';
+				reply.on('data', (chunk: Buffer) => (text += chunk.toString()));
+				reply.on('end', () => resolve({ body: text, cookies: reply.headers['set-cookie'] ?? [] }));
+			})
+			.on('error', reject)
+			.end(body);
 	});
 
 test.describe.configure({ mode: 'serial' });
@@ -79,23 +94,34 @@ test('the app does not start with a wrong SMS_PROVIDER, or with mac in the built
 test('with SMS_PROVIDER=none the checkout mentions no text', async () => {
 	const platform = platformPool();
 	const store = await addStore(platform, 'no-texts');
+	const category = await addCategory(platform, store, { slug: 'fruit', name: 'Fruit' });
+	const product = { slug: 'apples', name: 'Apples', categoryId: category };
+	const { productId } = await addProduct(platform, store, product);
 	await platform.end();
+
+	const host = `${store.slug}.localhost:${port}`;
+	const headers = { host, 'x-forwarded-proto': 'http' };
 	const { app, exited, output } = start({ SMS_PROVIDER: 'none' });
 	try {
 		await expect.poll(output).toContain('Listening');
-		const page = await new Promise<string>((resolve, reject) => {
-			const headers = { host: `${store.slug}.localhost:${port}`, 'x-forwarded-proto': 'http' };
-			http
-				.get({ host: '127.0.0.1', port, path: '/checkout/__data.json', headers }, (reply) => {
-					let body = '';
-					reply.on('data', (chunk: Buffer) => (body += chunk.toString()));
-					reply.on('end', () => resolve(body));
-				})
-				.on('error', reject);
+		// The checkout shows its fields only with something in the cart.
+		const added = await send(
+			'/cart/data',
+			{
+				...headers,
+				origin: `http://${host}`,
+				'content-type': 'application/x-www-form-urlencoded',
+				accept: 'text/html'
+			},
+			new URLSearchParams({ change: 'add', product: productId }).toString()
+		);
+		const cookie = added.cookies.map((each) => each.split(';')[0]).join('; ');
+		const page = await send('/checkout', {
+			...headers,
+			cookie: `${cookie}; PARAGLIDE_LOCALE=en`
 		});
-		// The load function's answer: texts are off, and no provider is named.
-		expect(page).toContain('"texts"');
-		expect(page).not.toContain('none');
+		expect(page.body).toContain('We call this number about the delivery.');
+		expect(page.body).not.toContain('We send a text');
 	} finally {
 		app.kill('SIGTERM');
 	}
