@@ -10,8 +10,11 @@
 	let { account }: { account: Account | null } = $props();
 
 	let menu = $state<HTMLDivElement>();
-	// A link in the menu changes the page without loading it, so the menu would stay open.
-	afterNavigate(() => menu?.hidePopover());
+	// A link in the menu changes the page without loading it, so the menu would stay open. It also
+	// runs when the page starts, when someone may already have opened the menu.
+	afterNavigate(({ type }) => {
+		if (type !== 'enter') menu?.hidePopover();
+	});
 
 	// Back to this page afterwards. The server only follows a path on this site.
 	const signIn = $derived(
