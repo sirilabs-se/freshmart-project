@@ -43,9 +43,9 @@ Sign in as the owner or the staff member on the store's own address. The pages s
 | --- | --- |
 | `/admin` | Goes to the order list |
 | `/admin/orders` | The store's orders |
-| `/admin/orders/<number>` | One order: move its status, cancel it, lower quantities |
+| `/admin/orders/<number>` | One order: move its status, cancel it, lower quantities, correct a payment (owner) |
 | `/admin/orders/<number>/slip` | The packing slip, for printing |
-| `/admin/deliveries` | Not built yet: it only says so |
+| `/admin/deliveries` | Orders that are out: map, call, deliver and take payment |
 
 `http://admin.localhost:5173`, the platform admin, shows only a heading so far.
 
