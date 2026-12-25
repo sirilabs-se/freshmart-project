@@ -3,7 +3,7 @@
 import { z } from 'zod';
 import { formatPostcode } from '#lib/domain/account.ts';
 import { storeShades, templateShades } from '#lib/domain/brand-colours.ts';
-import { formatAmount } from '#lib/domain/format-amount.ts';
+import { formatAmount, formatDifference } from '#lib/domain/format-amount.ts';
 import { formatDate } from '#lib/domain/format-date.ts';
 import { fitSms } from '#lib/domain/sms.ts';
 import { m } from '#lib/paraglide/messages.js';
@@ -212,7 +212,10 @@ function writeReceipt(
 				heading: m.checkout_payment({}, { locale }),
 				lines: lines(
 					method === 'cash'
-						? m.receipt_rounding({ amount: amount(receipt.roundingOre) }, { locale })
+						? m.receipt_rounding(
+								{ amount: formatDifference(receipt.roundingOre, locale) },
+								{ locale }
+							)
 						: null,
 					m[`order_paid_${method}`]({ amount: amount(receipt.paidOre) }, { locale })
 				)

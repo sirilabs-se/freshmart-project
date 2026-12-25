@@ -57,7 +57,11 @@ async function signIn(page: Page, email: string) {
 }
 
 /** An order with its link, delivered by the staff's page unless it says otherwise. */
-async function order(page: Page, details: TestOrder = {}, delivered = true) {
+async function order(
+	page: Page,
+	details: TestOrder = {},
+	{ delivered = true, deliveryOre = 4950 } = {}
+) {
 	const added = await addOrder(platform, store, {
 		status: 'out_for_delivery',
 		items: [{ productId: store.productId, name: 'Oat milk' }],
@@ -65,8 +69,9 @@ async function order(page: Page, details: TestOrder = {}, delivered = true) {
 	});
 	const token = randomBytes(32).toString('base64url');
 	await platform.query(
-		'update orders set link_token_hash = $2, delivery_fee_ore = 4950, total_ore = 6950 where id = $1',
-		[added.id, createHash('sha256').update(token).digest('hex')]
+		`update orders set link_token_hash = $2, delivery_fee_ore = $3::int, total_ore = 2000 + $3::int
+		where id = $1`,
+		[added.id, createHash('sha256').update(token).digest('hex'), deliveryOre]
 	);
 	await platform.query(
 		"insert into order_events (tenant_id, order_id, type, created_at) values ($1, $2, 'placed', now())",
@@ -125,12 +130,31 @@ test('a delivered order has a receipt by its link, and the same by email', async
 	await expect(main(page)).toContainText('Betalt kontant: 70,00');
 });
 
+test('cash that is rounded down shows on the page, by link and account, and by email', async ({
+	page
+}) => {
+	const customer = await addPerson('customer');
+	const email = `${randomUUID()}@example.com`;
+	const details = { accountId: customer.id, email };
+	const { number, token } = await order(page, details, { deliveryOre: 12504 });
+	const values = ['145.04 SEK', 'Cash rounding: −0.04 SEK', 'Paid by cash: 145.00 SEK'];
+
+	await page.goto(at(host, `/o/${token}/receipt`));
+	for (const value of values) await expect(main(page)).toContainText(value);
+	await page.goto(at(host, '/dev/messages'));
+	const message = page.getByRole('article').filter({ hasText: email }).first();
+	for (const value of values) await expect(message).toContainText(value);
+	await signIn(page, customer.email);
+	await page.goto(at(host, `/account/orders/${number}/receipt`));
+	for (const value of values) await expect(main(page)).toContainText(value);
+});
+
 test('nobody else gets a receipt, and an order that is not delivered has none', async ({
 	page
 }) => {
 	const customer = await addPerson('customer');
 	const mine = await order(page, { accountId: customer.id });
-	const open = await order(page, { accountId: customer.id }, false);
+	const open = await order(page, { accountId: customer.id }, { delivered: false });
 	const status = async (at_: string) => (await page.goto(at_))!.status();
 
 	expect(await status(at(host, `/o/${open.token}/receipt`))).toBe(404);

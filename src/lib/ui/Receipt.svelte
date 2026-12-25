@@ -2,7 +2,7 @@
 and footer. A long one continues on the next page. -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { formatAmount } from '#lib/domain/format-amount.ts';
+	import { formatAmount, formatDifference } from '#lib/domain/format-amount.ts';
 	import { formatDate } from '#lib/domain/format-date.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
@@ -158,7 +158,9 @@ and footer. A long one continues on the next page. -->
 
 			<div class="mt-4 text-right">
 				{#if receipt.method === 'cash'}
-					<p>{m.receipt_rounding({ amount: amount(receipt.roundingOre) })}</p>
+					<p>
+						{m.receipt_rounding({ amount: formatDifference(receipt.roundingOre, getLocale()) })}
+					</p>
 				{/if}
 				<p class="text-lg font-bold">
 					{m[`order_paid_${receipt.method}`]({ amount: amount(receipt.paidOre) })}

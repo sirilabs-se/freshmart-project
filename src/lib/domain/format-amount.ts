@@ -17,6 +17,11 @@ export function formatAmount(
 	return `${number}\u00a0${locale === 'sv' ? 'kr' : 'SEK'}`;
 }
 
+/** What is added or taken away, such as cash rounding: `−0.04 SEK`, written like a discount. */
+export function formatDifference(ore: number, locale: 'sv' | 'en'): string {
+	return ore < 0 ? `−${formatAmount(-ore, locale)}` : formatAmount(ore, locale);
+}
+
 /** An amount as data, for machines: `39.05`. */
 export function decimalAmount(ore: number): string {
 	assertOre(ore);

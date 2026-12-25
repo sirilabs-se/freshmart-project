@@ -238,4 +238,13 @@ describe('the receipt', () => {
 		expect(text).not.toMatch(/https?:|invoice|faktura/i);
 		expect(html).not.toContain('<a ');
 	});
+
+	it.each([
+		['en', 'Cash rounding: −0.04 SEK', 'Paid by cash: 145.00 SEK'],
+		['sv', 'Öresavrundning: −0,04 kr', 'Betalt kontant: 145,00 kr']
+	] as const)('writes cash that is rounded down in %s', (locale, ...expected) => {
+		const down = { ...receipt, totalOre: 14504, paidOre: 14500, roundingOre: -4 };
+		const text = render('order-receipt', down, locale, store).text.replace(/\u00a0/g, ' ');
+		for (const part of expected) expect(text).toContain(part);
+	});
 });
