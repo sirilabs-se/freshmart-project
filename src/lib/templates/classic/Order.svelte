@@ -60,8 +60,8 @@ it comes from the order's own copies. -->
 			: order.paymentStatus !== 'paid'
 				? m.order_pay_on_delivery()
 				: order.paymentMethod === 'card'
-					? m.order_paid_card()
-					: m.order_paid_cash()
+					? m.order_paid_card({ amount: amount(order.collectedOre ?? order.totalOre) })
+					: m.order_paid_cash({ amount: amount(order.collectedOre ?? order.totalOre) })
 	);
 </script>
 

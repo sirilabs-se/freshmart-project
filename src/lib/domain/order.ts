@@ -54,6 +54,23 @@ export function orderProblems(input: OrderInput & SaveAddress): Problems {
 	return Object.fromEntries(Object.entries(problems).filter(([, problem]) => problem));
 }
 
+export const paymentMethods = ['card', 'cash'] as const;
+
+export type PaymentMethod = (typeof paymentMethods)[number];
+
+/** Why an order that was out could not be delivered. */
+export const deliveryFailReasons = [
+	'not_home',
+	'refused',
+	'customer_asked',
+	'other'
+] as const satisfies readonly CancelReason[];
+
+/** The comment that a corrected payment needs: at most as long as a note. */
+export function commentProblem(comment: string) {
+	return isBlank(normalizedNote(comment)) ? 'empty' : noteProblem(comment);
+}
+
 /** What the checkout page showed. It is only compared, never used. */
 export type Seen = {
 	items: { productId: string; quantity: number; unitPriceOre: number }[];

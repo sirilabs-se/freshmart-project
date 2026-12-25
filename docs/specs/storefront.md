@@ -73,7 +73,7 @@ Promo errors: nothing typed, unknown code, expired, sign in to use it (with a li
 9. A signed-in customer gets their details and default address filled in and can choose another saved address. Under the address fields they can tick "Save this address to my account", unticked from the start, and then give the address a name, which is required. It is offered with fewer than 20 saved addresses and when the typed address (street, details, postcode and city) is not saved already; without JavaScript it is offered also for a saved one. The address is saved only if the order is placed. The first one becomes the default, and a later one does not change the default. A guest sees "Already have an account? Sign in" and comes back to the checkout.
 10. If the order or a removal gets no answer, or the server fails, the page keeps what was typed and the same key and says to press again, which cannot order twice. Without JavaScript the browser shows its own error.
 
-**Confirmation and order.** The thanks of the confirmation show only while the order is `placed`; after that the same address shows the order. Show the delivery text instead of a date and time. Show the VAT per rate below the total. After delivery, show "Paid by card" or "Paid by cash". If staff removed products, show the old quantity struck through and "Some products were out of stock". The pages show the order's own copies, without pictures; times are Stockholm time.
+**Confirmation and order.** The thanks of the confirmation show only while the order is `placed`; after that the same address shows the order. Show the delivery text instead of a date and time. Show the VAT per rate below the total. After delivery, show "Paid by card" or "Paid by cash" with the amount, also after a correction. If staff removed products, show the old quantity struck through and "Some products were out of stock". The pages show the order's own copies, without pictures; times are Stockholm time.
 
 **Order status shown to customers**
 
@@ -123,7 +123,6 @@ The design marks an order that is out as two finished steps; use the table above
 | Account not used for 23 months | Will be deleted in 30 days; sign in to keep it | |
 | Order placed | Full order with VAT and link | Store, order number, total, link |
 | Products removed while packing | New total | |
-| Out for delivery | Amount to pay | |
 | Cancelled | Yes, with the reason if staff cancelled | |
 | Delivered | Receipt details: amount, method, VAT | |
 

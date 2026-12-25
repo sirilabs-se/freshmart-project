@@ -14,6 +14,9 @@
 	import Icon from '#lib/ui/Icon.svelte';
 	import { getToasts } from '#lib/ui/toast.svelte.ts';
 	import CancelOrder from './CancelOrder.svelte';
+	import { conflictText } from './conflict.ts';
+	import CorrectPayment from './CorrectPayment.svelte';
+	import PaymentSheet from './PaymentSheet.svelte';
 	import QuantityQuestion from './QuantityQuestion.svelte';
 	import type { Review } from './review.ts';
 	import SaveQuantities from './SaveQuantities.svelte';
@@ -58,6 +61,11 @@
 			actorName: string | null;
 			createdAt: Date;
 			changes: { productId: string; from: number; to: number }[] | null;
+			correction: {
+				from: { method: 'cash' | 'card' };
+				to: { method: 'cash' | 'card' };
+				comment: string;
+			} | null;
 		}[];
 		lastEventId: string | null;
 	};
@@ -70,11 +78,21 @@
 		/** The fields as they were sent, after a form that saved nothing. */
 		quantities?: Record<string, number>;
 		review?: Review & { quantities: Record<string, number> };
+		commentProblem?: string;
+		comment?: string;
 	} | null;
 
-	type Props = { order: Order; now: Date; asked: boolean; form: Form };
+	type Props = {
+		order: Order;
+		now: Date;
+		owner: boolean;
+		asked: boolean;
+		correcting: boolean;
+		form: Form;
+	};
 
-	let { order, now, asked, form }: Props = $props();
+	let { order, now, owner, asked, correcting, form }: Props = $props();
+	let sheet = $state<{ ask: (order: Order) => void }>();
 
 	const toasts = getToasts();
 	let mounted = $state(false);
@@ -171,7 +189,21 @@
 			.join(', ');
 	}
 
+	function deliver(event: MouseEvent) {
+		if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+		event.preventDefault();
+		sheet?.ask(order);
+	}
+
 	function eventText(event: Order['events'][number]) {
+		if (event.correction) {
+			const { from, to, comment } = event.correction;
+			return m.admin_event_corrected({
+				from: m[`admin_method_${from.method}`](),
+				to: m[`admin_method_${to.method}`](),
+				comment
+			});
+		}
 		if (event.changes) return m.admin_event_quantities({ changes: changesText(event.changes) });
 		if (event.type === 'cancelled') {
 			// Only staff give a reason.
@@ -291,11 +323,7 @@
 		>
 			<p class="flex items-start gap-3 font-semibold wrap-anywhere text-danger">
 				<Icon name="alert" class="size-5 shrink-0" />
-				{form?.problem === 'not-allowed'
-					? m.admin_not_allowed()
-					: form?.by === null
-						? m.admin_changed_by_customer()
-						: m.admin_changed_by({ name: staffName(form?.by ?? '').split(' ')[0] })}
+				{conflictText(form?.problem ?? '', form?.by ?? null)}
 			</p>
 			<!-- A whole new page, with or without JavaScript. -->
 			<Button variant="secondary" href={self} data-sveltekit-reload>{m.admin_reload()}</Button>
@@ -363,7 +391,16 @@
 					{saving ? m.admin_saving() : next.label}
 				</button>
 			{:else if order.status === 'out_for_delivery'}
-				<Button href={resolve('/admin/deliveries')}>{m.admin_deliver_and_pay()}</Button>
+				<!-- eslint-disable svelte/no-navigation-without-resolve -- made with resolve() -->
+				<a
+					href="{self}/deliver"
+					class="btn btn-primary grow sm:grow-0"
+					aria-haspopup={mounted ? 'dialog' : undefined}
+					onclick={deliver}
+				>
+					{m.admin_deliver_and_pay()}
+				</a>
+				<!-- eslint-enable svelte/no-navigation-without-resolve -->
 			{/if}
 			<Button variant="secondary" href="{self}/slip" onclick={print}>
 				<Icon name="print" class="size-5" />{m.admin_print_slip()}
@@ -605,6 +642,20 @@
 								})}
 							</p>
 						{/if}
+						{#if owner && order.status === 'delivered'}
+							<CorrectPayment
+								method={order.paymentMethod}
+								collectedOre={order.collectedOre}
+								totalOre={order.totalOre}
+								cashOre={order.cashOre}
+								seen={order.lastEventId}
+								askHref="{self}?correct"
+								keepHref={self}
+								asked={correcting}
+								refused={{ commentProblem: form?.commentProblem, comment: form?.comment }}
+								done={keepFocus}
+							/>
+						{/if}
 					</div>
 				{:else if order.status !== 'cancelled'}
 					<div class="mt-4 rounded-control bg-tile p-3">
@@ -639,3 +690,5 @@
 		</div>
 	</div>
 </div>
+
+<PaymentSheet bind:this={sheet} done={keepFocus} />
