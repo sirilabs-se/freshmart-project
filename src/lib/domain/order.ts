@@ -167,3 +167,37 @@ export const orderFilter = (value: string | null): OrderFilter =>
 /** How many of the four steps are finished; null for a cancelled order, which has none. */
 export const finishedSteps = (status: OrderStatus): number | null =>
 	({ placed: 1, packed: 2, out_for_delivery: 3, delivered: 4, cancelled: null })[status];
+
+/** The statuses in the order of the admin's tabs. */
+export const orderStatuses = [
+	'placed',
+	'packed',
+	'out_for_delivery',
+	'delivered',
+	'cancelled'
+] as const satisfies readonly OrderStatus[];
+
+export const orderStatus = (value: string | null): OrderStatus =>
+	orderStatuses.find((status) => status === value) ?? 'placed';
+
+/** Why staff cancel an order. */
+export const cancelReasons = [
+	'customer_asked',
+	'not_home',
+	'refused',
+	'out_of_stock',
+	'other'
+] as const;
+
+export type CancelReason = (typeof cancelReasons)[number];
+
+/**
+ * A search of the admin's order list: `text` is looked for in names, `number` in order numbers,
+ * and `phone`, if the text can be part of a phone number, in numbers as they are stored (+46…).
+ */
+export function orderSearch(value: string) {
+	const text = value.trim().slice(0, 100);
+	const number = text.replace(/[\s-]/g, '');
+	const phone = /^\+?\d+$/.test(number) ? number.replace(/^(?:0046|0)/, '+46') : null;
+	return { text, number, phone };
+}

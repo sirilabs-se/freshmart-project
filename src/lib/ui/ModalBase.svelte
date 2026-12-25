@@ -8,10 +8,12 @@
 		open: boolean;
 		titleId: string;
 		class: string;
+		/** Nothing closes it: something is being saved. */
+		locked?: boolean;
 		children: Snippet;
 	};
 
-	let { open = $bindable(), titleId, class: className, children }: Props = $props();
+	let { open = $bindable(), titleId, class: className, locked = false, children }: Props = $props();
 
 	// An open modal dialog makes the rest of the page inert, which hides the toast's live region
 	// from screen readers. This copy inside the dialog reads the message out instead.
@@ -59,7 +61,7 @@
 	}
 
 	function clickedOutside(event: MouseEvent) {
-		if (pressedOutside && isOutside(event)) dialog.close();
+		if (!locked && pressedOutside && isOutside(event)) dialog.close();
 		pressedOutside = false;
 	}
 </script>
@@ -72,6 +74,8 @@
 		bind:this={dialog}
 		class={className}
 		aria-labelledby={titleId}
+		closedby={locked ? 'none' : undefined}
+		oncancel={(event) => locked && event.preventDefault()}
 		onclose={closed}
 		onpointerdown={pressed}
 		onclick={clickedOutside}

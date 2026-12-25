@@ -240,6 +240,32 @@ describe('db:sample', () => {
 		}
 	});
 
+	it('says in each sample history that the sample staff acted, also on older sample orders', async () => {
+		const stores = await addSampleStores(platformUrl);
+		const ids = stores.map((store) => store.tenantId);
+		const events = async () =>
+			(
+				await platform.query<Row>(
+					`select e.type, e.actor_name, count(*)::int as events from order_events e
+					join orders o on o.id = e.order_id join accounts a on a.id = o.account_id
+					where o.tenant_id = any($1) and a.email = 'customer@example.com'
+					group by 1, 2 order by 1, 2`,
+					[ids]
+				)
+			).rows;
+		const first = await events();
+		expect(first.filter((row) => row.type !== 'placed').map((row) => row.actor_name)).toEqual(
+			Array(4).fill('Johan Ek')
+		);
+		await platform.query(
+			`update order_events set actor_name = null, actor_account_id = null
+			where tenant_id = any($1) and type = 'packed'`,
+			[ids]
+		);
+		await addSampleStores(platformUrl);
+		expect(await events()).toEqual(first);
+	});
+
 	it.each([
 		['2026-06-01', 6],
 		['2028-03-01', 12]

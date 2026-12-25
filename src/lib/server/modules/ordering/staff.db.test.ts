@@ -1,0 +1,279 @@
+// What staff see of the orders and do with them, as fm_app.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type pg from 'pg';
+import { createWithTenant, type TenantTx, type WithTenant } from '#lib/server/db/tenant.ts';
+import { addMessage } from '#lib/server/notifications/outbox.ts';
+import { cancelReasons } from '#lib/domain/order.ts';
+import { appPool, platformPool } from '../../../../../tests/db/connections.ts';
+import { addOrder } from '../../../../../tests/db/order-data.ts';
+import { addStore, type TestStore } from '../../../../../tests/db/stores.ts';
+import { createCancel } from './cancel.ts';
+import { createStaffOrders, type Actor } from './staff.ts';
+
+let platform: pg.Pool;
+let app: pg.Pool;
+let withTenant: WithTenant;
+let store: TestStore;
+let other: TestStore;
+let anna: Actor;
+let bo: Actor;
+
+const names = new Map<string, string>();
+const staff = createStaffOrders({
+	nameOf: (_tx, accountId) => Promise.resolve(names.get(accountId) ?? null),
+	addMessage
+});
+
+async function addStaff(name: string, role: 'staff' | 'owner' = 'staff'): Promise<Actor> {
+	const { rows } = await platform.query<{ id: string }>(
+		`insert into accounts (tenant_id, email, role) values ($1, $2, $3) returning id`,
+		[store.tenantId, `${name.replaceAll(' ', '.').toLowerCase()}@example.com`, role]
+	);
+	names.set(rows[0].id, name);
+	return { accountId: rows[0].id, role };
+}
+
+beforeAll(async () => {
+	platform = platformPool();
+	app = appPool();
+	withTenant = createWithTenant(app);
+	store = await addStore(platform, 'staff');
+	other = await addStore(platform, 'staff-other');
+	anna = await addStaff('Anna Berg');
+	bo = await addStaff('Bo Ek', 'owner');
+});
+afterAll(async () => {
+	await Promise.all([platform.end(), app.end()]);
+});
+
+const inStore = <T>(run: (tx: TenantTx) => Promise<T>, id = store.tenantId) => withTenant(id, run);
+const read = (number: string) => inStore((tx) => staff.order(tx, anna, number));
+const seenOf = async (number: string) => (await read(number))!.lastEventId;
+
+const pack = async (actor: Actor, number: string, seen: string | null) =>
+	inStore((tx) => staff.move(tx, actor, { number, seen, to: 'packed', now: new Date() }));
+const cancel = (actor: Actor, number: string, seen: string | null, reason = 'other' as const) =>
+	inStore((tx) => staff.cancel(tx, actor, { number, seen, reason, now: new Date() }));
+
+/** An order with the event "placed", as the checkout makes it. */
+async function placed(order: Parameters<typeof addOrder>[2] = {}) {
+	const added = await addOrder(platform, store, order);
+	await platform.query(
+		`insert into order_events (tenant_id, order_id, type, created_at) values ($1, $2, 'placed', now())`,
+		[store.tenantId, added.id]
+	);
+	return added;
+}
+
+const eventsOf = async (orderId: string) =>
+	(
+		await platform.query<{ type: string; actor_name: string | null; data: object }>(
+			'select type, actor_name, data from order_events where order_id = $1 order by id',
+			[orderId]
+		)
+	).rows;
+const emailsTo = async (recipient: string) =>
+	(await platform.query('select 1 from notifications where recipient = $1', [recipient])).rowCount;
+
+describe('the steps of an order', () => {
+	it('goes to packed and out for delivery, says who did it, and sends nothing', async () => {
+		const email = 'steps@example.com';
+		const { id, number } = await placed({ email });
+		expect(await pack(anna, number, await seenOf(number))).toEqual({ status: 'done' });
+		const seen = await seenOf(number);
+		const sent = await inStore((tx) =>
+			staff.move(tx, bo, { number, seen, to: 'out_for_delivery', now: new Date() })
+		);
+		expect(sent).toEqual({ status: 'done' });
+		expect((await read(number))!.status).toBe('out_for_delivery');
+		expect(await eventsOf(id)).toMatchObject([
+			{ type: 'placed', actor_name: null },
+			{ type: 'packed', actor_name: 'Anna Berg' },
+			{ type: 'out_for_delivery', actor_name: 'Bo Ek' }
+		]);
+		expect(await emailsTo(email)).toBe(0);
+	});
+
+	it('takes one step when the same form is sent twice, at once', async () => {
+		const { id, number } = await placed();
+		const seen = await seenOf(number);
+		const outcomes = await Promise.all([pack(anna, number, seen), pack(anna, number, seen)]);
+		expect(outcomes).toEqual([{ status: 'done' }, { status: 'done' }]);
+		expect((await read(number))!.status).toBe('packed');
+		expect(await eventsOf(id)).toHaveLength(2);
+	});
+
+	it('lets one of two staff members act at once, and tells the other who did', async () => {
+		for (let round = 0; round < 5; round++) {
+			const { id, number } = await placed();
+			const seen = await seenOf(number);
+			const [first, second] = await Promise.all([
+				pack(anna, number, seen),
+				cancel(bo, number, seen)
+			]);
+			const events = await eventsOf(id);
+			expect(events).toHaveLength(2);
+			if (first.status === 'done') {
+				expect(second).toEqual({ status: 'changed', by: 'Anna Berg' });
+				expect(events[1].type).toBe('packed');
+			} else {
+				expect(first).toEqual({ status: 'changed', by: 'Bo Ek' });
+				expect(second).toEqual({ status: 'done' });
+				expect(events[1].type).toBe('cancelled');
+			}
+		}
+	});
+
+	it('lets one of staff and customer act at once', async () => {
+		const customerCancel = createCancel({ withTenant, addMessage });
+		for (let round = 0; round < 5; round++) {
+			const { id, number, token } = await placed();
+			const seen = await seenOf(number);
+			const [theirs, mine] = await Promise.all([
+				customerCancel(
+					store.tenantId,
+					{ linkToken: token },
+					{ viewer: null, now: new Date(), placedAfter: new Date(0) }
+				),
+				pack(anna, number, seen)
+			]);
+			expect(await eventsOf(id)).toHaveLength(2);
+			if (mine.status === 'done') expect(theirs).toBe('too-late');
+			else {
+				expect(theirs).toBe('cancelled');
+				expect(mine).toEqual({ status: 'changed', by: null });
+			}
+		}
+	});
+
+	it('changes nothing on a delivered or cancelled order', async () => {
+		for (const status of ['delivered', 'cancelled'] as const) {
+			const { id, number } = await placed({ status });
+			const seen = await seenOf(number);
+			expect(await pack(anna, number, seen)).toEqual({ status: 'not-allowed' });
+			expect(await cancel(anna, number, seen)).toEqual({ status: 'not-allowed' });
+			expect((await read(number))!.status).toBe(status);
+			expect(await eventsOf(id)).toHaveLength(1);
+		}
+	});
+
+	it.each(cancelReasons)('cancels with the reason %s and sends one email', async (reason) => {
+		const email = `${reason}@example.com`;
+		const { id, number } = await placed({ email });
+		const seen = await seenOf(number);
+		const twice = () =>
+			inStore((tx) => staff.cancel(tx, anna, { number, seen, reason, now: new Date() }));
+		expect(await twice()).toEqual({ status: 'done' });
+		expect(await twice()).toEqual({ status: 'done' });
+		expect(await read(number)).toMatchObject({ status: 'cancelled', cancelReason: reason });
+		expect((await eventsOf(id))[1]).toMatchObject({ type: 'cancelled', data: { reason } });
+		expect(await emailsTo(email)).toBe(1);
+	});
+
+	it('cancels an order whose email is emptied, without an email', async () => {
+		const { id, number } = await placed();
+		await platform.query('update orders set email = null, phone = null where id = $1', [id]);
+		expect(await cancel(anna, number, await seenOf(number))).toEqual({ status: 'done' });
+	});
+});
+
+describe('who may', () => {
+	it('refuses a customer in every function', async () => {
+		const { id, number } = await placed();
+		const customer: Actor = { accountId: anna.accountId, role: 'customer' };
+		const step = { number, seen: null, now: new Date() };
+		const calls: ((tx: TenantTx) => Promise<unknown>)[] = [
+			(tx) => staff.list(tx, customer, { tab: 'placed', search: '', page: 1 }),
+			(tx) => staff.arrivals(tx, customer, '00000000-0000-0000-0000-000000000000'),
+			(tx) => staff.order(tx, customer, number),
+			(tx) => staff.move(tx, customer, { ...step, to: 'packed' }),
+			(tx) => staff.cancel(tx, customer, { ...step, reason: 'other' })
+		];
+		expect(calls).toHaveLength(Object.keys(staff).length);
+		for (const call of calls) await expect(inStore(call)).rejects.toThrow('Only staff');
+		expect(await eventsOf(id)).toHaveLength(1);
+	});
+
+	it('keeps one store out of the orders of another', async () => {
+		const { id, number } = await placed();
+		const there = <T>(run: (tx: TenantTx) => Promise<T>) => inStore(run, other.tenantId);
+		const step = { number, seen: null, now: new Date() };
+
+		const list = await there((tx) =>
+			staff.list(tx, anna, { tab: 'placed', search: number, page: 1 })
+		);
+		expect(list.orders).toEqual([]);
+		expect(list.counts.placed).toBe(0);
+		expect(
+			await there((tx) => staff.arrivals(tx, anna, '00000000-0000-0000-0000-000000000000'))
+		).toBe(1); // its own seed order
+		expect(await there((tx) => staff.order(tx, anna, number))).toBeNull();
+		expect(await there((tx) => staff.move(tx, anna, { ...step, to: 'packed' }))).toEqual({
+			status: 'not-found'
+		});
+		expect(await there((tx) => staff.cancel(tx, anna, { ...step, reason: 'other' }))).toEqual({
+			status: 'not-found'
+		});
+		expect(await eventsOf(id)).toHaveLength(1);
+	});
+});
+
+describe('the list', () => {
+	let shop: TestStore;
+	const list = (input: Partial<Parameters<typeof staff.list>[2]> = {}) =>
+		inStore(
+			(tx) => staff.list(tx, anna, { tab: 'placed', search: '', page: 1, ...input }),
+			shop.tenantId
+		);
+
+	beforeAll(async () => {
+		shop = await addStore(platform, 'staff-list');
+		await platform.query('delete from orders where tenant_id = $1', [shop.tenantId]);
+	});
+
+	it('finds by number, by name and by phone, and takes % and _ as they are', async () => {
+		const first = await addOrder(platform, shop, { items: [] });
+		const second = await addOrder(platform, shop, { status: 'packed' });
+		const rename = (id: string, name: string, phone: string) =>
+			platform.query('update orders set name = $2, phone = $3 where id = $1', [id, name, phone]);
+		await rename(first.id, 'Åsa Öhman 100%_', '+46701234567');
+		await rename(second.id, 'Nils Älv', '+46709999999');
+
+		const found = async (search: string) => {
+			const { counts, orders } = await list({ search });
+			return { numbers: orders.map((order) => order.number), packed: counts.packed };
+		};
+		const only = { numbers: [first.number], packed: 0 };
+		for (const search of ['070-123 45 67', '+46 70 123', '0046701234567', '1234567'])
+			expect(await found(search), search).toEqual(only);
+		for (const search of [first.number.toLowerCase(), 'åsa ö', 'ÖHMAN', '100%_', '%', '_'])
+			expect(await found(search), search).toEqual(only);
+		expect(await found('älv')).toEqual({ numbers: [], packed: 1 });
+		expect(await found('\\')).toEqual({ numbers: [], packed: 0 });
+	});
+
+	it('shows 50 a page, new orders oldest first and others newest first', async () => {
+		await platform.query('delete from orders where tenant_id = $1', [shop.tenantId]);
+		for (const status of ['placed', 'delivered'] as const)
+			for (let age = 0; age < 51; age++) await addOrder(platform, shop, { status, age });
+		const first = await list();
+		expect(first.counts).toMatchObject({ placed: 51, delivered: 51, packed: 0 });
+		expect(first.orders).toHaveLength(50);
+		expect(first.pages).toBe(2);
+		expect((await list({ page: 2 })).orders).toHaveLength(1);
+		expect((await list({ page: 99 })).page).toBe(2);
+		const times = (orders: { placedAt: Date }[]) => orders.map((o) => o.placedAt.getTime());
+		expect(times(first.orders)).toEqual(times(first.orders).sort((a, b) => a - b));
+		const delivered = await list({ tab: 'delivered' });
+		expect(times(delivered.orders)).toEqual(times(delivered.orders).sort((a, b) => b - a));
+	});
+
+	it('counts the orders that have come since it was read', async () => {
+		const { newest } = await list();
+		const arrivals = () => inStore((tx) => staff.arrivals(tx, anna, newest), shop.tenantId);
+		expect(await arrivals()).toBe(0);
+		await addOrder(platform, shop);
+		await addOrder(platform, shop, { status: 'cancelled' });
+		expect(await arrivals()).toBe(1);
+	});
+});
