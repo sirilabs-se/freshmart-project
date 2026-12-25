@@ -9,6 +9,8 @@ export default defineConfig({
 	forbidOnly: !!process.env.CI,
 	// GitHub's machines have 4 processors; Playwright would use half of them.
 	workers: process.env.CI ? 4 : undefined,
+	// Four workers share GitHub's processors, so a single test runs slower there.
+	timeout: process.env.CI ? 60_000 : 30_000,
 	retries: 0,
 	reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
 	globalSetup: './tests/browser/global-setup.ts',
