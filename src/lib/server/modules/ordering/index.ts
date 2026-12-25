@@ -8,11 +8,15 @@ import {
 	defaultBranch,
 	deliversTo,
 	nextOrderNumber,
+	messageStore,
 	storeSettings
 } from '#lib/server/modules/tenancy/index.ts';
 import { addMessage, addText } from '#lib/server/notifications/index.ts';
 import { hashToken } from '#lib/server/tokens.ts';
+import { sellerOf } from '#lib/domain/receipt.ts';
 import { createCancel, type Cancelling } from './cancel.ts';
+import { ownOrderId } from './my-orders.ts';
+import { receiptOf } from './receipt.ts';
 import { createCartFlows } from './flows.ts';
 import { createStaffOrders } from './staff.ts';
 import { hasEarlierOrder, orderDetails } from './orders.ts';
@@ -76,6 +80,25 @@ export function orderByLink(storeId: string, token: string, now: Date) {
 	);
 }
 
+const storeSeller = async (tx: TenantTx) =>
+	sellerOf((await messageStore(tx)).name, await storeSettings(tx));
+
+/** The receipt of a private link's order, or null. */
+export function receiptByLink(storeId: string, token: string, now: Date) {
+	const placedAfter = new Date(now.getTime() - orderLinkLifeMs);
+	return withTenant(storeId, (tx) =>
+		receiptOf(tx, { linkTokenHash: hashToken(token), placedAfter }, storeSeller)
+	);
+}
+
+/** The receipt of the account's own order, or null. */
+export async function ownReceipt(tx: TenantTx, accountId: string, number: string) {
+	const id = await ownOrderId(tx, accountId, number);
+	return id ? receiptOf(tx, { id }, storeSeller) : null;
+}
+
+export type { ShownReceipt } from './receipt.ts';
+
 /** The store admin's order list and order page. Each function refuses a customer. */
 export const {
 	list: staffOrders,
@@ -90,5 +113,6 @@ export const {
 	lower: lowerQuantities
 } = createStaffOrders({
 	nameOf: async (tx, accountId) => (await headerAccount(tx, accountId))?.name ?? null,
-	addMessage
+	addMessage,
+	storeSeller
 });

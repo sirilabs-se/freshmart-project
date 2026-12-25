@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
@@ -18,5 +19,8 @@
 		account
 		asked={data.asked}
 		cancelled={form?.cancel ?? null}
+		receiptHref={resolve('/(shop)/account/orders/[number]/receipt', {
+			number: data.order.number
+		})}
 	/>
 {/key}

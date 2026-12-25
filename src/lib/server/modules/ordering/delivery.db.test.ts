@@ -1,5 +1,5 @@
 // Delivering an order and correcting what was paid, as fm_app (ADM-3, PAY-2 to PAY-5).
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type pg from 'pg';
 import { createWithTenant, type TenantTx, type WithTenant } from '#lib/server/db/tenant.ts';
 import { addMessage } from '#lib/server/notifications/outbox.ts';
@@ -8,7 +8,12 @@ import { appPool, platformPool } from '../../../../../tests/db/connections.ts';
 import { addOrder } from '../../../../../tests/db/order-data.ts';
 import { addStore, type TestStore } from '../../../../../tests/db/stores.ts';
 import { cleanUp } from './clean-up.ts';
+import { sellerOf } from '#lib/domain/receipt.ts';
+import { messageStore, storeSettings } from '#lib/server/modules/tenancy/index.ts';
 import { createStaffOrders, type Actor } from './staff.ts';
+
+// The other modules' index reads this setting of the app. Their pool is never used here.
+vi.mock('$app/env/private', () => ({ DATABASE_APP_URL: '' }));
 
 let platform: pg.Pool;
 let app: pg.Pool;
@@ -21,7 +26,8 @@ let bo: Actor;
 const names = new Map<string, string>();
 const staff = createStaffOrders({
 	nameOf: (_tx, accountId) => Promise.resolve(names.get(accountId) ?? null),
-	addMessage
+	addMessage,
+	storeSeller: async (tx) => sellerOf((await messageStore(tx)).name, await storeSettings(tx))
 });
 
 async function addStaff(name: string, role: 'staff' | 'owner'): Promise<Actor> {

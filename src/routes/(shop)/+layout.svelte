@@ -61,6 +61,11 @@
 	{/if}
 </svelte:head>
 
-<Layout shop={data.shop} account={data.account} cartNote={moved ? null : data.cartNote}>
+<!-- A receipt is printed on its own. -->
+{#if page.status === 200 && page.route.id?.endsWith('/receipt')}
 	{@render children()}
-</Layout>
+{:else}
+	<Layout shop={data.shop} account={data.account} cartNote={moved ? null : data.cartNote}>
+		{@render children()}
+	</Layout>
+{/if}

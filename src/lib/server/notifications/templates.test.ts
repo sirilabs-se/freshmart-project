@@ -194,3 +194,57 @@ describe('order-changed', () => {
 		expect(written.text + written.html).not.toMatch(/https?:|<a |href=|undefined/);
 	});
 });
+
+describe('the receipt', () => {
+	const receipt = {
+		number: 'FM000001',
+		// Half past midnight on 2 January in Sweden.
+		deliveredAt: '2027-01-01T23:30:00.000Z',
+		items: [{ name: 'Oat milk', sizeText: '1 l', quantity: 2, unitPriceOre: 2000, totalOre: 4000 }],
+		subtotalOre: 4000,
+		discountOre: 500,
+		promoCode: 'SAVE',
+		deliveryOre: 4950,
+		totalOre: 8450,
+		vatLines: [{ percent: 6, amountOre: 8450, vatOre: 478 }],
+		method: 'cash',
+		paidOre: 8500,
+		roundingOre: 50,
+		seller: {
+			legalName: 'Shop AB',
+			orgNumber: '556000-0000',
+			address: 'Gatan 1',
+			email: 'hello@shop.example',
+			phone: '08-1'
+		}
+	};
+
+	it.each([
+		['en', 'Receipt', '2 January 2027', 'Cash rounding: 0.50 SEK', 'Paid by cash: 85.00 SEK'],
+		['sv', 'Kvitto', '2 januari 2027', 'Öresavrundning: 0,50', 'Betalt kontant: 85,00']
+	] as const)('is written in %s, with every value and no link', (locale, word, ...expected) => {
+		const { subject, text, html } = render('order-receipt', receipt, locale, store);
+		expect(subject.toLowerCase()).toContain(word.toLowerCase());
+		for (const part of [
+			...expected,
+			'Oat milk',
+			'1 l',
+			'SAVE',
+			'Shop AB',
+			'556000-0000',
+			'Gatan 1'
+		])
+			expect(text.replace(/\u00a0/g, ' ')).toContain(part);
+		expect(text).not.toMatch(/https?:|invoice|faktura/i);
+		expect(html).not.toContain('<a ');
+	});
+
+	it.each([
+		['en', 'Cash rounding: −0.04 SEK', 'Paid by cash: 145.00 SEK'],
+		['sv', 'Öresavrundning: −0,04 kr', 'Betalt kontant: 145,00 kr']
+	] as const)('writes cash that is rounded down in %s', (locale, ...expected) => {
+		const down = { ...receipt, totalOre: 14504, paidOre: 14500, roundingOre: -4 };
+		const text = render('order-receipt', down, locale, store).text.replace(/\u00a0/g, ' ');
+		for (const part of expected) expect(text).toContain(part);
+	});
+});

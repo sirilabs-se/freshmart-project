@@ -382,6 +382,7 @@ export type Template = {
 		account?: boolean;
 		asked?: boolean;
 		cancelled?: CancelResult | null;
+		receiptHref: string;
 	}>;
 	Orders: Component<{ shop: Shop; view: OrderListView; cancelled: CancelResult | null }>;
 	/** The start page. */
