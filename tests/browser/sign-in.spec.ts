@@ -9,6 +9,7 @@ import { testEnv } from '../db/env.ts';
 import { addCategory, addProduct } from '../db/catalogue-data.ts';
 import { addStore, type TestStore } from '../db/stores.ts';
 import { at, request } from './http.ts';
+import { ready } from './ready.ts';
 
 const password = 'Abcdef1!';
 
@@ -258,9 +259,9 @@ for (const javaScriptEnabled of [true, false]) {
 test('the rules show while a password is typed', async ({ page }) => {
 	await page.goto(at(host, '/register'));
 	await passwordField(page).fill('abcdefgh');
-	await expect(page.getByText('Password strength: 1 of 4')).toBeVisible();
+	await expect(page.getByText('Password strength: Weak')).toBeVisible();
 	await passwordField(page).fill(password);
-	await expect(page.getByText('Password strength: 4 of 4')).toBeVisible();
+	await expect(page.getByText('Password strength: Strong')).toBeVisible();
 });
 
 const form = (path: string, values: Record<string, string>, headers: Record<string, string> = {}) =>
@@ -634,6 +635,121 @@ test.describe(() => {
 	});
 });
 
+/** The rules of a new password, and the line that names how strong it is. */
+const rules = (page: Page) => page.getByText('Your password needs');
+
+/** Opens a page where a password is chosen, with `field` as its name there. */
+async function choosing(page: Page, which: 'register' | 'reset' | 'profile') {
+	if (which === 'register') await page.goto(at(host, '/register'));
+	else {
+		const email = newEmail();
+		const { cookie } = await account(email);
+		if (which === 'reset') {
+			await form('/forgot-password', { email });
+			const { rows } = await platform.query<{ link: string }>(
+				`select payload->>'link' as link from notifications
+				where recipient = $1 and tenant_id = $2 order by id desc limit 1`,
+				[email, store.tenantId]
+			);
+			const { pathname, search } = new URL(rows[0].link);
+			await page.goto(at(host, pathname + search));
+		} else {
+			const [name, value] = cookie.split(';')[0].split('=');
+			await page.context().addCookies([{ name, value, url: at(host, '/') }]);
+			await page.goto(at(host, '/account/profile'));
+		}
+	}
+	if (which === 'profile') await ready(page);
+	return page.getByLabel(which === 'register' ? 'Password' : 'New password', { exact: true });
+}
+
+for (const which of ['register', 'reset', 'profile'] as const) {
+	test(`the password rules show from when the field has the focus: ${which}`, async ({ page }) => {
+		const input = await choosing(page, which);
+		await expect(page.getByText('Password strength', { exact: true })).toBeVisible();
+		await expect(rules(page)).toBeHidden();
+		await input.focus();
+		await expect(rules(page)).toBeVisible();
+		await expect(input).toHaveAccessibleDescription(/Password strength.*At least 8 characters/);
+		await input.blur();
+		await expect(rules(page)).toBeVisible();
+
+		await input.fill(password);
+		await expect(rules(page)).toBeHidden();
+		await expect(input).toHaveAccessibleDescription('Password strength: Strong');
+		await input.fill('abc');
+		await expect(rules(page)).toBeVisible();
+	});
+}
+
+test('one click ticks the terms with a password rule missing', async ({ page }) => {
+	await page.goto(at(host, '/register'));
+	const input = passwordField(page);
+	await expect(async () => {
+		await input.blur();
+		await input.focus();
+		await expect(rules(page)).toBeVisible({ timeout: 500 });
+	}).toPass();
+	await input.fill('abc');
+	const terms = page.getByRole('checkbox');
+	await terms.click();
+	await expect(terms).toBeChecked();
+});
+
+for (const [locale, label, words] of [
+	['en', 'Password strength', ['Weak', 'Weak', 'Fair', 'Good', 'Strong']],
+	['sv', 'Lösenordets styrka', ['Svagt', 'Svagt', 'Okej', 'Bra', 'Starkt']]
+] as const) {
+	test(`the strength has a word and a colour for each rule met, in ${locale}`, async ({ page }) => {
+		await page.context().addCookies([{ name: 'PARAGLIDE_LOCALE', value: locale, url: at(host) }]);
+		await page.goto(at(host, '/register'));
+		const input = page.locator('input[name="password"]');
+		/** The colours of the bars, as the names of the theme's colours. */
+		const bars = () =>
+			page.locator('[data-strength-bars]').evaluate((box) => {
+				const probe = box.appendChild(document.createElement('i'));
+				const names = new Map<string, string>();
+				for (const name of ['danger', 'offer-400', 'brand-600', 'line']) {
+					probe.style.backgroundColor = `var(--color-${name})`;
+					names.set(getComputedStyle(probe).backgroundColor, name);
+				}
+				probe.remove();
+				return [...box.children].map((bar) => names.get(getComputedStyle(bar).backgroundColor));
+			});
+		const measured = [
+			['a', 0, 'danger'],
+			['abcdefgh', 1, 'danger'],
+			['Abcdefgh', 2, 'offer-400'],
+			['Abcdefg1', 3, 'offer-400'],
+			[password, 4, 'brand-600']
+		] as const;
+		for (const [value, met, colour] of measured) {
+			await expect(async () => {
+				await input.fill(value);
+				await expect(page.getByText(`${label}: ${words[met]}`, { exact: true })).toBeVisible({
+					timeout: 500
+				});
+			}).toPass();
+			expect(await bars()).toEqual([0, 1, 2, 3].map((i) => (i < met ? colour : 'line')));
+		}
+		await input.fill('');
+		await expect(page.getByText(label, { exact: true })).toBeVisible();
+	});
+}
+
+test('a password field with the focus shows its rules when the script loads', async ({ page }) => {
+	let release = () => {};
+	const held = new Promise<void>((resolve) => (release = resolve));
+	await page.route('**/*.js', async (route) => {
+		await held;
+		await route.continue();
+	});
+	await page.goto(at(host, '/register'), { waitUntil: 'commit' });
+	await passwordField(page).focus();
+	release();
+	await expect(rules(page)).toBeVisible();
+});
+
 test('a password typed before the page was ready is measured', async ({ page }) => {
 	let release = () => {};
 	const held = new Promise<void>((resolve) => (release = resolve));
@@ -644,5 +760,5 @@ test('a password typed before the page was ready is measured', async ({ page }) 
 	await page.goto(at(host, '/register'), { waitUntil: 'commit' });
 	await passwordField(page).fill(password);
 	release();
-	await expect(page.getByText('Password strength: 4 of 4')).toBeVisible();
+	await expect(page.getByText('Password strength: Strong')).toBeVisible();
 });

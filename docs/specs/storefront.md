@@ -99,6 +99,8 @@ The design marks an order that is out as two finished steps; use the table above
 
 **Account menu.** The name, or the email until there is one; Profile, Orders, Addresses and "Sign out". Other links are added as their pages are built. The account navigation shows the same pages.
 
+**Choosing a password** (register, reset password and profile). Below the field are four strength bars and a word: Weak (0 or 1 rules met), Fair, Good or Strong, in red, yellow, yellow and green; an empty field shows only "Password strength". The rules are below the bars, hidden until the field gets the focus. They stay open when the focus leaves, close when all four are met and open again when one is not. This differs from the design's pop-up, which closes on blur: here the page would move under a tap on the checkbox below. Without JavaScript the rules are written out below the field.
+
 **Profile.** First name, last name and a Swedish phone number, stored as `+46…`. In these and in the address fields, control characters (line breaks included) and the characters that force the direction of text (U+202A to U+202E, U+2066 to U+2069) are refused, and a text with nothing visible in it counts as empty. The email is shown but cannot be changed in the MVP, because a new address would have to be confirmed. "Forgot password?" is next to the current password, and `/forgot-password` works for someone who is signed in. Add "Delete account", confirmed with the password; staff and owners do not see it.
 
 **Addresses.** At most 20.
