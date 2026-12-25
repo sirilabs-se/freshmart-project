@@ -85,6 +85,28 @@ describe('the role addresses', () => {
 		}
 	});
 
+	it('stop before anything is written when the admin address has another host', () => {
+		const folder = mkdtempSync(join(tmpdir(), 'fm-online-'));
+		const path = join(folder, '.env.online');
+		const old = 'postgres://fm_app:pw@ep-old-1.eu.aws.neon.tech/freshmart';
+		writeFileSync(path, `DATABASE_ADMIN_URL=${neon}\nDATABASE_APP_URL=${old}\n`);
+		try {
+			const written = readFileSync(path, 'utf8');
+			let message = '';
+			try {
+				withRoleAddresses(path, readEnvFile(path));
+			} catch (error) {
+				message = (error as Error).message;
+			}
+			expect(message).toContain('DATABASE_APP_URL');
+			expect(message).toContain('Delete those lines');
+			expect(message).not.toContain('neon.tech');
+			expect(readFileSync(path, 'utf8')).toBe(written);
+		} finally {
+			rmSync(folder, { recursive: true });
+		}
+	});
+
 	it('get long random passwords with every kind of character', () => {
 		const password = randomPassword();
 		expect(password.length).toBeGreaterThan(40);

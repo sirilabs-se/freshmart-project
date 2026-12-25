@@ -2,7 +2,7 @@
 // store's own domain, and Ctrl+C.
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -135,3 +135,62 @@ ONLINE_ALLOWED_EMAILS=${email}
 		rmSync(folder, { recursive: true });
 	}
 });
+
+/** A `cloudflared` that never gives a name: it prints a reason, then exits or waits. */
+const broken = (then: 'exit' | 'wait') => `#!/usr/bin/env node
+if (process.argv[2] === '--version') {
+	console.log('cloudflared version 2026.12.2 (built 2026-12-17)');
+} else {
+	require('node:fs').writeFileSync(__dirname + '/started', '');
+	console.error('ERR no tunnel for ${email}');
+	${then === 'exit' ? 'process.exitCode = 1;' : 'setInterval(() => {}, 1000);'}
+}
+`;
+
+for (const [when, then, waitMs, interrupt] of [
+	['cloudflared exits', 'exit', 60_000, false],
+	['the wait runs out', 'wait', 2000, false],
+	['Ctrl+C stops the wait', 'wait', 60_000, true]
+] as const) {
+	test(`online without a tunnel name, when ${when}`, async () => {
+		const platform = platformPool();
+		const store = await addStore(platform, 'online-broken');
+		await platform.end();
+		const folder = mkdtempSync(join(tmpdir(), 'fm-online-'));
+		writeFileSync(join(folder, 'cloudflared'), broken(then));
+		chmodSync(join(folder, 'cloudflared'), 0o755);
+		const settings = join(folder, '.env.online');
+		writeFileSync(
+			settings,
+			`DATABASE_APP_URL=${testEnv.DATABASE_APP_URL}
+DATABASE_PLATFORM_URL=${testEnv.DATABASE_PLATFORM_URL}
+ONLINE_ALLOWED_EMAILS=${email}
+`
+		);
+		try {
+			const script = spawn(
+				'node',
+				['tests/db/online-for-test.ts', settings, store.slug, `${port}`, `${waitMs}`],
+				{ env: { PATH: `${folder}:${process.env.PATH}`, HOME: process.env.HOME } }
+			);
+			let output = '';
+			script.stdout.on('data', (chunk: Buffer) => (output += chunk.toString()));
+			script.stderr.on('data', (chunk: Buffer) => (output += chunk.toString()));
+			const exited = new Promise<number | null>((resolve) => script.on('close', resolve));
+			if (interrupt) {
+				await expect.poll(() => existsSync(join(folder, 'started'))).toBe(true);
+				script.kill('SIGINT');
+				expect(await exited).toBe(0);
+				expect(output).not.toContain('ERR no tunnel');
+				expect(output).not.toContain('stopped');
+			} else {
+				expect(await exited).toBe(1);
+				expect(output).toContain('ERR no tunnel for [email]');
+				expect(output.includes('gave no name within 2 seconds')).toBe(then === 'wait');
+			}
+			expect(output).not.toContain(email);
+		} finally {
+			rmSync(folder, { recursive: true });
+		}
+	});
+}

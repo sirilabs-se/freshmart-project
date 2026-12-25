@@ -55,7 +55,7 @@ export async function setupDatabase(env: Env, log: (line: string) => void = cons
 
 		for (const role of roles) {
 			const { rows } = await client.query<Record<string, boolean>>(
-				`select rolcanlogin, rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls
+				`select rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls
 				from pg_roles where rolname = $1`,
 				[role.name]
 			);

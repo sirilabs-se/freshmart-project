@@ -22,13 +22,22 @@ type Options = {
 	hostProblem?: typeof neonProblem;
 	build?: boolean;
 	port?: number;
+	/** How long the tunnel may take to give its name. */
+	tunnelWaitMs?: number;
 };
 
 /** The tunnel's name has hyphens, which tells it from Cloudflare's own `api.trycloudflare.com`. */
 const tunnelName = /https:\/\/([a-z0-9]+(?:-[a-z0-9]+)+\.trycloudflare\.com)/;
 
 export async function runOnline(options: Options): Promise<number> {
-	const { path, store, hostProblem = neonProblem, build = true, port = 3000 } = options;
+	const {
+		path,
+		store,
+		hostProblem = neonProblem,
+		build = true,
+		port = 3000,
+		tunnelWaitMs = 60_000
+	} = options;
 	const env = readEnvFile(path);
 	for (const name of ['DATABASE_APP_URL', 'DATABASE_PLATFORM_URL']) {
 		const problem = hostProblem(name, env[name]);
@@ -117,7 +126,11 @@ export async function runOnline(options: Options): Promise<number> {
 	}
 
 	const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
-	const onSignal = () => void stop(0);
+	let interrupted = false;
+	const onSignal = () => {
+		interrupted = true;
+		void stop(0);
+	};
 	for (const signal of signals) process.on(signal, onSignal);
 
 	try {
@@ -134,13 +147,23 @@ export async function runOnline(options: Options): Promise<number> {
 			base
 		);
 		let tunnelText = '';
-		const late = setTimeout(() => void stop(1), 60_000);
+		let ranOut = false;
+		const late = setTimeout(() => {
+			ranOut = true;
+			void stop(1);
+		}, tunnelWaitMs);
 		const name = await waitFor(tunnel, tunnelName, (text) => {
-			tunnelText = (tunnelText + text).slice(-2000);
+			tunnelText = (tunnelText + text).slice(-20_000);
 		});
 		clearTimeout(late);
 		if (!name) {
-			if (!stopping) console.error(redact(tunnelText));
+			// After Ctrl+C there is nothing to explain.
+			if (!interrupted) {
+				if (ranOut)
+					console.error(`cloudflared gave no name within ${tunnelWaitMs / 1000} seconds.`);
+				// Taken out first, then shortened, so that no half of an address is left.
+				console.error(redact(tunnelText).slice(-2000));
+			}
 			await stop(1);
 			return await finished;
 		}

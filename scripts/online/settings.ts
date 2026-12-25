@@ -90,6 +90,16 @@ export function roleAddress(admin: string, role: string, password: string, datab
 
 /** Writes the role addresses that the file does not have yet, and returns all settings. */
 export function withRoleAddresses(path: string, env: Env, database = 'freshmart'): Env {
+	// Or the roles would be made on the admin's server, and the tables on the old one.
+	const host = new URL(env.DATABASE_ADMIN_URL!).host;
+	const elsewhere = Object.keys(roleSettings).filter(
+		(name) => env[name] && new URL(env[name]).host !== host
+	);
+	if (elsewhere.length)
+		throw new Error(
+			`The host has changed since ${elsewhere.join(', ')} were written. ` +
+				'Delete those lines from .env.online and run the setup again.'
+		);
 	const added: Env = {};
 	for (const [name, role] of Object.entries(roleSettings)) {
 		if (!env[name])
