@@ -195,6 +195,28 @@ describe('db:sample', () => {
 		expect(settings(after).next_order_number).toBe(1237);
 	});
 
+	it('gives each sample customer one order in each status, once', async () => {
+		await addSampleStores(platformUrl);
+		const stores = await addSampleStores(platformUrl);
+		for (const store of stores) {
+			const { rows } = await platform.query<Row>(
+				`select o.status, o.number, o.total_ore from orders o join accounts a on a.id = o.account_id
+				where o.tenant_id = $1 and a.email = 'customer@example.com' order by o.placed_at`,
+				[store.tenantId]
+			);
+			expect(rows.map((row) => row.status)).toEqual([
+				'cancelled',
+				'delivered',
+				'out_for_delivery',
+				'packed',
+				'placed'
+			]);
+			const numbers = rows.map((row) => String(row.number));
+			expect(numbers).toEqual([...numbers].sort());
+			expect(rows.every((row) => Number(row.total_ore) > 0)).toBe(true);
+		}
+	});
+
 	it('leaves another store alone', async () => {
 		const before = await rowsOfStore(other.tenantId);
 		await addSampleStores(platformUrl);

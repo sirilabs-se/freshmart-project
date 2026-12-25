@@ -2,7 +2,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
-	let { data }: PageProps = $props();
+	let { data, form }: PageProps = $props();
 </script>
 
 <svelte:head>
@@ -15,4 +15,10 @@
 	<meta name="referrer" content="strict-origin" />
 </svelte:head>
 
-<data.template.Order shop={data.shop} order={data.order} placed={data.placed} />
+<data.template.Order
+	shop={data.shop}
+	order={data.order}
+	placed={data.placed}
+	asked={data.asked}
+	cancelled={form?.cancel ?? null}
+/>

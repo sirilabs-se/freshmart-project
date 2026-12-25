@@ -10,6 +10,11 @@ export const accountLinks = () => [
 		label: m.profile()
 	},
 	{
+		route: '/(shop)/account/orders',
+		href: resolve('/(shop)/account/orders'),
+		label: m.orders()
+	},
+	{
 		route: '/(shop)/account/addresses',
 		href: resolve('/(shop)/account/addresses'),
 		label: m.addresses()

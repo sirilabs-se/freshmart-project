@@ -7,6 +7,7 @@ export { default as Home } from './Home.svelte';
 export { default as Layout } from './Layout.svelte';
 export { default as NotFound } from './NotFound.svelte';
 export { default as Order } from './Order.svelte';
+export { default as Orders } from './Orders.svelte';
 export { default as Product } from './Product.svelte';
 export { default as ProductList } from './ProductList.svelte';
 export { default as Profile } from './Profile.svelte';

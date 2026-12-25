@@ -6,6 +6,7 @@ export {
 	organicProducts,
 	productBySlug,
 	productPage,
+	productsByIds,
 	productsInCategory,
 	savePopularity,
 	searchProducts,

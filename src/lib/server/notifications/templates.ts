@@ -21,7 +21,8 @@ export type Rendered = { subject: string; text: string; html: string };
 type Content = {
 	subject: string;
 	paragraphs: string[];
-	link: { label: string; url: string };
+	/** Left out where there is nothing to open. */
+	link?: { label: string; url: string };
 	/** Parts with a heading, after the rest: one line per entry. */
 	sections?: { heading: string; lines: string[] }[];
 };
@@ -139,6 +140,17 @@ function writeOrder(order: z.output<typeof orderPlaced>, store: string, locale: 
 
 export const templates = {
 	'order-placed': template(orderPlaced, writeOrder),
+	// No link: the token of the order's link is not stored.
+	'order-cancelled': template(
+		z.strictObject({ number: z.string(), totalOre: ore }),
+		({ number, totalOre }, store, locale) => ({
+			subject: m.email_cancelled_subject({ store, number }, { locale }),
+			paragraphs: [
+				m.email_cancelled_text({ number }, { locale }),
+				m.email_cancelled_total({ amount: formatAmount(totalOre, locale) }, { locale })
+			]
+		})
+	),
 	'confirm-address': template(z.strictObject({ link: webLink }), ({ link }, store, locale) => ({
 		subject: m.email_confirm_subject({ store }, { locale }),
 		paragraphs: [
@@ -234,7 +246,11 @@ export function render(
 	const [first, ...rest] = paragraphs;
 
 	const parts = sections.map(({ heading, lines }) => [heading, ...lines].join('\n'));
-	const text = [first, `${link.label}: ${link.url}`, ...rest, ...parts, storeName].join('\n\n');
+	const linked = link ? [`${link.label}: ${link.url}`] : [];
+	const text = [first, ...linked, ...rest, ...parts, storeName].join('\n\n');
+	const button = link
+		? `\n<p><a href="${escape(link.url)}" style="color: ${colour}; font-weight: bold">${escape(link.label)}</a></p>`
+		: '';
 	const htmlParts = sections.map(
 		({ heading, lines }) =>
 			`\n<h2 style="font-size: 16px">${escape(heading)}</h2>\n<p>${lines.map(escape).join('<br>\n')}</p>`
@@ -244,8 +260,7 @@ export function render(
 <head><meta charset="utf-8"><title>${escape(subject)}</title></head>
 <body style="font-family: sans-serif; line-height: 1.5">
 <h1 style="color: ${colour}; font-size: 20px">${escape(storeName)}</h1>
-<p>${escape(first)}</p>
-<p><a href="${escape(link.url)}" style="color: ${colour}; font-weight: bold">${escape(link.label)}</a></p>
+<p>${escape(first)}</p>${button}
 ${rest.map((paragraph) => `<p>${escape(paragraph)}</p>`).join('\n')}${htmlParts.join('')}
 </body>
 </html>`;

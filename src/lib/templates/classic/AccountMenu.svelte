@@ -46,7 +46,7 @@
 					<a
 						href={link.href}
 						class="flex min-h-11 items-center rounded-control px-3 transition-colors hover:bg-brand-50"
-						aria-current={page.route.id === link.route ? 'page' : undefined}
+						aria-current={page.route.id?.startsWith(link.route) ? 'page' : undefined}
 					>
 						{link.label}
 					</a>

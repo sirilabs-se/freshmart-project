@@ -33,9 +33,9 @@ To try registration:
 2. Open `/dev/messages` (the message can take about 5 seconds) and follow the link.
 3. Enter your password. You are now signed in.
 
-The sample customers have a name, a phone number and two addresses; see them under "Account" in the header.
+The sample customers have a name, a phone number, two addresses and one order in each status; see them under "Account" in the header.
 
-Sample promo codes for the cart: `FIRSTTIME20` (first order, so sign in first), `SAVE10` and the expired `SUMMER15` in FreshMart; `VÄLKOMMEN10` in Åkes Livs.
+Sample promo codes for the cart: `FIRSTTIME20` (first order: register a new account, because the sample customers have orders), `SAVE10` and the expired `SUMMER15` in FreshMart; `VÄLKOMMEN10` in Åkes Livs.
 
 For a forgotten password, follow "Forgot password?" on `/login`; the link is at `/dev/messages` too.
 

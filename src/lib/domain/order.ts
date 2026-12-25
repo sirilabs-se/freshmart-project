@@ -134,6 +134,36 @@ export function changesSince(
 
 export type OrderStatus = 'placed' | 'packed' | 'out_for_delivery' | 'delivered' | 'cancelled';
 
+/**
+ * Which step may follow which (ADR 5), for customers and staff alike. A customer can only cancel,
+ * and only until the order is packed; the link of an order counts as its customer.
+ */
+export function canBecome(from: OrderStatus, to: OrderStatus, by: 'customer' | 'staff'): boolean {
+	if (by === 'customer') return from === 'placed' && to === 'cancelled';
+	const next: Record<OrderStatus, OrderStatus[]> = {
+		placed: ['packed', 'cancelled'],
+		packed: ['out_for_delivery', 'cancelled'],
+		out_for_delivery: ['delivered', 'cancelled'],
+		delivered: [],
+		cancelled: []
+	};
+	return next[from].includes(to);
+}
+
+/** The filters of "Orders" and the statuses each one shows; `all` shows every one. */
+export const orderFilters = {
+	all: null,
+	processing: ['placed', 'packed'],
+	out: ['out_for_delivery'],
+	delivered: ['delivered'],
+	cancelled: ['cancelled']
+} as const satisfies Record<string, readonly OrderStatus[] | null>;
+
+export type OrderFilter = keyof typeof orderFilters;
+
+export const orderFilter = (value: string | null): OrderFilter =>
+	value && Object.hasOwn(orderFilters, value) ? (value as OrderFilter) : 'all';
+
 /** How many of the four steps are finished; null for a cancelled order, which has none. */
 export const finishedSteps = (status: OrderStatus): number | null =>
 	({ placed: 1, packed: 2, out_for_delivery: 3, delivered: 4, cancelled: null })[status];

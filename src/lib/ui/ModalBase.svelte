@@ -33,7 +33,9 @@
 
 	function closed() {
 		open = false;
-		returnFocusTo?.focus();
+		// This runs a moment after the dialog has closed: what has taken the focus since keeps it.
+		const now = document.activeElement;
+		if (!now || now === document.body || dialog.contains(now)) returnFocusTo?.focus();
 		returnFocusTo = null;
 	}
 

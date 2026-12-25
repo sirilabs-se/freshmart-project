@@ -6,7 +6,8 @@ import {
 	orderProblems,
 	seenOf,
 	type OrderInput,
-	type PricedCart
+	type PricedCart,
+	canBecome
 } from './order.ts';
 
 const good: OrderInput = {
@@ -111,5 +112,26 @@ describe('the steps of an order', () => {
 				finishedSteps
 			)
 		).toEqual([1, 2, 3, 4, null]);
+	});
+});
+
+describe('which step may follow which', () => {
+	const all = ['placed', 'packed', 'out_for_delivery', 'delivered', 'cancelled'] as const;
+	const allowed = (by: 'customer' | 'staff') =>
+		all.flatMap((from) => all.filter((to) => canBecome(from, to, by)).map((to) => `${from} ${to}`));
+
+	it('lets a customer only cancel, and only until the order is packed', () => {
+		expect(allowed('customer')).toEqual(['placed cancelled']);
+	});
+
+	it('lets staff move an order on, or cancel one that is not delivered', () => {
+		expect(allowed('staff')).toEqual([
+			'placed packed',
+			'placed cancelled',
+			'packed out_for_delivery',
+			'packed cancelled',
+			'out_for_delivery delivered',
+			'out_for_delivery cancelled'
+		]);
 	});
 });

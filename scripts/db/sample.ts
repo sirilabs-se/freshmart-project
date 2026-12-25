@@ -1,6 +1,6 @@
 // Adds the two sample stores with their products, or puts their sample values back. Safe to run
-// again: stores and products are found by slug, ids stay, next_order_number is never changed, and
-// nothing is deleted but the price history of the sample products (sample-catalogue.ts).
+// again: stores and products are found by slug, ids stay, next_order_number only moves on when a
+// sample order is added, and nothing is deleted but the price history of the sample products (sample-catalogue.ts).
 // Runs as fm_platform, which may reach every store. Never runs in production.
 import { and, eq } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -19,6 +19,7 @@ import {
 import { nonLocalProblem } from './local.ts';
 import { databaseReason } from './reason.ts';
 import { addSampleCatalogue } from './sample-catalogue.ts';
+import { addSampleOrders } from './sample-orders.ts';
 import { sampleCatalogues } from './sample-data/catalogue.ts';
 import { samplePages } from './sample-data/pages.ts';
 import { sampleCustomerEmail, sampleStores, type SampleStore } from './sample-data/stores.ts';
@@ -152,6 +153,13 @@ export async function addSampleStores(
 					.onConflictDoUpdate({ target: [accounts.tenantId, accounts.email], set: customer })
 					.returning({ id: accounts.id });
 				await addSampleAddresses(tx, tenant.id, account.id, sampleAddresses);
+				await addSampleOrders(
+					tx,
+					{ tenantId: tenant.id, branchId, accountId: account.id },
+					sample,
+					sampleCustomerEmail,
+					now
+				);
 
 				added.push({ slug: sample.slug, name: sample.name, tenantId: tenant.id });
 			}
