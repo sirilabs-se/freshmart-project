@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Packing slip | FreshMart</title>
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <script src="../assets/theme.js"></script>
+  <script src="assets/admin-theme.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.5"></script>
+  <style>
+    /* One A4 page per sheet. Long orders continue on the next page. */
+    @page {
+      size: A4;
+      margin: 12mm;
+      @bottom-right { content: counter(page) " / " counter(pages); font-size: 9pt; }
+    }
+  </style>
+</head>
+<body class="bg-tile print:bg-white">
+  <div id="toolbar" class="mx-auto flex max-w-[210mm] flex-wrap items-center justify-between gap-3 px-4 py-3 print:hidden"></div>
+  <main id="slip" class="mx-auto mb-8 min-h-[297mm] w-full max-w-[210mm] bg-white p-[12mm] text-[10.5pt] leading-snug text-ink shadow-card print:m-0 print:min-h-0 print:max-w-none print:p-0 print:shadow-none"></main>
+
+  <script src="assets/i18n.js"></script>
+  <script src="assets/data.js"></script>
+  <script src="assets/admin.js"></script>
+  <script src="assets/packing-slip.js"></script>
+</body>
+</html>
