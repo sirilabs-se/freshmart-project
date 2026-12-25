@@ -121,3 +121,5 @@ The design marks an order that is out as two finished steps; use the table above
 The email of a placed order does not include the customer's note to the driver: anyone can order with someone else's address, and the note would carry their text and links from the store. The order page shows it.
 
 Messages use the language the customer ordered in.
+
+**The order's text.** One SMS: the store's name, the order number, the total and the private link, and nothing the customer typed. At most 160 characters of the GSM 03.38 alphabet: other letters in the store's name are replaced, and a long name is cut, never the number, the total or the link. When even those do not fit, because of a very long hostname, no text is sent. Only to a Swedish mobile number (070, 072, 073, 076, 079), at most 5 to one number and 200 from one store in 24 hours; otherwise the order is placed with its email only.

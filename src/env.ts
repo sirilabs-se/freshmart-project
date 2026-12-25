@@ -39,6 +39,16 @@ export const variables = defineEnvVars({
 		description: 'Needed with EMAIL_PROVIDER=smtp: the address emails come from.',
 		schema: (value) => value ?? ''
 	},
+	SMS_PROVIDER: {
+		description:
+			'"preview" (the default) sends nothing; texts show on /dev/messages. "none" turns texts off. "mac" sends through Messages on this Mac, only with the development server.',
+		schema: (value) => value ?? ''
+	},
+	SMS_TEST_RECIPIENTS: {
+		description:
+			'Needed with SMS_PROVIDER=mac: the only mobile numbers that get a text, separated by commas.',
+		schema: (value) => value ?? ''
+	},
 	PLATFORM_DOMAIN: {
 		description:
 			'Stores are at <slug>.PLATFORM_DOMAIN, and platform admin at admin.PLATFORM_DOMAIN. Required to start, not to build.',

@@ -183,9 +183,10 @@ export function createOrderFlows(needs: OrderNeeds) {
 		// Last: it makes the store's other orders wait.
 		const number = await nextOrderNumber(tx);
 		const order = await orders.addOrder(tx, { ...values, number }, items);
-		// In the order's transaction: no order without its email, and no email without an order.
+		// In the order's transaction: no order without its messages, and none without an order.
 		const { origin, locale } = input;
-		await confirm(tx, order.id, { origin, locale, linkToken: linkTokenOf(input.key) });
+		const linkToken = linkTokenOf(input.key);
+		await confirm(tx, order.id, { origin, locale, linkToken, storeId, now });
 		return { ok: true, order };
 	}
 

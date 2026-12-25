@@ -21,7 +21,10 @@ export const limits = {
 	refusedCodeByIp: { max: 20, windowMs: 15 * minute },
 	/** Orders that were placed. */
 	orderByPhone: { max: 5, windowMs: 60 * minute },
-	orderByIp: { max: 20, windowMs: 60 * minute }
+	orderByIp: { max: 20, windowMs: 60 * minute },
+	/** Texts, which cost money: to one number, and from one store. */
+	textByPhone: { max: 5, windowMs: 24 * 60 * minute },
+	textByStore: { max: 200, windowMs: 24 * 60 * minute }
 } as const;
 
 export type LimitName = keyof typeof limits;
@@ -88,6 +91,32 @@ export async function count(tx: TenantTx, storeId: string, hits: Hit[], now: Dat
 			.returning();
 		if (row.count > max) throw new OverLimit(new Date(row.windowStart.getTime() + windowMs));
 	}
+}
+
+/**
+ * For what is left out when over a limit, while the caller's transaction goes on: counts against
+ * every limit or none of them, and names the one that is full.
+ */
+export async function countIfUnder(
+	tx: TenantTx,
+	storeId: string,
+	hits: Hit[],
+	now: Date
+): Promise<LimitName | null> {
+	let full: LimitName | null = null;
+	try {
+		// A savepoint, which a full limit rolls back to.
+		await tx.transaction(async (savepoint) => {
+			for (const hit of hits) {
+				full = hit.limit;
+				await count(savepoint as TenantTx, storeId, [hit], now);
+			}
+			full = null;
+		});
+	} catch (error) {
+		if (!(error instanceof OverLimit)) throw error;
+	}
+	return full;
 }
 
 /** Forgets every try counted against this limit. */

@@ -201,7 +201,7 @@ works without JavaScript; with it the postcode is checked as it is typed. -->
 			label: m.phone(),
 			autocomplete: 'tel',
 			type: 'tel',
-			hint: m.checkout_phone_hint(),
+			hint: page.texts ? m.checkout_phone_hint_texts() : m.checkout_phone_hint(),
 			error: fieldError(problems, 'phone'),
 			wide: false
 		}

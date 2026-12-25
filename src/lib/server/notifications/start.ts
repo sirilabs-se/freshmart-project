@@ -2,7 +2,14 @@
 import { withTenant } from '#lib/server/db/index.ts';
 import { createPlatformDb } from '#lib/server/db/platform-pool.ts';
 import { messageStore } from '#lib/server/modules/tenancy/index.ts';
-import { createSmtpSender, emailSettings, previewSender } from './senders.ts';
+import {
+	createMacSender,
+	createSmtpSender,
+	emailSettings,
+	previewSender,
+	previewTextSender,
+	smsSettings
+} from './senders.ts';
 import { createWorker } from './worker.ts';
 
 const started = Symbol.for('freshmart.outbox');
@@ -12,9 +19,19 @@ export function startOutbox(env: {
 	provider?: string;
 	smtpUrl?: string;
 	from?: string;
+	smsProvider?: string;
+	smsRecipients?: string;
+	dev: boolean;
 }) {
 	// First, so that wrong settings stop the app.
 	const settings = emailSettings({ provider: env.provider, url: env.smtpUrl, from: env.from });
+
+	const texts = smsSettings({
+		provider: env.smsProvider,
+		recipients: env.smsRecipients,
+		dev: env.dev,
+		platform: process.platform
+	});
 
 	// The development server may run init again: keep one worker.
 	const global = globalThis as { [started]?: boolean };
@@ -26,7 +43,13 @@ export function startOutbox(env: {
 		db: database.db,
 		readStore: (tenantId) => withTenant(tenantId, messageStore),
 		sender:
-			settings.provider === 'smtp' ? createSmtpSender(settings.url, settings.from) : previewSender
+			settings.provider === 'smtp' ? createSmtpSender(settings.url, settings.from) : previewSender,
+		textSender:
+			texts.provider === 'mac'
+				? createMacSender(texts.recipients)
+				: texts.provider === 'preview'
+					? previewTextSender
+					: null
 	});
 	worker.start();
 

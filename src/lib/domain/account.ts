@@ -174,6 +174,9 @@ export const detailsProblems = (input: Details): Problems =>
 			textProblem(input.phone, 'phone') ?? (normalizedPhone(input.phone) ? undefined : 'invalid')
 	});
 
+/** True for a number as `normalizedPhone` gives it that is a Swedish mobile: 070, 072, 073, 076, 079. */
+export const isSwedishMobile = (phone: string) => /^\+467[02369]\d{7}$/.test(phone);
+
 export const maxAddresses = 20;
 
 /** A postcode as it is stored, five digits, or null if it is not one. */

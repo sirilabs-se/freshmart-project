@@ -2,7 +2,9 @@
 import { spawn } from 'node:child_process';
 import http from 'node:http';
 import { expect, test } from '@playwright/test';
+import { platformPool } from '../db/connections.ts';
 import { testEnv } from '../db/env.ts';
+import { addStore } from '../db/stores.ts';
 
 const port = 4174;
 
@@ -16,6 +18,8 @@ function start(env: Record<string, string>) {
 			PROTOCOL_HEADER: 'x-forwarded-proto',
 			DATABASE_APP_URL: testEnv.DATABASE_APP_URL,
 			DATABASE_PLATFORM_URL: testEnv.DATABASE_PLATFORM_URL,
+			EMAIL_PROVIDER: 'preview',
+			SMS_PROVIDER: 'preview',
 			...env
 		}
 	});
@@ -59,4 +63,41 @@ test('the app does not start with smtp and no SMTP_URL or EMAIL_FROM', async () 
 		expect(await exited).not.toBe(0);
 		expect(output()).toContain(`${missing} is not set`);
 	}
+});
+
+test('the app does not start with a wrong SMS_PROVIDER, or with mac in the built app', async () => {
+	for (const [env, message] of [
+		[{ SMS_PROVIDER: 'phone' }, 'SMS_PROVIDER must be'],
+		[{ SMS_PROVIDER: 'mac', SMS_TEST_RECIPIENTS: '0701740605' }, 'only with the development server']
+	] as const) {
+		const { exited, output } = start(env);
+		expect(await exited).not.toBe(0);
+		expect(output()).toContain(message);
+	}
+});
+
+test('with SMS_PROVIDER=none the checkout mentions no text', async () => {
+	const platform = platformPool();
+	const store = await addStore(platform, 'no-texts');
+	await platform.end();
+	const { app, exited, output } = start({ SMS_PROVIDER: 'none' });
+	try {
+		await expect.poll(output).toContain('Listening');
+		const page = await new Promise<string>((resolve, reject) => {
+			const headers = { host: `${store.slug}.localhost:${port}`, 'x-forwarded-proto': 'http' };
+			http
+				.get({ host: '127.0.0.1', port, path: '/checkout/__data.json', headers }, (reply) => {
+					let body = '';
+					reply.on('data', (chunk: Buffer) => (body += chunk.toString()));
+					reply.on('end', () => resolve(body));
+				})
+				.on('error', reject);
+		});
+		// The load function's answer: texts are off, and no provider is named.
+		expect(page).toContain('"texts"');
+		expect(page).not.toContain('none');
+	} finally {
+		app.kill('SIGTERM');
+	}
+	await exited;
 });

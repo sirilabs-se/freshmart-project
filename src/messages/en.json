@@ -465,5 +465,10 @@
 	"deliver_signed_out": "You have been signed out.",
 	"deliver_gone": "That address no longer exists. Choose another one.",
 	"deliver_no_answer": "We could not reach the store. Try again.",
-	"deliver_retry": "Try again"
+	"deliver_retry": "Try again",
+	"sms_order": "{store}: order {number}, {total}. {link}",
+	"sms_order_unnamed": "Order {number}, {total}. {link}",
+	"checkout_phone_hint_texts": "We send a text with your confirmation here, and call about the delivery.",
+	"dev_messages_text_length": "{length} of 160 characters",
+	"dev_messages_text": "Text message"
 }

@@ -1,14 +1,16 @@
 // Sends what is due, one message at a time, and looks again every 5 seconds (ADR 6).
 import type { PlatformDb } from '#lib/server/db/platform-pool.ts';
 import { markFailed, markSent, takeDue, type Taken } from './outbox.ts';
-import { SendError, sendLimitMs, type EmailSender } from './senders.ts';
-import { oneLine, render, type MessageStore } from './templates.ts';
+import { SendError, sendLimitMs, type EmailSender, type TextSender } from './senders.ts';
+import { oneLine, render, renderText, type MessageStore } from './templates.ts';
 
 export type WorkerOptions = {
 	db: PlatformDb;
 	/** The store's name and settings, read for that store only. */
 	readStore: (tenantId: string) => Promise<MessageStore>;
 	sender: EmailSender;
+	/** Null: texts are turned off, and those still waiting fail. */
+	textSender: TextSender | null;
 	now?: () => Date;
 	/** Gets ids and codes, never an address, a text or a link. */
 	log?: (line: string) => void;
@@ -39,6 +41,7 @@ export function createWorker({
 	db,
 	readStore,
 	sender,
+	textSender,
 	now = () => new Date(),
 	log = console.error,
 	intervalMs = 5000,
@@ -47,6 +50,19 @@ export function createWorker({
 	let stopped = false;
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let running: Promise<void> = Promise.resolve();
+
+	async function sendText(message: Taken) {
+		if (!textSender) throw new SendError('sms_off', true);
+		const store = await readStore(message.tenantId);
+		let text;
+		try {
+			text = renderText(message.template, message.payload, message.locale, store);
+		} catch {
+			throw new SendError('template', true);
+		}
+		if (text === null) throw new SendError('too_long', true);
+		await within(textSender.send({ to: message.recipient, text }), limitMs);
+	}
 
 	async function send(message: Taken) {
 		const store = await readStore(message.tenantId);
@@ -75,15 +91,16 @@ export function createWorker({
 		while (!stopped) {
 			const message = await takeDue(db, now());
 			if (!message) return;
+			const sms = message.channel === 'sms';
 			try {
-				await send(message);
+				await (sms ? sendText(message) : send(message));
 			} catch (error) {
 				const failure = error instanceof SendError ? error : new SendError(codeOf(error));
 				log(`Message ${message.id}: ${failure.code}`);
 				await markFailed(db, message, now(), failure);
 				continue;
 			}
-			await markSent(db, message.id, now(), !sender.sends);
+			await markSent(db, message.id, now(), !(sms ? textSender! : sender).sends);
 		}
 	}
 

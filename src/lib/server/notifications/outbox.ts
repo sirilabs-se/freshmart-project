@@ -4,7 +4,15 @@ import { z } from 'zod';
 import type { TenantTx } from '#lib/server/db/index.ts';
 import type { PlatformDb } from '#lib/server/db/platform-pool.ts';
 import { notifications } from '#lib/server/db/schema/index.ts';
-import { templates, type Payload, type TemplateName } from './templates.ts';
+import {
+	orderText,
+	templates,
+	textTemplate,
+	type OrderText,
+	type Payload,
+	type TemplateName
+} from './templates.ts';
+import { isSwedishMobile } from '#lib/domain/account.ts';
 
 export const maxAttempts = 5;
 /** The pause after the first, second, third and fourth attempt, in minutes. */
@@ -36,8 +44,25 @@ export async function addMessage<N extends TemplateName>(
 	});
 }
 
+/** A text message, added like `addMessage`. Only to a Swedish mobile number, as `+46…`. */
+export async function addText(
+	tx: TenantTx,
+	message: { recipient: string; payload: OrderText; locale: 'sv' | 'en' }
+): Promise<void> {
+	if (!isSwedishMobile(message.recipient)) throw new Error('Not a Swedish mobile number');
+	await tx.insert(notifications).values({
+		tenantId: sql`current_setting('app.tenant_id')::uuid`,
+		channel: 'sms',
+		template: textTemplate,
+		recipient: message.recipient,
+		payload: orderText.parse(message.payload),
+		locale: message.locale
+	});
+}
+
 export type Taken = {
 	id: string;
+	channel: 'email' | 'sms';
 	tenantId: string;
 	template: string;
 	recipient: string;
@@ -82,6 +107,7 @@ export async function takeDue(db: PlatformDb, now: Date): Promise<Taken | null> 
 			.where(eq(notifications.id, row.id));
 		return {
 			id: row.id,
+			channel: row.channel as 'email' | 'sms',
 			tenantId: row.tenantId,
 			template: row.template,
 			// A pending message always has both.

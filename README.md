@@ -47,6 +47,38 @@ No email is sent in development. The messages the app would send show at `/dev/m
 
 `npm run db:reset` deletes the local database and sets it up again, with the sample stores. `docker compose down` stops the database and keeps its data.
 
+### Send real text messages from your Mac
+
+Nothing is sent by default: texts show at `/dev/messages`. To try a few real ones, sent by Messages on your Mac through your iPhone:
+
+1. On the iPhone, under Settings > Apps > Messages > Text Message Forwarding, turn on your Mac. Both use the same Apple Account.
+2. In `.env`, set `SMS_PROVIDER=mac` and `SMS_TEST_RECIPIENTS` to your own mobile number, such as `070 123 45 67`. Several are separated by commas.
+3. Start with `npm run dev` and place an order with that number.
+4. The first time, macOS asks whether the terminal may control Messages: allow it. It is under System Settings > Privacy & Security > Automation afterwards.
+
+Only the listed numbers get a text; others fail with `not_allowed` at `/dev/messages`. The text comes from your own number and costs what your plan charges. A local order's link works on your Mac only, unless you run the app as under [Open the app on a phone](#open-the-app-on-a-phone).
+
+To turn it off, set `SMS_PROVIDER=preview`, or `none` for no texts at all, and restart. The built app refuses to start with `mac`.
+
+### Open the app on a phone
+
+The phone and your machine must be on the same network. The dev server listens only on your own machine, so stop it and start it like this, with your machine's address in place of `192.168.1.6` (on a Mac: `ipconfig getifaddr en0`):
+
+```sh
+PLATFORM_DOMAIN=192.168.1.6.nip.io __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=.nip.io npm run dev -- --host
+```
+
+The output should show a `Network:` address. Then open http://freshmart.192.168.1.6.nip.io:5173 or http://akes-livs.192.168.1.6.nip.io:5173 on the phone, typing `http://` yourself. The store comes from the hostname, so the bare IP address does not work, and a phone cannot resolve `*.localhost`. [nip.io](https://nip.io) is a free public DNS service that points these names to the address in them.
+
+While it runs this way, use the same addresses on your machine too; plain `npm run dev` switches back. Anyone on the network can reach the app, including the test emails and their sign-in links at `/dev/messages`, so do this only on a network you trust.
+
+If the phone cannot open the page:
+
+- The name is not found: the router or the phone's private DNS may block names that point to a local address. Turn off VPN, iCloud Private Relay and mobile data.
+- It loads until it times out: check that the phone is not on a guest network, and that the machine's firewall lets Node accept connections.
+
+### The built app
+
 To run the built app:
 
 ```sh
@@ -55,6 +87,8 @@ PROTOCOL_HEADER=x-forwarded-proto node --env-file=.env build
 ```
 
 The built app needs a proxy in front of it that sends `X-Forwarded-Proto` (in production, Caddy). Without the header it assumes `https`, so every form posted over plain `http` is refused as coming from another site. `ORIGIN` must not be set: it would give every request the same hostname. Behind a proxy also set `ADDRESS_HEADER=x-forwarded-for` and `XFF_DEPTH=1`, or all visitors share one sign-in limit. The browser tests send the header themselves.
+
+### Checks
 
 To run every check, with the database running:
 

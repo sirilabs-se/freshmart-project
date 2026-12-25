@@ -29,7 +29,10 @@
 	{/if}
 	{#each data.messages as message (message.id)}
 		<article class="min-w-0 rounded-card border border-line bg-white p-4 wrap-anywhere">
-			<h2 class="font-bold">{message.written?.subject ?? message.template}</h2>
+			<h2 class="font-bold">
+				{message.written?.subject ??
+					(message.channel === 'sms' ? m.dev_messages_text() : message.template)}
+			</h2>
 			<dl class="mt-2 grid grid-cols-[8rem_1fr] gap-x-3 text-sm">
 				{#each [[m.dev_messages_store(), message.store], [m.dev_messages_channel(), message.channel], [m.dev_messages_recipient(), message.recipient], [m.dev_messages_status(), message.status], [m.dev_messages_attempts(), String(message.attempts)], [m.dev_messages_time(), message.addedAt], [m.dev_messages_error(), message.lastError]] as [label, value] (label)}
 					{#if value}
@@ -47,13 +50,19 @@
 							</a>{:else}{piece.part}{/if}
 					{/each}
 				</p>
-				<!-- Sandboxed: nothing in a message can run or reach this page. -->
-				<iframe
-					title="{m.dev_messages_html()}: {message.written.subject}"
-					sandbox=""
-					srcdoc={message.written.html}
-					class="mt-3 h-64 w-full rounded-control border border-line"
-				></iframe>
+				{#if message.written.html !== null}
+					<!-- Sandboxed: nothing in a message can run or reach this page. -->
+					<iframe
+						title="{m.dev_messages_html()}: {message.written.subject}"
+						sandbox=""
+						srcdoc={message.written.html}
+						class="mt-3 h-64 w-full rounded-control border border-line"
+					></iframe>
+				{:else}
+					<p class="mt-2 text-sm text-muted">
+						{m.dev_messages_text_length({ length: message.written.text.length })}
+					</p>
+				{/if}
 			{:else}
 				<p class="mt-3 text-sm text-muted">{m.dev_messages_removed()}</p>
 			{/if}

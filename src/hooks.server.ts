@@ -5,13 +5,15 @@ import {
 	type HandleServerError,
 	type ServerInit
 } from '@sveltejs/kit/hooks';
-import { building } from '$app/env';
+import { building, dev } from '$app/env';
 import {
 	DATABASE_PLATFORM_URL,
 	DEV_PAGES,
 	EMAIL_FROM,
 	EMAIL_PROVIDER,
 	PLATFORM_DOMAIN,
+	SMS_PROVIDER,
+	SMS_TEST_RECIPIENTS,
 	SMTP_URL
 } from '$app/env/private';
 import { chosenLocale, strategyName } from '#lib/locale.ts';
@@ -186,6 +188,9 @@ export const init: ServerInit = () => {
 		databaseUrl: DATABASE_PLATFORM_URL,
 		provider: EMAIL_PROVIDER,
 		smtpUrl: SMTP_URL,
-		from: EMAIL_FROM
+		from: EMAIL_FROM,
+		smsProvider: SMS_PROVIDER,
+		smsRecipients: SMS_TEST_RECIPIENTS,
+		dev
 	});
 };
