@@ -91,6 +91,10 @@
 	body {
 		@apply bg-page text-ink font-sans antialiased;
 	}
+	/* A phone paints the area above the page in this colour: that of the top bar, if there is one. */
+	body:has([data-top-bar]) {
+		@apply bg-brand-800 lg:bg-brand-900;
+	}
 	h1,
 	h2,
 	h3 {

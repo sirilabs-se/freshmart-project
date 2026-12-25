@@ -28,6 +28,7 @@ Filters and sorting are kept in the address, so a filtered page can be shared.
 - A content page without a text is a 404 and has no footer link. `/contact` also shows the contact details, and works from them alone.
 - Amounts are written `39,90 kr` in Swedish and `39.90 SEK` in English.
 - Remove the footer links to FAQ, help centre and cookie policy, and "Need help?" on the sign-in pages. Link to `/contact` instead. The shop uses only necessary cookies; say so on the privacy page.
+- On the sign-in pages the contact link is in the header from `sm` up, and centred under the card on phones.
 - Remove "Premium member".
 
 ## Left out of the MVP
