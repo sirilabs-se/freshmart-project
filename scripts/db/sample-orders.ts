@@ -1,7 +1,7 @@
 // One order in each status for a store's sample customer, added once. Numbers come from the
 // store's counter, as for any order. Nothing is sent about them.
 import { createHash, randomBytes } from 'node:crypto';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { cartSums } from '#lib/domain/cart.ts';
 import { formatSize } from '#lib/domain/format-product.ts';
@@ -36,8 +36,11 @@ export async function addSampleOrders(
 	{ tenantId, branchId, accountId }: { tenantId: string; branchId: string; accountId: string },
 	store: SampleStore,
 	email: string,
+	/** Who has packed, sent, delivered and cancelled. */
+	staff: { accountId: string; name: string },
 	now: Temporal.Instant
 ) {
+	const by = { actorAccountId: staff.accountId, actorName: staff.name };
 	const sold = await tx
 		.select({ product: products, priceOre: branchProducts.priceOre })
 		.from(products)
@@ -63,7 +66,20 @@ export async function addSampleOrders(
 			.select({ id: orders.id })
 			.from(orders)
 			.where(and(eq(orders.tenantId, tenantId), eq(orders.idempotencyKey, idempotencyKey)));
-		if (existing) continue;
+		if (existing) {
+			// An order from before the sample staff: only staff take these steps.
+			await tx
+				.update(orderEvents)
+				.set(by)
+				.where(
+					and(
+						eq(orderEvents.orderId, existing.id),
+						isNull(orderEvents.actorName),
+						inArray(orderEvents.type, ['packed', 'out_for_delivery', 'delivered'])
+					)
+				);
+			continue;
+		}
 
 		// Three different products each, round the store's range: a small store has few.
 		const lines = Array.from({ length: Math.min(3, sold.length) }, (_, line) => {
@@ -102,7 +118,9 @@ export async function addSampleOrders(
 				paymentStatus: delivered ? 'paid' : 'unpaid',
 				paymentMethod: delivered ? 'card' : null,
 				collectedOre: delivered ? totalOre : null,
-				paidAt: delivered ? at(0) : null,
+				paidAt: delivered ? at((steps.length - 1) / 4) : null,
+				collectedBy: delivered ? staff.accountId : null,
+				cancelReason: status === 'cancelled' ? 'customer_asked' : null,
 				name: `${store.customer.firstName} ${store.customer.lastName}`,
 				email,
 				phone: store.customer.phone,
@@ -148,10 +166,15 @@ export async function addSampleOrders(
 		);
 		const events: OrderStatus[] =
 			status === 'cancelled' ? ['placed', 'cancelled'] : steps.slice(0, steps.indexOf(status) + 1);
-		await tx
-			.insert(orderEvents)
-			.values(
-				events.map((type, i) => ({ tenantId, orderId: order.id, type, createdAt: at(i / 4) }))
-			);
+		await tx.insert(orderEvents).values(
+			events.map((type, i) => ({
+				tenantId,
+				orderId: order.id,
+				type,
+				...(type === 'placed' ? { actorAccountId: accountId } : by),
+				data: type === 'cancelled' ? { reason: 'customer_asked' } : {},
+				createdAt: at(i / 4)
+			}))
+		);
 	}
 }

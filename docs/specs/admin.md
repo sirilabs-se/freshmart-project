@@ -23,6 +23,10 @@ Staff see Orders and Deliveries. Owners see everything.
 - "Print" gives a packing slip.
 - If someone else changed the order meanwhile, nothing is overwritten: "This order was changed by Anna. Reload to continue."
 
+**Not built yet:** lowering quantities and "Print" (task 5.2b), "Deliver and take payment" and "Correct payment" (task 5.3). Until then an order that is out has a link to Deliveries.
+
+**Differs from the designs:** the tabs, the search and the page are in the address, so that they work without JavaScript; the list has 50 orders a page. A change by the customer says "by the customer". An order the customer cancelled has no reason.
+
 ### Deliveries, `/admin/deliveries`
 Made for a phone in one hand.
 - Orders that are out, grouped by postcode.

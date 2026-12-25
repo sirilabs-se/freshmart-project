@@ -140,6 +140,22 @@ export async function addSampleStores(
 						.onConflictDoUpdate({ target: [promoCodes.tenantId, promoCodes.code], set: values });
 				}
 
+				const staff: { accountId: string; role: string; name: string }[] = [];
+				for (const { password, ...person } of sample.staff) {
+					const values = {
+						...person,
+						passwordHash: await hashPassword(password),
+						emailVerifiedAt: new Date(now.epochMilliseconds)
+					};
+					const [added] = await tx
+						.insert(accounts)
+						.values({ tenantId: tenant.id, ...values })
+						.onConflictDoUpdate({ target: [accounts.tenantId, accounts.email], set: values })
+						.returning({ id: accounts.id });
+					const name = `${person.firstName} ${person.lastName}`;
+					staff.push({ accountId: added.id, role: person.role, name });
+				}
+
 				const { addresses: sampleAddresses, ...details } = sample.customer;
 				const customer = {
 					...details,
@@ -158,20 +174,9 @@ export async function addSampleStores(
 					{ tenantId: tenant.id, branchId, accountId: account.id },
 					sample,
 					sampleCustomerEmail,
+					staff.find(({ role }) => role === 'staff')!,
 					now
 				);
-
-				for (const { password, ...person } of sample.staff) {
-					const values = {
-						...person,
-						passwordHash: await hashPassword(password),
-						emailVerifiedAt: new Date(now.epochMilliseconds)
-					};
-					await tx
-						.insert(accounts)
-						.values({ tenantId: tenant.id, ...values })
-						.onConflictDoUpdate({ target: [accounts.tenantId, accounts.email], set: values });
-				}
 
 				added.push({ slug: sample.slug, name: sample.name, tenantId: tenant.id });
 			}

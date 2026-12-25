@@ -14,6 +14,7 @@ import { addMessage, addText } from '#lib/server/notifications/index.ts';
 import { hashToken } from '#lib/server/tokens.ts';
 import { createCancel, type Cancelling } from './cancel.ts';
 import { createCartFlows } from './flows.ts';
+import { createStaffOrders } from './staff.ts';
 import { hasEarlierOrder, orderDetails } from './orders.ts';
 import { createOrderFlows } from './place-order.ts';
 
@@ -21,6 +22,7 @@ import { createOrderFlows } from './place-order.ts';
 export const textsOn = SMS_PROVIDER !== 'none';
 
 export { lastDelivered, listOrders, ownOrder } from './my-orders.ts';
+export type { Actor, StaffOutcome } from './staff.ts';
 export type { CancelOutcome, Cancelling } from './cancel.ts';
 export type { Again } from './flows.ts';
 export { cleanUp } from './clean-up.ts';
@@ -72,3 +74,15 @@ export function orderByLink(storeId: string, token: string, now: Date) {
 		orderDetails(tx, { linkTokenHash: hashToken(token), placedAfter })
 	);
 }
+
+/** The store admin's order list and order page. Each function refuses a customer. */
+export const {
+	list: staffOrders,
+	arrivals: newOrders,
+	order: staffOrder,
+	move: moveOrder,
+	cancel: cancelAsStaff
+} = createStaffOrders({
+	nameOf: async (tx, accountId) => (await headerAccount(tx, accountId))?.name ?? null,
+	addMessage
+});

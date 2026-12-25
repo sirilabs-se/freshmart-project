@@ -2,7 +2,7 @@
 	// The admin's layout: a menu on the left, narrow on tablets and a bar at the bottom on phones.
 	import type { Snippet } from 'svelte';
 	import { resolve } from '$app/paths';
-	import { page } from '$app/state';
+	import { navigating, page } from '$app/state';
 	import { m } from '#lib/paraglide/messages.js';
 	import Icon from '#lib/ui/Icon.svelte';
 	import { seedlingPath } from '#lib/ui/seedling.ts';
@@ -33,6 +33,10 @@
 			label: m.admin_nav_deliveries()
 		}
 	]);
+	/** Another admin page is being read. A change within a page keeps what it shows. */
+	const loading = $derived(
+		navigating.to?.route.id?.startsWith('/admin') && navigating.to.route.id !== page.route.id
+	);
 	const current = (route: string) => (page.route.id?.startsWith(route) ? 'page' : undefined);
 </script>
 
@@ -95,7 +99,15 @@
 		</header>
 		<main id="main" tabindex="-1" class="grow px-4 pt-6 pb-28 md:pb-10 lg:px-8">
 			{#if person}
-				{@render children()}
+				{#if loading}
+					<div class="card grid gap-4 p-4" aria-busy="true">
+						<p class="sr-only" role="status">{m.admin_loading()}</p>
+						{#each [1, 2, 3, 4, 5, 6] as row (row)}
+							<span class="h-4 animate-pulse rounded-full bg-line" aria-hidden="true"></span>
+						{/each}
+					</div>
+				{/if}
+				<div class={{ hidden: loading }}>{@render children()}</div>
 			{:else}
 				<NoAccess />
 			{/if}

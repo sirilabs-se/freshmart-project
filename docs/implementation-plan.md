@@ -67,7 +67,9 @@ This is the overview: all tasks, in build order, one pull request each. When a t
 ## Milestone 5: Handling orders
 - **5.1 Admin layout and access.** The seed adds an owner and a staff member to each store, because invites come in 6.5 and 7.2.
   Done when: a customer gets no access, on pages or form actions.
-- **5.2 Orders and packing.** (ADM-1, ADM-2)
+- **5.2 Order list and order page.** (ADM-1)
+  Done when: staff move a new order to out for delivery, or cancel it, and two people acting at once cannot overwrite each other.
+- **5.2b Lowering quantities and packing slip.** (ADM-2)
   Done when: lowering a quantity can never raise the total.
 - **5.3 Deliveries and payment.** (ADM-3, PAY-2 to PAY-5)
   Done when: the browser test goes from a guest order to delivered and paid on a phone-sized screen, and an order placed before a VAT change and delivered after it gets the new rate with the same total.

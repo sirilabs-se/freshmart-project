@@ -1,8 +1,13 @@
 // Every admin load function and form action asks for the role itself: handle is not the only
 // check. The routes are found from the files, so that a new one cannot be forgotten.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { RequestEvent } from '@sveltejs/kit';
 import { requireOwner, requireStaff } from '#lib/server/require-account.ts';
+
+// Nothing here reaches the database: the role is asked for before anything else.
+vi.mock('#lib/server/db/index.ts', () => ({}));
+vi.mock('#lib/server/modules/accounts/index.ts', () => ({}));
+vi.mock('#lib/server/modules/ordering/index.ts', () => ({}));
 
 type Handler = (event: RequestEvent) => unknown;
 type Module = Record<string, Handler | Record<string, Handler> | string>;
