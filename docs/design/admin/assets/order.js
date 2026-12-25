@@ -67,7 +67,7 @@ function packingCard() {
         <h2 id="packing-title" class="text-lg font-bold">${t("packing_list")}</h2>
         <p class="text-sm font-semibold text-muted" aria-live="polite">${t("picked_count", { picked: picked.size, total: lines })}</p>
       </div>
-      <p class="mt-1 text-sm text-muted">${canEdit() ? t("packing_hint_edit") : t("packing_hint")}</p>
+      <p class="mt-1 text-sm text-muted">${canEdit() ? t("packing_hint_edit") : order.status === "cancelled" ? t("packing_hint_cancelled") : t("packing_hint")}</p>
       <ul class="mt-3">${order.items.map(packingLine).join("")}</ul>
       ${saveBar()}
     </section>`;
