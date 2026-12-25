@@ -7,6 +7,8 @@ const origin = `http://localhost:${port}`;
 export default defineConfig({
 	testDir: 'tests/browser',
 	forbidOnly: !!process.env.CI,
+	// GitHub's machines have 4 processors; Playwright would use half of them.
+	workers: process.env.CI ? 4 : undefined,
 	retries: 0,
 	reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
 	globalSetup: './tests/browser/global-setup.ts',

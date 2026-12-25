@@ -237,7 +237,7 @@ Caches and file storage must also be split: cache keys and image keys start with
 | Integration | `*.db.test.ts` next to the code | `npm run test:db`; builds the database `freshmart_test` from nothing and runs all migrations first. Tests connect as `fm_app` or `fm_platform` (`tests/db/connections.ts`) and prepare data as `fm_platform`: with forced row-level security, `fm_owner` cannot write store data. `freshmart` is never touched, and any host other than `localhost` or `127.0.0.1` is refused |
 | Browser | `tests/browser/*.spec.ts` | `npm run test:browser`; Playwright with Chromium against the built app (`node build`), on `freshmart_test` built from nothing first. Each file adds its own stores as `fm_platform`. Store hostnames are `<slug>.localhost`; own domains are reached by a plain HTTP request with a `Host` header (`tests/browser/http.ts`) |
 
-Every pull request runs `npm run verify` and a build in GitHub Actions (`.github/workflows/ci.yml`). `verify` is type check, lint, architecture checks and all tests. A branch rule on `main` requires the check `verify` to pass before a merge.
+Every pull request runs the checks of `npm run verify` (type check, lint, architecture checks and all tests) and a build in GitHub Actions (`.github/workflows/ci.yml`). They run as two jobs at the same time, each with its own database: `checks` has all but the browser tests, and `browser` has those, with four workers. A third job, `verify`, fails unless both succeeded; a branch rule on `main` requires it before a merge. A check added to `npm run verify` must be added to one of the two jobs too.
 
 The architecture checks (`npm run lint:architecture`) are `dependency-cruiser` rules in `.dependency-cruiser.js` and `scripts/check-colours.ts`:
 
