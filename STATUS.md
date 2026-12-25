@@ -8,7 +8,9 @@ Updated in the last pull request of each milestone, or when a decision is made. 
 - Milestone 2, Browsing (2.1 to 2.5): prices and VAT in `domain/`, the catalogue, the shop's template, content pages, the home and category pages, search and the product page.
 - Milestone 3, Accounts (3.1 to 3.4): the outbox and its email worker, registration and sign-in with rate limits, forgotten password, and the profile with addresses and account deletion.
 
-**Now:** milestone 4. Next task: 4.1 Cart.
+- Milestone 4, Buying (4.1 to 4.7): the cart, promo codes, placing and confirming orders with email and SMS, "My orders" with cancel and order again, and the nightly clean-up job.
+
+**Now:** milestone 5. Next task: 5.1 Admin layout and access.
 
 **Waiting for a decision**
 

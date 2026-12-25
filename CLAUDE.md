@@ -35,6 +35,7 @@ A platform where grocers each run their own branded online store. Customers pay 
 | `npm run test` | All three kinds of test |
 | `npm run verify` | Runs every check: `check`, `lint`, `lint:architecture`, then `test`. Needs the database running and Chromium installed (`npx playwright install chromium`) |
 | `npm run db:setup` | Starts the local database, creates the roles and the database, runs the migrations. Safe to run again |
+| `npm run job:nightly` | Runs the nightly clean-up once on the local database; `-- --now=2029-01-01` as on that date, which deletes data. Refuses any host other than `localhost` or `127.0.0.1` |
 | `npm run db:generate` | Generates a migration from the schema in `src/lib/server/db/` |
 | `npm run db:migrate` | Runs the migrations as `fm_owner` |
 | `npm run db:sample` | Adds the sample stores and their products, or puts their values back and moves the offers to today: http://freshmart.localhost:5173 and http://akes-livs.localhost:5173. Safe to run again. Refuses any host other than `localhost` or `127.0.0.1` |

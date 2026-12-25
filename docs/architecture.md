@@ -66,7 +66,7 @@ src/
           index.ts          the only file other code may import
       notifications/        outbox, worker, email and SMS senders
       storage/              image upload: `local` (a git-ignored folder) or `s3`, chosen by a setting
-      jobs/                 nightly: calls each module's cleanUp() and the popularity count
+      jobs/                 nightly: each module's cleanUp() and the popularity count
     templates/              the registry and one folder per shop template; `classic/` is the first
     ui/                     theme.css, and shared parts: Button, Field, Dialog …
   routes/
@@ -216,6 +216,7 @@ Caches and file storage must also be split: cache keys and image keys start with
 - **Store input in pages:** colours must match `#rrggbb` before they reach CSS. Markdown is rendered with raw HTML turned off.
 - **Client address:** the limits use `getClientAddress()`. Behind the proxy, `ADDRESS_HEADER=x-forwarded-for` and `XFF_DEPTH=1` MUST be set (task 9.2), or every visitor has the proxy's address and shares one limit.
 - **Headers:** Content Security Policy through SvelteKit, HSTS, `frame-ancestors 'none'`.
+- **The nightly job** (`lib/server/jobs/`) is started from `init`, once per process. A minute apart it asks whether the latest 03:00 in Stockholm has had its run, and takes it with one statement on `job_runs`, so two processes give one run and a missed night is made up after a start. A run that has not finished after an hour was cut off and is taken again. It goes through all stores as `fm_app`: for each, one transaction with every `cleanUp()`, accounts first (the account is locked before what belongs to it), then one per branch for popularity. A store that fails is left as it was and logged by id and error code, and the others go on. When the app stops, it takes no new store. The only writes outside a store are `job_runs` and old `rate_limits` rows (`lib/server/db/job-runs.ts`). `npm run job:nightly` runs it once on a local database.
 - **Order links** (`/o/[token]`) hold the token made from the checkout's key, and only its hash is stored. They work for 90 days from when the order was placed. The page sends `noindex`, `Cache-Control: no-store` and `Referrer-Policy: strict-origin`, also when the answer is "not found" (`handle` sets them); `no-referrer` would break the cancel form, as below.
 - **The pages behind an email link** (`/verify-email`, `/reset-password`) hold a token and a form. They send `noindex` and `Referrer-Policy: strict-origin`, which never gives away more than the store's address. `no-referrer` would make a form posted without JavaScript carry `Origin: null`, which SvelteKit refuses; the same holds for any later page with a token and a form.
 - **Logs** hold ids, never names, emails, phones, addresses or tokens. An error nobody expected is written by `handleError` as the method, the route id, the error code, PostgreSQL's reason and the stack frames. Never an error's message, a query's parameters, the address with its query string, or PostgreSQL's `detail`.

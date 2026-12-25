@@ -2,6 +2,7 @@
 // for the platform tables before the store is known. The pool is not exported.
 import pg from 'pg';
 import { DATABASE_APP_URL } from '$app/env/private';
+import { createJobTables, type JobTables } from './job-runs.ts';
 import { createReadPlatform, type ReadPlatform } from './platform-read.ts';
 import { createWithTenant, type WithTenant } from './tenant.ts';
 
@@ -34,3 +35,8 @@ export const withTenant: WithTenant = (tenantId, work) =>
 /** Runs `work` in a read-only transaction as `fm_app` with no store set. */
 export const readPlatform: ReadPlatform = (work) =>
 	(readPlatformOnPool ??= createReadPlatform(appPool()))(work);
+
+let jobTablesOnPool: JobTables | undefined;
+
+/** What the nightly job writes outside the stores (job-runs.ts). */
+export const jobTables = () => (jobTablesOnPool ??= createJobTables(appPool()));

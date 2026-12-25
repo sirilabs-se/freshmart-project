@@ -149,6 +149,20 @@ test("another customer's order and an unknown number look alike", async ({ page 
 	expect(pages[0]).toBe(pages[1]);
 });
 
+test('shows an order whose contact details are gone', async ({ page }) => {
+	const me = await signedIn(page);
+	const mine = await order({ accountId: me.id, status: 'delivered' });
+	await platform.query(
+		'update orders set phone = null, email = null, details = null, note = null where id = $1',
+		[mine.id]
+	);
+	const reply = await page.goto(at(host, `/account/orders/${mine.number}`));
+	expect(reply!.status()).toBe(200);
+	await expect(heading(page, `Order ${mine.number}`)).toBeVisible();
+	await expect(main(page)).toContainText('Testgatan 1');
+	await expect(main(page)).not.toContainText(/null|undefined/);
+});
+
 test('cancels from the list, by keyboard, with the focus on the message', async ({ page }) => {
 	const me = await signedIn(page);
 	const mine = await order({ accountId: me.id });

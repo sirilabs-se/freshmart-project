@@ -20,7 +20,7 @@ export async function messageStore(tx: TenantTx) {
 	return row;
 }
 
-/** Every store, for the development pages and, later, the nightly job. */
+/** Every store, for the development pages and the nightly job. */
 export function listStores(tx: PlatformReadTx) {
 	return tx
 		.select({ id: tenants.id, slug: tenants.slug, name: tenants.name })

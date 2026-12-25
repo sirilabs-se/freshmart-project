@@ -41,6 +41,8 @@ export const accounts = pgTable(
 		phone: text('phone'),
 		emailVerifiedAt: moment('email_verified_at'),
 		lastActiveAt: moment('last_active_at'),
+		/** When the customer was told that the unused account will be deleted. */
+		deletionWarnedAt: moment('deletion_warned_at'),
 		/** When it was registered, or registered again before it was confirmed. */
 		createdAt: moment('created_at').notNull().defaultNow()
 	},

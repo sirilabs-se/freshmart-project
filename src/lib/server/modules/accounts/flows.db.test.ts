@@ -456,7 +456,8 @@ describe('what is stored', () => {
 		const [unconfirmed, done] = [newEmail(), newEmail()];
 		await flows.register(visit(), { email: unconfirmed, password });
 		const kept = await confirmed(done);
-		const at = (now: Date) => withTenant(a.tenantId, (tx) => cleanUp(tx, now));
+		const inStore = { open: true, locale: 'sv', loginLink: 'https://shop.example/login' } as const;
+		const at = (now: Date) => withTenant(a.tenantId, (tx) => cleanUp(tx, now, inStore));
 		const sessions = async () =>
 			(
 				await platform.query('select 1 from sessions where account_id = $1', [

@@ -1,5 +1,6 @@
 // Sends what is due, one message at a time, and looks again every 5 seconds (ADR 6).
 import type { PlatformDb } from '#lib/server/db/platform-pool.ts';
+import { errorCode } from '#lib/server/error-log.ts';
 import { markFailed, markSent, takeDue, type Taken } from './outbox.ts';
 import { SendError, sendLimitMs, type EmailSender, type TextSender } from './senders.ts';
 import { oneLine, render, renderText, type MessageStore } from './templates.ts';
@@ -17,13 +18,6 @@ export type WorkerOptions = {
 	intervalMs?: number;
 	limitMs?: number;
 };
-
-/** A code for any error: of a database, its code, never its message. */
-function codeOf(error: unknown): string {
-	const { code, cause } = error as { code?: unknown; cause?: { code?: unknown } };
-	const found = cause?.code ?? code;
-	return typeof found === 'string' && /^\w{1,30}$/.test(found) ? found : 'error';
-}
 
 async function within<T>(work: Promise<T>, limitMs: number): Promise<T> {
 	let timer: ReturnType<typeof setTimeout> | undefined;
@@ -95,7 +89,7 @@ export function createWorker({
 			try {
 				await (sms ? sendText(message) : send(message));
 			} catch (error) {
-				const failure = error instanceof SendError ? error : new SendError(codeOf(error));
+				const failure = error instanceof SendError ? error : new SendError(errorCode(error));
 				log(`Message ${message.id}: ${failure.code}`);
 				await markFailed(db, message, now(), failure);
 				continue;
@@ -107,7 +101,7 @@ export function createWorker({
 	function look() {
 		running = runOnce()
 			// Also when the database is away: try again at the next look.
-			.catch((error) => log(`Notification worker: ${codeOf(error)}`))
+			.catch((error) => log(`Notification worker: ${errorCode(error)}`))
 			.then(() => {
 				if (!stopped) timer = setTimeout(look, intervalMs);
 			});

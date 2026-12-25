@@ -40,3 +40,9 @@ export function describeError(error: unknown): string {
 	}
 	return lines.length ? lines.join('\n') : 'A value that is not an error was thrown';
 }
+
+/** A short code for any error: of a database, its code, never its message. */
+export function errorCode(error: unknown): string {
+	const { code, cause } = error as { code?: unknown; cause?: { code?: unknown } };
+	return plainCode(cause?.code ?? code) ?? 'error';
+}

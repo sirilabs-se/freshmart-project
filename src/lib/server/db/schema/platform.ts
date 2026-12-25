@@ -35,3 +35,10 @@ export const rateLimits = pgTable('rate_limits', {
 	windowStart: timestamp('window_start', { withTimezone: true }).notNull(),
 	count: integer('count').notNull()
 });
+
+/** When each nightly job last ran, so that it runs once a night (lib/server/jobs/). */
+export const jobRuns = pgTable('job_runs', {
+	name: text('name').primaryKey(),
+	lastStartedAt: timestamp('last_started_at', { withTimezone: true }).notNull(),
+	lastFinishedAt: timestamp('last_finished_at', { withTimezone: true })
+});
