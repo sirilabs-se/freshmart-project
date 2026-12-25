@@ -12,5 +12,12 @@
 
 <!-- Ticks and messages belong to one order. -->
 {#key data.order.number}
-	<OrderView order={data.order} now={data.now} asked={data.asked} {form} />
+	<OrderView
+		order={data.order}
+		now={data.now}
+		owner={data.owner}
+		asked={data.asked}
+		correcting={data.correcting}
+		{form}
+	/>
 {/key}

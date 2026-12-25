@@ -2,19 +2,23 @@
 // refuses a customer, whatever the page did before.
 import { and, asc, count, desc, eq, gt, ilike, inArray, lte, or, sum } from 'drizzle-orm';
 import type { Role } from '#lib/domain/account.ts';
-import { cashAmount } from '#lib/domain/cash.ts';
+import { amountToCollect, cashAmount } from '#lib/domain/cash.ts';
+import { finalVat } from '#lib/domain/delivered-order.ts';
 import {
 	canBecome,
 	canLower,
+	commentProblem,
+	normalizedNote,
 	orderSearch,
 	orderStatuses,
 	type CancelReason,
-	type OrderStatus
+	type OrderStatus,
+	type PaymentMethod
 } from '#lib/domain/order.ts';
 import { shopDate } from '#lib/domain/prices.ts';
 import { lowering, reducedOrder, type Lowered } from '#lib/domain/reduced-order.ts';
 import { lineTotal, totals } from '#lib/domain/totals.ts';
-import { vatPercentOn } from '#lib/domain/vat.ts';
+import { vatPercentOn, type VatClass } from '#lib/domain/vat.ts';
 import type { TenantTx } from '#lib/server/db/tenant.ts';
 import { orderEvents, orderItems, orders } from '#lib/server/db/schema/index.ts';
 import type { addMessage } from '#lib/server/notifications/index.ts';
@@ -47,6 +51,11 @@ export type QuantityPreview = {
 };
 
 export type Quantity = { productId: string; quantity: number };
+
+type Payment = { method: PaymentMethod; amountOre: number };
+
+/** The `data` of the event `payment_corrected`. */
+export type Correction = { from: Payment; to: Payment; comment: string };
 
 /** `seen` is the id of the newest event that the page showed. */
 type Step = { number: string; seen: string | null; now: Date };
@@ -221,7 +230,8 @@ export function createStaffOrders({ nameOf, addMessage }: StaffNeeds) {
 			/** Oldest first. An actor without a name is the customer. */
 			events: events.map(({ data, ...event }) => ({
 				...event,
-				changes: event.type === 'quantities' ? (data as { changes: Lowered[] }).changes : null
+				changes: event.type === 'quantities' ? (data as { changes: Lowered[] }).changes : null,
+				correction: event.type === 'payment_corrected' ? (data as Correction) : null
 			})),
 			lastEventId: events.at(-1)?.id ?? null
 		};
@@ -236,6 +246,7 @@ export function createStaffOrders({ nameOf, addMessage }: StaffNeeds) {
 				name: orderItems.name,
 				sizeText: orderItems.sizeText,
 				unitPriceOre: orderItems.unitPriceOre,
+				vatClass: orderItems.vatClass,
 				vatPercent: orderItems.vatPercent,
 				quantity: orderItems.quantity,
 				quantityOrdered: orderItems.quantityOrdered
@@ -425,5 +436,164 @@ export function createStaffOrders({ nameOf, addMessage }: StaffNeeds) {
 		return { status: 'done' };
 	}
 
-	return { list, arrivals, order, move, cancel, preview, lower };
+	/** The orders that are out, by postcode and street. */
+	async function deliveries(tx: TenantTx, actor: Actor) {
+		refuseCustomer(actor);
+		const found = await tx
+			.select({
+				id: orders.id,
+				number: orders.number,
+				name: orders.name,
+				phone: orders.phone,
+				street: orders.street,
+				details: orders.details,
+				postcode: orders.postcode,
+				city: orders.city,
+				note: orders.note,
+				totalOre: orders.totalOre
+			})
+			.from(orders)
+			.where(eq(orders.status, 'out_for_delivery'))
+			.orderBy(asc(orders.postcode), asc(orders.street), asc(orders.id));
+		const events = found.length
+			? await tx
+					.select({ id: orderEvents.id, orderId: orderEvents.orderId })
+					.from(orderEvents)
+					.where(
+						inArray(
+							orderEvents.orderId,
+							found.map((row) => row.id)
+						)
+					)
+					.orderBy(asc(orderEvents.id))
+			: [];
+		// The last one of each order wins.
+		const newest = new Map(events.map((event) => [event.orderId, event.id]));
+		return found.map(({ id, ...row }) => ({
+			...row,
+			cashOre: cashAmount(row.totalOre).roundedOre,
+			lastEventId: newest.get(id) ?? null
+		}));
+	}
+
+	const newestData = async (tx: TenantTx, orderId: string) => {
+		const [last] = await tx
+			.select({ data: orderEvents.data })
+			.from(orderEvents)
+			.where(eq(orderEvents.orderId, orderId))
+			.orderBy(desc(orderEvents.id))
+			.limit(1);
+		return last.data;
+	};
+
+	/**
+	 * "Confirm paid": delivered and paid in one step. The amount is worked out here, and VAT is
+	 * made final with the rates of the day.
+	 */
+	async function deliver(
+		tx: TenantTx,
+		actor: Actor,
+		step: Step & { method: PaymentMethod }
+	): Promise<StaffOutcome> {
+		const what: What = {
+			...becomes('delivered'),
+			same: async (orderId) => ((await newestData(tx, orderId)) as Payment).method === step.method
+		};
+		const { found, outcome } = await locked(tx, actor, what, step);
+		if (!found) return outcome;
+		const lines = await linesOf(tx, found.id);
+		const { percents, vatLines } = finalVat({
+			items: lines.map((line) => ({ ...line, vatClass: line.vatClass as VatClass })),
+			rates: await vatRatesOf(tx),
+			deliveredAt: step.now,
+			discountOre: found.discountOre,
+			deliveryOre: found.deliveryFeeOre
+		});
+		for (const [index, line] of lines.entries()) {
+			if (percents[index] === line.vatPercent) continue;
+			await tx
+				.update(orderItems)
+				.set({ vatPercent: percents[index] })
+				.where(eq(orderItems.id, line.id));
+		}
+		const amountOre = amountToCollect(step.method, found.totalOre);
+		await tx
+			.update(orders)
+			.set({
+				status: 'delivered',
+				paymentStatus: 'paid',
+				paymentMethod: step.method,
+				collectedOre: amountOre,
+				paidAt: step.now,
+				collectedBy: actor.accountId,
+				vatLines
+			})
+			.where(eq(orders.id, found.id));
+		await tx.insert(orderEvents).values({
+			tenantId: found.tenantId,
+			orderId: found.id,
+			type: 'delivered',
+			actorAccountId: actor.accountId,
+			actorName: await staffName(tx, actor),
+			data: { method: step.method, amountOre } satisfies Payment,
+			createdAt: step.now
+		});
+		return { status: 'done' };
+	}
+
+	/** "Correct payment", for owners: the method and amount. Who took it, when and VAT stay. */
+	async function correctPayment(
+		tx: TenantTx,
+		actor: Actor,
+		step: Step & { method: PaymentMethod; comment: string }
+	): Promise<StaffOutcome> {
+		refuseCustomer(actor);
+		if (actor.role !== 'owner') throw new Error('Only an owner may do this');
+		const comment = normalizedNote(step.comment);
+		if (commentProblem(comment)) return { status: 'invalid' };
+		const what: What = {
+			event: 'payment_corrected',
+			allowed: (status) => status === 'delivered',
+			same: async (orderId) => {
+				const last = (await newestData(tx, orderId)) as Correction;
+				return last.to.method === step.method && last.comment === comment;
+			}
+		};
+		const { found, outcome } = await locked(tx, actor, what, step);
+		if (!found) return outcome;
+		if (found.paymentMethod === step.method) return { status: 'unchanged' };
+		const amountOre = amountToCollect(step.method, found.totalOre);
+		await tx
+			.update(orders)
+			.set({ paymentMethod: step.method, collectedOre: amountOre })
+			.where(eq(orders.id, found.id));
+		const data: Correction = {
+			from: { method: found.paymentMethod as PaymentMethod, amountOre: found.collectedOre! },
+			to: { method: step.method, amountOre },
+			comment
+		};
+		await tx.insert(orderEvents).values({
+			tenantId: found.tenantId,
+			orderId: found.id,
+			type: 'payment_corrected',
+			actorAccountId: actor.accountId,
+			actorName: await staffName(tx, actor),
+			data,
+			createdAt: step.now
+		});
+		return { status: 'done' };
+	}
+
+	return {
+		list,
+		arrivals,
+		order,
+		deliveries,
+		move,
+		deliver,
+		correctPayment,
+		cancel,
+		preview,
+		lower
+	};
 }

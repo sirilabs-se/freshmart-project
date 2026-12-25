@@ -73,6 +73,8 @@ This is the overview: all tasks, in build order, one pull request each. When a t
   Done when: lowering a quantity can never raise the total.
 - **5.3 Deliveries and payment.** (ADM-3, PAY-2 to PAY-5)
   Done when: the browser test goes from a guest order to delivered and paid on a phone-sized screen, and an order placed before a VAT change and delivered after it gets the new rate with the same total.
+- **5.3b Receipt.** (PAY-6)
+  Done when: a delivered order sends one receipt by email, the same receipt can be printed from the customer's order page, its VAT lines add up to the total, and an order that is not delivered has none.
 
 **First demo:** after milestone 5 a full order works from start to end.
 

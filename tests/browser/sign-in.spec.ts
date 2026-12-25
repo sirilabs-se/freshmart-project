@@ -682,6 +682,20 @@ for (const which of ['register', 'reset', 'profile'] as const) {
 	});
 }
 
+test('the password rules are hidden after a successful change', async ({ page }) => {
+	const input = await choosing(page, 'profile');
+	const chosen = 'Mnopqr3#';
+	await page.getByLabel('Current password', { exact: true }).fill(password);
+	await input.fill(chosen);
+	await page.getByLabel('Confirm password', { exact: true }).fill(chosen);
+	await page.getByRole('button', { name: 'Change password' }).click();
+	await expect(input).toHaveValue('');
+	await expect(page.getByText('Password strength', { exact: true })).toBeVisible();
+	await expect(rules(page)).toBeHidden();
+	await input.focus();
+	await expect(rules(page)).toBeVisible();
+});
+
 test('one click ticks the terms with a password rule missing', async ({ page }) => {
 	await page.goto(at(host, '/register'));
 	const input = passwordField(page);

@@ -39,6 +39,7 @@ export async function orderDetails(
 			status: orders.status,
 			paymentStatus: orders.paymentStatus,
 			paymentMethod: orders.paymentMethod,
+			collectedOre: orders.collectedOre,
 			name: orders.name,
 			email: orders.email,
 			phone: orders.phone,
