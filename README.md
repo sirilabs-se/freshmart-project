@@ -18,6 +18,8 @@ npm run db:sample  # adds the two sample stores with their products
 npm run dev
 ```
 
+`./run.sh` does all of this in one step and keeps your data; `./run.sh --reset` deletes the local database first. Stop it with Ctrl+C. **On a network it starts the app for a phone**: the stores are then at the `nip.io` addresses it prints, not at `*.localhost`, and anyone on the network can reach it, as under [Open the app on a phone](#open-the-app-on-a-phone). So run it only on a network you trust.
+
 Then open the sample stores at http://freshmart.localhost:5173 and http://akes-livs.localhost:5173. The hostname decides the store: a store is at `http://<slug>.localhost:5173`, platform admin at `http://admin.localhost:5173`, and `localhost` itself shows only "page not found". Browsers send every `*.localhost` address to your own machine. The components are at `/dev/components` on any of these.
 
 Each sample store has a customer, an owner and a staff member who can sign in at `/login`. The emails are the same and the passwords differ, because accounts belong to one store:
@@ -32,6 +34,30 @@ Each sample store has a customer, an owner and a staff member who can sign in at
 | Åkes Livs | `staff@example.com` | `AkesStaff-2?` |
 
 The owner and staff member use the store admin at `/admin`.
+
+### The store admin
+
+Sign in as the owner or the staff member on the store's own address. The pages so far:
+
+| Address | What it does |
+| --- | --- |
+| `/admin` | Goes to the order list |
+| `/admin/orders` | The store's orders |
+| `/admin/orders/<number>` | One order: move its status, cancel it, lower quantities |
+| `/admin/orders/<number>/slip` | The packing slip, for printing |
+| `/admin/deliveries` | Not built yet: it only says so |
+
+`http://admin.localhost:5173`, the platform admin, shows only a heading so far.
+
+To check it by hand:
+
+- Keep `/admin/orders` open and order as the customer in a private window. The list notices the new order within about 30 seconds.
+- After changing an order, see at `/dev/messages` what the customer would get.
+- Sign in as the customer and open `/admin`: it says "No access".
+- An order of one store does not show in the other store's admin.
+- Signed out, you are sent to sign in. `curl -sI http://freshmart.localhost:5173/admin/orders` answers `303` with the sign-in page in `location`.
+
+### Try it as a customer
 
 To try registration:
 
@@ -120,6 +146,7 @@ npm run test:unit            # no database needed
 npm run test:db
 npm run test:browser         # builds the app itself; ports 4173 to 4175 must be free
 npx playwright test sign-in  # one file of browser tests
+npx playwright test admin    # only the store admin's browser tests
 npm run check                # types
 npm run lint
 npm run lint:architecture
