@@ -8,8 +8,10 @@ works without JavaScript; with it the postcode is checked as it is typed. -->
 	import { getCart } from '#lib/cart-state.svelte.ts';
 	import {
 		formatPostcode,
+		maxAddresses,
 		maxLengths,
 		normalizedPostcode,
+		sameAddress,
 		type Problems
 	} from '#lib/domain/account.ts';
 	import { formatAmount } from '#lib/domain/format-amount.ts';
@@ -69,6 +71,12 @@ works without JavaScript; with it the postcode is checked as it is typed. -->
 	let lost = $state<'order' | 'remove' | null>(null);
 	let interactive = $state(false);
 	onMount(() => (interactive = true));
+
+	// The offer to save the address: not for one that is saved already, or when there is no room.
+	const isSaved = $derived(page.addresses.some((address) => sameAddress(address, values)));
+	const hasRoom = $derived(page.signedIn && page.addresses.length < maxAddresses);
+	// Without JavaScript the page cannot follow what is typed, so the offer stays.
+	const offerSave = $derived(hasRoom && !(interactive && isSaved));
 
 	const refusal = $derived(form?.refusal);
 	const problems: Problems = $derived(
@@ -239,7 +247,8 @@ works without JavaScript; with it the postcode is checked as it is typed. -->
 					checked = null;
 					lost = null;
 					if (action.search === '?/order') {
-						const found = orderProblems(values);
+						// A hidden checkbox counts as unticked.
+						const found = orderProblems({ ...values, save: values.save && offerSave });
 						if (Object.keys(found).length) {
 							checked = found;
 							cancel();
@@ -394,6 +403,32 @@ works without JavaScript; with it the postcode is checked as it is typed. -->
 							error={fieldError(problems, 'city')}
 						/>
 					</div>
+					{#if offerSave}
+						<!-- The name shows when the box is ticked, also without JavaScript. -->
+						<div class={['group mt-4', isSaved && 'hidden noscript:block']}>
+							<label class="flex min-h-11 cursor-pointer items-center gap-3">
+								<input
+									type="checkbox"
+									name="save"
+									class="size-5 shrink-0 accent-brand-800"
+									bind:checked={values.save}
+								/>
+								{m.checkout_save_address()}
+							</label>
+							<div class="mt-2 hidden group-has-[input:checked]:block">
+								<Field
+									label={m.address_label()}
+									name="label"
+									hint={m.address_label_hint()}
+									autocomplete="off"
+									required
+									maxlength={maxLengths.label}
+									bind:value={values.label}
+									error={fieldError(problems, 'label')}
+								/>
+							</div>
+						</div>
+					{/if}
 					<div role="status" class="sr-only">{areaText}</div>
 				</section>
 

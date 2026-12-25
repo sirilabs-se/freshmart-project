@@ -11,6 +11,7 @@ import {
 	normalizedPostcode,
 	passwordStrength,
 	registerProblems,
+	sameAddress,
 	signInProblems
 } from './account.ts';
 
@@ -183,5 +184,23 @@ describe('the texts of the profile and addresses', () => {
 
 	it('keeps a text that has something to show', () => {
 		expect(detailsProblems({ ...details, firstName: ' Åsa-Maria\u200d ' })).toEqual({});
+	});
+});
+
+describe('sameAddress', () => {
+	const stored = { street: 'Testgatan 1', details: null, postcode: '12345', city: 'Stad' };
+
+	it('compares as the address is stored', () => {
+		const typed = { street: ' Testgatan 1 ', details: '  ', postcode: '123 45', city: 'Stad ' };
+		expect(sameAddress(stored, typed)).toBe(true);
+	});
+
+	it.each([
+		['street', 'Testgatan 2'],
+		['details', 'Floor 2'],
+		['postcode', '12346'],
+		['city', 'Byn']
+	])('tells apart another %s', (part, value) => {
+		expect(sameAddress(stored, { ...stored, [part]: value })).toBe(false);
 	});
 });

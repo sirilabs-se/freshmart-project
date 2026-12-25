@@ -14,6 +14,7 @@ export {
 	findAddress,
 	listAddresses,
 	makeDefault,
+	saveAddress,
 	type Address
 } from './addresses.ts';
 

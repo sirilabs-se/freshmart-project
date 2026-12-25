@@ -380,6 +380,7 @@
 	"checkout_note": "Meddelande till chauffören (valfritt)",
 	"checkout_guest": "Har du redan ett konto?",
 	"checkout_saved": "Sparade adresser",
+	"checkout_save_address": "Spara adressen på mitt konto",
 	"checkout_saved_use": "Använd adressen",
 	"checkout_check": "Kontrollera",
 	"checkout_area": "Vi levererar inte till {postcode} ännu",

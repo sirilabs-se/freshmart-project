@@ -2,7 +2,7 @@
 import { SMS_PROVIDER } from '$app/env/private';
 import { withTenant, type TenantTx } from '#lib/server/db/index.ts';
 import { orderLinkLifeMs } from '#lib/domain/retention.ts';
-import { headerAccount, lockAccount } from '#lib/server/modules/accounts/index.ts';
+import { headerAccount, lockAccount, saveAddress } from '#lib/server/modules/accounts/index.ts';
 import {
 	contentPage,
 	defaultBranch,
@@ -58,6 +58,7 @@ export function cancelOrder(storeId: string, which: Cancelling, viewer: string |
 }
 export const { placeOrder } = createOrderFlows({
 	...needs,
+	saveAddress,
 	deliversTo,
 	nextOrderNumber,
 	storeSettings,

@@ -5,6 +5,7 @@ import {
 	normalizedPhone,
 	normalizedPostcode,
 	isBlank,
+	type AddressInput,
 	type Problems
 } from '#lib/domain/account.ts';
 import { formatSize } from '#lib/domain/format-product.ts';
@@ -14,6 +15,7 @@ import {
 	orderProblems,
 	type OrderChange,
 	type OrderInput,
+	type SaveAddress,
 	type Seen
 } from '#lib/domain/order.ts';
 import { shopDate } from '#lib/domain/prices.ts';
@@ -33,16 +35,18 @@ export type OrderNeeds = CartNeeds &
 	ConfirmationNeeds & {
 		deliversTo: (tx: TenantTx, branchId: string, postcode: string) => Promise<boolean>;
 		nextOrderNumber: (tx: TenantTx) => Promise<string>;
+		saveAddress: (tx: TenantTx, accountId: string, input: AddressInput) => Promise<void>;
 	};
 
-export type NewOrder = OrderInput & {
-	/** Where the store is reached, for the link in the email: `https://shop.example.se`. */
-	origin: string;
-	/** 32 random bytes that the server made for the checkout page (`newToken()`). */
-	key: string;
-	locale: 'sv' | 'en';
-	seen: Seen;
-};
+export type NewOrder = OrderInput &
+	SaveAddress & {
+		/** Where the store is reached, for the link in the email: `https://shop.example.se`. */
+		origin: string;
+		/** 32 random bytes that the server made for the checkout page (`newToken()`). */
+		key: string;
+		locale: 'sv' | 'en';
+		seen: Seen;
+	};
 
 type ProductChange = { productId: string; name: string };
 
@@ -79,7 +83,8 @@ function invalid(input: NewOrder): Refusal | null {
 }
 
 export function createOrderFlows(needs: OrderNeeds) {
-	const { withTenant, defaultBranch, lockAccount, deliversTo, nextOrderNumber } = needs;
+	const { withTenant, defaultBranch, lockAccount, deliversTo, nextOrderNumber, saveAddress } =
+		needs;
 	const { readCart } = createCartReader(needs);
 	const confirm = createConfirmation(needs);
 
@@ -183,6 +188,10 @@ export function createOrderFlows(needs: OrderNeeds) {
 		// Last: it makes the store's other orders wait.
 		const number = await nextOrderNumber(tx);
 		const order = await orders.addOrder(tx, { ...values, number }, items);
+		if (input.save && accountId) {
+			const { label = '', street, details, postcode, city } = input;
+			await saveAddress(tx, accountId, { label, street, details, postcode, city });
+		}
 		// In the order's transaction: no order without its messages, and none without an order.
 		const { origin, locale } = input;
 		const linkToken = linkTokenOf(input.key);
@@ -190,8 +199,10 @@ export function createOrderFlows(needs: OrderNeeds) {
 		return { ok: true, order };
 	}
 
-	async function placeOrder(shopper: Shopper, input: NewOrder): Promise<OrderResult> {
+	async function placeOrder(shopper: Shopper, sent: NewOrder): Promise<OrderResult> {
 		const { storeId, now, accountId, token } = shopper;
+		// Nobody is signed in, perhaps not any more: there is no account to save to.
+		const input = { ...sent, save: !!sent.save && !!accountId };
 		const linkToken = linkTokenOf(input.key);
 		const answer = (
 			result: { ok: true; order: Placed } | ({ ok: false } & Refusal),

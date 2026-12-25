@@ -585,6 +585,128 @@ test('a signed-in customer orders to a saved address', async ({ page }) => {
 	expect(await orders(email)).toMatchObject([{ street: 'Workstreet 2' }]);
 });
 
+/** A confirmed customer with no address, signed in, at the checkout with apples in the cart. */
+async function customerAtCheckout(page: Page, javaScriptEnabled: boolean) {
+	const email = emailAddress();
+	await form('/register', { email, password, confirmPassword: password, terms: 'yes' });
+	const { rows } = await platform.query<{ link: string }>(
+		`select payload->>'link' as link from notifications where recipient = $1 and tenant_id = $2`,
+		[email, store.tenantId]
+	);
+	const token = new URL(rows[0].link).searchParams.get('token')!;
+	await form(`/verify-email?/confirm&token=${token}`, { token, password });
+	await platform.query(
+		`update accounts set first_name = 'Ada', last_name = 'Test', phone = $3
+		where tenant_id = $1 and email = $2`,
+		// A number of their own: each may order only a few times in an hour.
+		[store.tenantId, email, phoneNumber()]
+	);
+	await useCookie(page, await guestWith('apples'));
+	await openCheckout(page, javaScriptEnabled);
+	await page.getByRole('main').getByRole('link', { name: 'Sign in' }).click();
+	await expect(heading(page, 'Sign in')).toBeVisible();
+	await page.getByRole('textbox', { name: 'Email address' }).fill(email);
+	await page.getByLabel('Password', { exact: true }).fill(password);
+	await page.getByRole('button', { name: 'Sign in' }).click();
+	await expect(heading(page, 'Checkout')).toBeVisible();
+	await ready(page, javaScriptEnabled);
+	return email;
+}
+
+const saveBox = (page: Page) =>
+	page.getByRole('checkbox', { name: 'Save this address to my account' });
+const nameField = (page: Page) => page.getByRole('textbox', { name: 'Name', exact: true });
+const address = { 'Street and number': 'Newstreet 3', Postcode: '123 45', City: 'Stad' };
+
+async function addressesOf(email: string) {
+	const { rows } = await platform.query<{ label: string; is_default: boolean }>(
+		`select label, is_default from addresses join accounts on accounts.id = account_id
+		where accounts.tenant_id = $1 and email = $2 order by addresses.id`,
+		[store.tenantId, email]
+	);
+	return rows;
+}
+
+/** Apples in the signed-in customer's cart, and the checkout again. */
+async function checkoutAgain(page: Page, javaScriptEnabled: boolean) {
+	const cookie = (await page.context().cookies())
+		.map(({ name, value }) => `${name}=${value}`)
+		.join('; ');
+	await form('/cart/data', { change: 'add', product: ids.apples }, { cookie });
+	await openCheckout(page, javaScriptEnabled);
+}
+
+for (const javaScriptEnabled of [true, false]) {
+	test.describe(`saving the address ${javaScriptEnabled ? 'with' : 'without'} JavaScript`, () => {
+		test.use({ javaScriptEnabled });
+
+		test('asks for a name, keeps the address and fills it in next time', async ({ page }) => {
+			const email = await customerAtCheckout(page, javaScriptEnabled);
+			await fill(page, address);
+			await expect(saveBox(page)).not.toBeChecked();
+			await expect(nameField(page)).toBeHidden();
+			await saveBox(page).check();
+			await expect(nameField(page)).toBeVisible();
+
+			await orderButton(page).click();
+			await expect(page.getByText('Give the address a name')).toBeVisible();
+			await expect(saveBox(page)).toBeChecked();
+			expect(await orders(email)).toEqual([]);
+			expect(await addressesOf(email)).toEqual([]);
+
+			await nameField(page).fill('Home');
+			await orderButton(page).click();
+			await expect(thanks(page)).toBeVisible();
+			expect(await addressesOf(email)).toEqual([{ label: 'Home', is_default: true }]);
+
+			await checkoutAgain(page, javaScriptEnabled);
+			// As it is stored: the postcode without its space.
+			await expectKept(page, { ...address, Postcode: '12345' });
+			// Saved already. Without JavaScript the page cannot follow what is typed.
+			await expect(saveBox(page)).toBeVisible({ visible: !javaScriptEnabled });
+
+			// Another one is added, and the default stays.
+			await field(page, 'Street and number').fill('Otherstreet 4');
+			await saveBox(page).check();
+			await nameField(page).fill('Work');
+			await orderButton(page).click();
+			await expect(thanks(page)).toBeVisible();
+			expect(await addressesOf(email)).toEqual([
+				{ label: 'Home', is_default: true },
+				{ label: 'Work', is_default: false }
+			]);
+		});
+	});
+}
+
+test('a ticked box that is hidden again does not stop the order', async ({ page }) => {
+	const email = await customerAtCheckout(page, true);
+	await platform.query(
+		`insert into addresses (tenant_id, account_id, label, street, postcode, city, is_default)
+		select tenant_id, id, 'Home', 'Homestreet 1', '12345', 'Stad', true from accounts
+		where tenant_id = $1 and email = $2`,
+		[store.tenantId, email]
+	);
+	await page.reload();
+	await ready(page);
+	await expect(saveBox(page)).toBeHidden();
+	await field(page, 'Street and number').fill('Newstreet 3');
+	await saveBox(page).check();
+	await page.getByRole('combobox', { name: 'Saved addresses' }).selectOption({
+		label: 'Home: Homestreet 1'
+	});
+	await expect(saveBox(page)).toBeHidden();
+	await orderButton(page).click();
+	await expect(thanks(page)).toBeVisible();
+	expect(await addressesOf(email)).toHaveLength(1);
+});
+
+test('a guest is not asked to save the address', async ({ page }) => {
+	await useCookie(page, await guestWith('apples'));
+	await openCheckout(page);
+	await expect(saveBox(page)).toBeHidden();
+});
+
 test('a cart with a product that ran out has no way to the checkout, and an empty one says so', async ({
 	page
 }) => {
