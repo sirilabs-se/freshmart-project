@@ -5,9 +5,10 @@
 	import Field from '#lib/ui/Field.svelte';
 	import { fieldError } from './account-form.ts';
 
-	type Props = { values: AddressInput | undefined; problems: Problems };
+	/** `prefix`: for a second form on a page, so that no two fields have the same id. */
+	type Props = { values: AddressInput | undefined; problems: Problems; prefix?: string };
 
-	let { values, problems }: Props = $props();
+	let { values, problems, prefix = '' }: Props = $props();
 
 	/** The first field with a problem. */
 	const first = $derived(Object.keys(problems)[0]);
@@ -31,6 +32,7 @@
 		<Field
 			label={field.label}
 			name={field.name}
+			id={prefix + field.name}
 			class={field.wide ? 'sm:col-span-2' : ''}
 			autocomplete={field.autocomplete}
 			inputmode={field.name === 'postcode' ? 'numeric' : undefined}

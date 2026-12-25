@@ -11,6 +11,8 @@
 	import type { Account, Shop } from '../types.ts';
 	import AccountMenu from './AccountMenu.svelte';
 	import CartButton from './CartButton.svelte';
+	import DeliveryDialog from './DeliveryDialog.svelte';
+	import DeliveryLink from './DeliveryLink.svelte';
 	import { freeDelivery } from './free-delivery.ts';
 	import Logo from './Logo.svelte';
 	import SearchBox from './SearchBox.svelte';
@@ -21,6 +23,13 @@
 	afterNavigate(() => {
 		menuOpen = false;
 	});
+
+	let choosing = $state(false);
+	/** From the menu: it closes first, so that the focus ends on the button that opened it. */
+	function chooseFromMenu() {
+		menuOpen = false;
+		setTimeout(() => (choosing = true));
+	}
 
 	// The store's own texts keep their language when the page is in the other one.
 	const storeLang = $derived(getLocale() === shop.defaultLocale ? undefined : shop.defaultLocale);
@@ -106,6 +115,13 @@
 			<SearchBox {storeLang} />
 		</div>
 		<div class="ml-auto flex items-center gap-1">
+			{#if account}
+				<DeliveryLink
+					street={account.street}
+					open={() => (choosing = true)}
+					class="hidden max-w-56 hover:bg-brand-50 lg:flex"
+				/>
+			{/if}
 			<AccountMenu {account} />
 			<CartButton {shop} />
 		</div>
@@ -116,13 +132,28 @@
 				display: none;
 			}
 		</style>
+		{#if account}
+			<!-- Without JavaScript there is no menu to hold it. -->
+			<div class="shell pb-2 lg:hidden">
+				<DeliveryLink street={account.street} open={() => {}} class="flex bg-brand-50" />
+			</div>
+		{/if}
 		<div class="lg:hidden">{@render categoryBar()}</div>
 	</noscript>
 	<div class="hidden lg:block">{@render categoryBar()}</div>
 </header>
 
 <Panel bind:open={menuOpen} title={m.menu()} side="left">
+	{#if account}
+		<DeliveryLink
+			street={account.street}
+			open={chooseFromMenu}
+			class="mb-4 flex min-h-14 bg-brand-50 hover:bg-brand-100"
+		/>
+	{/if}
 	<nav aria-label={m.menu()} class="-m-2">
 		<ul>{@render categories(menuLink)}</ul>
 	</nav>
 </Panel>
+
+{#if account}<DeliveryDialog bind:open={choosing} />{/if}

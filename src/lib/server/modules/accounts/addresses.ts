@@ -70,22 +70,42 @@ const values = (input: AddressInput) => ({
 	city: input.city.trim()
 });
 
+/** The new address's id. The account is locked and checked. */
+async function insert(tx: TenantTx, accountId: string, input: AddressInput) {
+	if (!(await lockAccount(tx, accountId))) return 'gone' as const;
+	const have = await listAddresses(tx, accountId);
+	if (have.length >= maxAddresses) return 'full' as const;
+	const [added] = await tx
+		.insert(addresses)
+		.values({
+			tenantId: sql`current_setting('app.tenant_id')::uuid`,
+			accountId,
+			isDefault: !have.length,
+			...values(input)
+		})
+		.returning({ id: addresses.id });
+	return { id: added.id };
+}
+
 /** Adds an address; the first one becomes the default. `full`: the account has 20. */
 export async function addAddress(
 	tx: TenantTx,
 	accountId: string,
 	input: AddressInput
 ): Promise<'ok' | 'full' | 'gone'> {
-	if (!(await lockAccount(tx, accountId))) return 'gone';
-	const have = await listAddresses(tx, accountId);
-	if (have.length >= maxAddresses) return 'full';
-	await tx.insert(addresses).values({
-		tenantId: sql`current_setting('app.tenant_id')::uuid`,
-		accountId,
-		isDefault: !have.length,
-		...values(input)
-	});
-	return 'ok';
+	const added = await insert(tx, accountId, input);
+	return typeof added === 'string' ? added : 'ok';
+}
+
+/** Adds an address and makes it the default: what "Deliver to" in the header does. */
+export async function addDefaultAddress(
+	tx: TenantTx,
+	accountId: string,
+	input: AddressInput
+): Promise<{ id: string } | 'full' | 'gone'> {
+	const added = await insert(tx, accountId, input);
+	if (typeof added !== 'string') await makeDefault(tx, accountId, added.id);
+	return added;
 }
 
 /** False if the account has no such address. */

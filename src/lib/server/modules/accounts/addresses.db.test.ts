@@ -7,6 +7,7 @@ import { addStore, type TestStore } from '../../../../../tests/db/stores.ts';
 import { createWithTenant, type TenantTx, type WithTenant } from '#lib/server/db/tenant.ts';
 import {
 	addAddress,
+	addDefaultAddress,
 	changeAddress,
 	deleteAddress,
 	findAddress,
@@ -164,6 +165,56 @@ describe('addresses', () => {
 			expect(await addAddress(tx, owner, input('Mine'))).toBe('gone');
 		});
 		expect(await list(owner)).toHaveLength(1);
+	});
+});
+
+describe('"Deliver to" in the header', () => {
+	const choose = (accountId: string, label: string) =>
+		inA((tx) => addDefaultAddress(tx, accountId, input(label)));
+	const header = (accountId: string) => inA((tx) => headerAccount(tx, accountId));
+
+	it('adds a new address as the default, which the header then shows', async () => {
+		const account = await newAccount();
+		expect(await header(account)).toMatchObject({ street: null });
+		await add(account, 'Home');
+		await inA((tx) =>
+			addDefaultAddress(tx, account, { ...input('Work'), street: 'Work street 2' })
+		);
+		expect(await defaults(account)).toEqual(['Work']);
+		expect(await header(account)).toMatchObject({ street: 'Work street 2' });
+		await inA(async (tx) => makeDefault(tx, account, await idOf(account, 'Home')));
+		expect(await header(account)).toMatchObject({ street: 'Street 1' });
+	});
+
+	it('leaves exactly one default after two choices at the same moment', async () => {
+		const account = await newAccount();
+		await add(account, 'Home');
+		await add(account, 'Work');
+		const [home, work] = [await idOf(account, 'Home'), await idOf(account, 'Work')];
+		await Promise.all([
+			inA((tx) => makeDefault(tx, account, home)),
+			inA((tx) => makeDefault(tx, account, work))
+		]);
+		expect(await defaults(account)).toHaveLength(1);
+		await Promise.all([choose(account, 'Cabin'), choose(account, 'Boat')]);
+		expect(await defaults(account)).toHaveLength(1);
+		expect(await list(account)).toHaveLength(4);
+	});
+
+	it("can neither read nor choose another account's or another store's address", async () => {
+		const [mine, theirs] = [await newAccount(), await newAccount()];
+		await add(theirs, 'Theirs');
+		const id = await idOf(theirs, 'Theirs');
+		expect(await inA((tx) => makeDefault(tx, mine, id))).toBe(false);
+		expect(await inA((tx) => findAddress(tx, mine, id))).toBeNull();
+		expect(await list(mine)).toEqual([]);
+
+		const inB = <T>(work: (tx: TenantTx) => Promise<T>) => withTenant(b.tenantId, work);
+		expect(await inB((tx) => makeDefault(tx, theirs, id))).toBe(false);
+		expect(await inB((tx) => listAddresses(tx, theirs))).toEqual([]);
+		expect(await inB((tx) => headerAccount(tx, theirs))).toBeNull();
+		expect(await inB((tx) => addDefaultAddress(tx, theirs, input('Planted')))).toBe('gone');
+		expect(await defaults(theirs)).toEqual(['Theirs']);
 	});
 });
 

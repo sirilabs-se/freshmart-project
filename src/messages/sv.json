@@ -451,5 +451,19 @@
 	"email_order_seller": "Säljare",
 	"email_order_org": "Organisationsnummer {number}",
 	"checkout_no_answer": "Vi kunde inte nå butiken. Tryck på knappen igen; du får inte två beställningar.",
-	"checkout_no_answer_remove": "Vi kunde inte nå butiken. Tryck på ”Ta bort” igen."
+	"checkout_no_answer_remove": "Vi kunde inte nå butiken. Tryck på ”Ta bort” igen.",
+	"deliver_to": "Leverera till",
+	"deliver_add": "Lägg till en adress",
+	"deliver_title": "Vart ska vi leverera?",
+	"deliver_here": "Leverera hit",
+	"deliver_new": "Lägg till en ny adress",
+	"deliver_edit": "Ändra sparade adresser",
+	"deliver_save": "Spara och leverera hit",
+	"deliver_back": "Tillbaka till sparade adresser",
+	"deliver_done": "Levererar till {street}",
+	"deliver_loading": "Hämtar dina adresser…",
+	"deliver_signed_out": "Du har blivit utloggad.",
+	"deliver_gone": "Adressen finns inte längre. Välj en annan.",
+	"deliver_no_answer": "Vi kunde inte nå butiken. Försök igen.",
+	"deliver_retry": "Försök igen"
 }
