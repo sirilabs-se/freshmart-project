@@ -38,6 +38,7 @@ A platform where grocers each run their own branded online store. Customers pay 
 | `npm run online:setup` | Creates the roles, database and sample stores on Neon, from `.env.online`. Safe to run again. Refuses any host that does not end in `.neon.tech` |
 | `npm run online` | Builds the app and serves one store on a public Cloudflare address, to listed email addresses only; `-- --store=akes-livs` for the other store. README, "Test online" |
 | `npm run job:nightly` | Runs the nightly clean-up once on the local database; `-- --now=2029-01-01` as on that date, which deletes data. Refuses any host other than `localhost` or `127.0.0.1` |
+| `npm run platform:admin -- name@example.com` | Makes a platform admin, or sets a new password and ends their sessions, on the database of `DATABASE_PLATFORM_URL`; also works in production |
 | `npm run db:generate` | Generates a migration from the schema in `src/lib/server/db/` |
 | `npm run db:migrate` | Runs the migrations as `fm_owner` |
 | `npm run db:sample` | Adds the sample stores and their products, or puts their values back and moves the offers to today: http://freshmart.localhost:5173 and http://akes-livs.localhost:5173. Safe to run again. Refuses any host other than `localhost` or `127.0.0.1` |

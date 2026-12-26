@@ -49,7 +49,7 @@ erDiagram
 | --- | --- |
 | `tenants` | `slug` unique, in lower case, valid as one hostname label, and not `admin` or `www`; `name`, `status` (`active`, `suspended`) |
 | `tenant_domains` | `tenant_id`, `hostname` unique and in lower case, `is_primary` (at most one per store, and only once `verified_at` is set), `verified_at` |
-| `platform_admins` | `email` unique, `password_hash` |
+| `platform_admins` | `email` unique and in lower case, `password_hash` |
 | `platform_sessions` | `admin_id`, `token_hash`, `expires_at` |
 | `vat_rates` | `vat_class` (`food`, `standard`), `percent` (whole number), `valid_from`, `valid_to`: dates, both included, an empty `valid_to` means until further notice. An exclusion constraint stops two rates for the same class and day. Rates change through migrations; both app roles only read them |
 | `rate_limits` | `key_hash`, `window_start`, `count`. An unlogged table: it survives a normal restart, but PostgreSQL empties it after a crash, which is acceptable. The key is a hash of store, limit and IP, email or phone. A window starts at the first try and is counted before the work; a right password takes its count back |

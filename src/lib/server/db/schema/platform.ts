@@ -1,6 +1,6 @@
 // Platform tables that belong to no single store. See docs/data-model.md, Platform.
 import { sql } from 'drizzle-orm';
-import { check, date, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { check, date, index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 /**
  * VAT rates by class, from one day to another, both included; an empty end means until further
@@ -42,3 +42,31 @@ export const jobRuns = pgTable('job_runs', {
 	lastStartedAt: timestamp('last_started_at', { withTimezone: true }).notNull(),
 	lastFinishedAt: timestamp('last_finished_at', { withTimezone: true })
 });
+
+/** Who may sign in to platform admin. Only fm_platform has rights to it, granted by hand. */
+export const platformAdmins = pgTable(
+	'platform_admins',
+	{
+		id: uuid('id')
+			.primaryKey()
+			.default(sql`uuidv7()`),
+		email: text('email').notNull().unique(),
+		passwordHash: text('password_hash').notNull()
+	},
+	(t) => [check('platform_admins_email_check', sql`${t.email} = lower(${t.email})`)]
+);
+
+export const platformSessions = pgTable(
+	'platform_sessions',
+	{
+		id: uuid('id')
+			.primaryKey()
+			.default(sql`uuidv7()`),
+		adminId: uuid('admin_id')
+			.notNull()
+			.references(() => platformAdmins.id, { onDelete: 'cascade' }),
+		tokenHash: text('token_hash').notNull().unique(),
+		expiresAt: timestamp('expires_at', { withTimezone: true }).notNull()
+	},
+	(t) => [index('platform_sessions_admin_id_index').on(t.adminId)]
+);

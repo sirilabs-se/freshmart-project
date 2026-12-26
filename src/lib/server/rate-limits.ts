@@ -43,8 +43,11 @@ const keyOf = (storeId: string, { limit, who }: Hit) =>
 
 /** Thrown to roll the counting back. */
 export class OverLimit extends Error {
-	constructor(readonly retryAt: Date) {
+	// Written out: `npm run platform:admin` loads this file with plain Node, which only strips types.
+	readonly retryAt: Date;
+	constructor(retryAt: Date) {
 		super('Over a limit');
+		this.retryAt = retryAt;
 	}
 }
 
@@ -56,14 +59,28 @@ export class OverLimit extends Error {
  * Callers name the limit for one account or address before the limit for an IP, so that two
  * requests cannot wait for each other.
  */
-export async function take(
+export function take(
 	withTenant: WithTenant,
 	storeId: string,
 	hits: Hit[],
 	now: Date
 ): Promise<Date | null> {
+	return takeIn((work) => withTenant(storeId, work), storeId, hits, now);
+}
+
+/** What counting needs of a transaction, a store's or the platform's. */
+type Counting = Pick<TenantTx, 'insert' | 'update'>;
+type InTransaction = <T>(work: (tx: Counting) => Promise<T>) => Promise<T>;
+
+/** `take` in another kind of transaction. `scope` keeps its counts apart: a store's id, or 'platform'. */
+export async function takeIn(
+	run: InTransaction,
+	scope: string,
+	hits: Hit[],
+	now: Date
+): Promise<Date | null> {
 	try {
-		await withTenant(storeId, (tx) => count(tx, storeId, hits, now));
+		await run((tx) => count(tx, scope, hits, now));
 		return null;
 	} catch (error) {
 		if (error instanceof OverLimit) return error.retryAt;
@@ -75,7 +92,7 @@ export async function take(
  * Counts in the caller's own transaction, for limits on what succeeds: nothing is counted if that
  * transaction is rolled back. Throws `OverLimit`, which must roll it back.
  */
-export async function count(tx: TenantTx, storeId: string, hits: Hit[], now: Date): Promise<void> {
+export async function count(tx: Counting, storeId: string, hits: Hit[], now: Date): Promise<void> {
 	for (const hit of hits) {
 		const { max, windowMs } = limits[hit.limit];
 		const at = now.toISOString();
@@ -112,7 +129,7 @@ export async function countIfUnder(
 		await tx.transaction(async (savepoint) => {
 			for (const hit of hits) {
 				full = hit.limit;
-				await count(savepoint as TenantTx, storeId, [hit], now);
+				await count(savepoint, storeId, [hit], now);
 			}
 			full = null;
 		});
@@ -130,13 +147,17 @@ export async function clear(withTenant: WithTenant, storeId: string, hit: Hit): 
 }
 
 /** Takes back one try from each of these limits. */
-export async function refund(withTenant: WithTenant, storeId: string, hits: Hit[]): Promise<void> {
-	await withTenant(storeId, async (tx) => {
+export function refund(withTenant: WithTenant, storeId: string, hits: Hit[]): Promise<void> {
+	return refundIn((work) => withTenant(storeId, work), storeId, hits);
+}
+
+export async function refundIn(run: InTransaction, scope: string, hits: Hit[]): Promise<void> {
+	await run(async (tx) => {
 		for (const hit of hits) {
 			await tx
 				.update(rateLimits)
 				.set({ count: sql`greatest(${rateLimits.count} - 1, 0)` })
-				.where(eq(rateLimits.keyHash, keyOf(storeId, hit)));
+				.where(eq(rateLimits.keyHash, keyOf(scope, hit)));
 		}
 	});
 }

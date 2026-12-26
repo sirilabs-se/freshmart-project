@@ -49,9 +49,10 @@ test('an unknown address inside a store gives 404 with the store name', async ({
 
 test('platform admin is only on admin.PLATFORM_DOMAIN', async ({ page }) => {
 	const response = await page.goto(at('admin.localhost'));
-	expect(response?.url()).toBe(at('admin.localhost', '/platform'));
-	await expect(page.getByRole('heading', { name: 'Plattformsadministration' })).toBeVisible();
-	expect((await request('admin.localhost', '/platform/')).status).toBe(200);
+	// Without a session it is the sign-in, in English unless another language is chosen.
+	expect(response?.url()).toBe(at('admin.localhost', '/platform/login'));
+	await expect(page.getByRole('heading', { name: 'Platform administration' })).toBeVisible();
+	expect((await request('admin.localhost', '/platform/')).headers.location).toBe('/platform/login');
 
 	expect((await request(store(a), '/platform')).status).toBe(404);
 	for (const path of ['/admin', '/no-such-page', '/a?x=1'])
@@ -96,7 +97,7 @@ test.describe('the plain 404', () => {
 	test('is also what /platform gives, with or without a slash at the end', async () => {
 		const plain = (await request('localhost')).body;
 		for (const host of [store(a), `nobody-${randomUUID().slice(0, 8)}.localhost`]) {
-			for (const path of ['/platform', '/platform/']) {
+			for (const path of ['/platform', '/platform/', '/platform/login']) {
 				const reply = await request(host, path);
 				expect(reply.status, `${host}${path}`).toBe(404);
 				expect(reply.body, `${host}${path}`).toBe(plain);

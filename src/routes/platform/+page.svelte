@@ -1,5 +1,8 @@
 <script lang="ts">
-	import { m } from '#lib/paraglide/messages.js';
+	import StoreList from '#lib/ui/platform/StoreList.svelte';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
 </script>
 
-<h1 class="p-8 text-3xl font-bold">{m.platform_title()}</h1>
+<StoreList stores={data.stores} search={data.search} />

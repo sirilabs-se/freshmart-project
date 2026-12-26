@@ -1,5 +1,6 @@
 // Starts the nightly job of the app process. Called from init in hooks.server.ts.
 import { jobTables, readPlatform, withTenant } from '#lib/server/db/index.ts';
+import { cleanUp as platformCleanUp } from '#lib/server/modules/platform/index.ts';
 import { listStores } from '#lib/server/modules/tenancy/index.ts';
 import { errorCode } from '#lib/server/error-log.ts';
 import { storage } from '#lib/server/storage/index.ts';
@@ -20,6 +21,7 @@ export function startNightlyJob(env: { platformDomain: string; dev: boolean }) {
 		withTenant,
 		stores: () => readPlatform(listStores),
 		tables: jobTables(),
+		platformCleanUp,
 		storage,
 		...env
 	});

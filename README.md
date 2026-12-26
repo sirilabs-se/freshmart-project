@@ -47,7 +47,15 @@ Sign in as the owner or the staff member on the store's own address. The pages s
 | `/admin/orders/<number>/slip` | The packing slip, for printing |
 | `/admin/deliveries` | Orders that are out: map, call, deliver and take payment |
 
-`http://admin.localhost:5173`, the platform admin, shows only a heading so far.
+### Platform admin
+
+`http://admin.localhost:5173` lists every store, with its status and the orders of the last 30 days. Make the first admin with:
+
+```
+npm run platform:admin -- you@example.com
+```
+
+It asks for the password twice and says which database it changes (the one in `DATABASE_PLATFORM_URL`, also in production). Run it again for the same email to set a new password, which ends that admin's sessions; that is also the way back in after a forgotten password. On a database from before this task, run `npm run db:migrate` first.
 
 To check it by hand:
 

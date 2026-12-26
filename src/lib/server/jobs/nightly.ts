@@ -25,6 +25,8 @@ export type NightlyNeeds = {
 	/** Every store, closed ones too. */
 	stores: () => Promise<{ id: string }[]>;
 	tables: JobTables;
+	/** Deletes what platform admin no longer needs. */
+	platformCleanUp: (now: Date) => Promise<void>;
 	storage: Storage;
 	platformDomain: string;
 	/** The development server is reached over plain HTTP, on its own port. */
@@ -38,6 +40,7 @@ export function createNightly({
 	withTenant,
 	stores,
 	tables,
+	platformCleanUp,
 	storage,
 	platformDomain,
 	dev,
@@ -78,6 +81,8 @@ export function createNightly({
 	/** Goes through every store, closed ones too. False if it was stopped before the last one. */
 	async function run(at: Date): Promise<boolean> {
 		await tables.deleteRateLimits(new Date(at.getTime() - rateLimitKeptMs));
+		// The stores are still cleaned if this fails: tried again the next night.
+		await platformCleanUp(at).catch((error) => log(`Nightly job, platform: ${errorCode(error)}`));
 		let done = 0;
 		let failed = 0;
 		for (const { id } of await stores()) {

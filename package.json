@@ -28,6 +28,7 @@
 		"online:setup": "node scripts/online/setup.ts",
 		"online": "node scripts/online/run.ts",
 		"job:nightly": "node --env-file-if-exists=.env scripts/job-nightly.ts",
+		"platform:admin": "node --env-file-if-exists=.env scripts/platform-admin.ts",
 		"lint:architecture": "depcruise src scripts tests --config .dependency-cruiser.js && node scripts/check-colours.ts",
 		"test:unit": "vitest run --project unit",
 		"test:db": "node tests/db/check-running.ts && vitest run --project db",
