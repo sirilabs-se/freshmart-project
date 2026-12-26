@@ -8,6 +8,9 @@ import { requireOwner, requireStaff } from '#lib/server/require-account.ts';
 vi.mock('#lib/server/db/index.ts', () => ({}));
 vi.mock('#lib/server/modules/accounts/index.ts', () => ({}));
 vi.mock('#lib/server/modules/ordering/index.ts', () => ({}));
+vi.mock('#lib/server/modules/catalogue/index.ts', () => ({ productStatuses: ['draft'] }));
+vi.mock('#lib/server/modules/tenancy/index.ts', () => ({}));
+vi.mock('#lib/server/storage/image-url.ts', () => ({}));
 
 type Handler = (event: RequestEvent) => unknown;
 type Module = Record<string, Handler | Record<string, Handler> | string>;
@@ -52,6 +55,25 @@ describe('admin routes', () => {
 		expect(handlers.length).toBeGreaterThan(0);
 		for (const [name, handler] of handlers)
 			expect(await thrownBy(() => handler(as('customer'))), name).toEqual(refused);
+	});
+});
+
+describe('the product form', () => {
+	const ownerOnly = [
+		'./products/new/+page.server.ts',
+		'./products/[id]/+page.server.ts',
+		'./products/preview/+server.ts'
+	];
+
+	it.each(ownerOnly)('%s refuses staff', async (file) => {
+		const module = await servers[file]();
+		const handlers = Object.entries(module).flatMap(([name, value]) => {
+			if (name === 'actions') return Object.values(value as Record<string, Handler>);
+			return typeof value === 'function' ? [value] : [];
+		});
+		expect(handlers.length).toBeGreaterThan(0);
+		for (const handler of handlers)
+			expect(await thrownBy(() => handler(as('staff')))).toEqual(refused);
 	});
 });
 

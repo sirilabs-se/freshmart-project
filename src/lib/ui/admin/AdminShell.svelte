@@ -31,6 +31,12 @@
 			href: resolve('/admin/deliveries'),
 			icon: 'truck' as const,
 			label: m.admin_nav_deliveries()
+		},
+		{
+			route: '/admin/products',
+			href: resolve('/admin/products'),
+			icon: 'box' as const,
+			label: m.admin_nav_products()
 		}
 	]);
 	/** Another admin page is being read. A change within a page keeps what it shows. */

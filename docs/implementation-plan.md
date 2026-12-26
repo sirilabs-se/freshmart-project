@@ -79,8 +79,10 @@ This is the overview: all tasks, in build order, one pull request each. When a t
 **First demo:** after milestone 5 a full order works from start to end.
 
 ## Milestone 6: Running a store
-- **6.1 Products, prices and pictures.** (ADM-4)
+- **6.1 Products and prices.** (ADM-4)
   Done when: price history is right after a new price, a planned offer, an edited offer, an offer ended early and one that is removed before it starts; two people saving at once leave no overlap; a product without allergen data cannot be published.
+- **6.1b Pictures.** (ADM-4)
+  Done when: a picture can be uploaded, replaced and removed, an SVG or a file that is not an image is refused, one store cannot use another's picture, and a product cannot be published without one.
 - **6.2 Categories and promo codes.** (ADM-4, ADM-5)
   Done when: a category with products cannot be deleted, a used code can only be turned off, and changes show in the shop at once.
 - **6.3 CSV import.** (ADM-4)
