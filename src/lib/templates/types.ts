@@ -219,6 +219,16 @@ export type VerifyEmailView =
 
 export type ResetPasswordView = { view: 'password'; token: string } | { view: 'bad-link' | 'done' };
 
+export type InviteView =
+	| {
+			view: 'accept';
+			token: string;
+			role: 'staff' | 'owner';
+			firstName: string;
+			lastName: string;
+	  }
+	| { view: 'bad-link' | 'done' };
+
 /** A product as a list shows it. */
 export type ProductSummary = {
 	id: string;
@@ -441,4 +451,6 @@ export type Template = {
 	ForgotPassword: Component<{ shop: Shop; form: AccountForm | null; sentTo: string | null }>;
 	/** Choose a new password with a reset link. */
 	ResetPassword: Component<{ shop: Shop; form: AccountForm | null; page: ResetPasswordView }>;
+	/** Accept an invite to work in the store. */
+	Invite: Component<{ shop: Shop; form: AccountForm | null; page: InviteView }>;
 };

@@ -1,9 +1,20 @@
 // The accounts module: accounts, sessions and the links sent to them.
 import { withTenant } from '#lib/server/db/index.ts';
 import { createFlows } from './flows.ts';
+import { createStaffFlows } from './staff.ts';
 
 export { cleanUp, type StoreForWarnings } from './clean-up.ts';
 export type { TooMany, Visit } from './flows.ts';
+export {
+	changeRole,
+	removeStaff,
+	staffList,
+	withdrawInvite,
+	type InviteOutcome,
+	type StaffChange,
+	type StaffRole
+} from './staff.ts';
+export const { invite, resendInvite, findInvite, acceptInvite } = createStaffFlows(withTenant);
 export { findSession, type NewSession } from './sessions.ts';
 export { headerAccount, lockAccount, profileOf, saveDetails, type Profile } from './profile.ts';
 export {

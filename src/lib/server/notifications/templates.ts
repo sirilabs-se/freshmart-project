@@ -293,6 +293,20 @@ export const templates = {
 		],
 		link: { label: m.sign_in({}, { locale }), url: link }
 	})),
+	'staff-invite': template(
+		z.strictObject({ link: webLink, role: z.enum(['staff', 'owner']) }),
+		({ link, role }, store, locale) => ({
+			subject: m.email_invite_subject({ store }, { locale }),
+			paragraphs: [
+				role === 'owner'
+					? m.email_invite_owner({ store }, { locale })
+					: m.email_invite_staff({ store }, { locale }),
+				m.email_invite_days({}, { locale }),
+				m.email_invite_ignore({}, { locale })
+			],
+			link: { label: m.email_invite_link({}, { locale }), url: link }
+		})
+	),
 	'reset-password': template(z.strictObject({ link: webLink }), ({ link }, store, locale) => ({
 		subject: m.email_reset_subject({ store }, { locale }),
 		paragraphs: [

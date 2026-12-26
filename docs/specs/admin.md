@@ -69,7 +69,7 @@ Code, percentage, first and last day (both included, Swedish time), first order 
 - **Store** (`/store`): legal name, organisation number, contact details, opening hours, social links, language, order prefix (for new orders; the number goes on counting).
 - Brand, Delivery and Store each have their own "Save". A form that is behind what another person saved changes nothing and says so.
 - **Pages:** Markdown editor with preview for the five content pages.
-- **Staff:** invite by email, change role, remove. The last owner cannot be removed. Removing someone signs them out at once and makes them an ordinary customer; their name stays in the order history. They can be invited again.
+- **Staff** (`/staff`): everyone with a role (name, email, role, last active) and the open invites, with "Send again" and "Withdraw". Invite by email, change role, remove. An owner cannot change or remove themselves. The last owner cannot be removed. Removing someone signs them out at once and makes them an ordinary customer; their name stays in the order history. They can be invited again.
 
 ### Payment correction (owner)
 On a delivered order, "Correct payment" changes the method and with it the amount, with a comment of at most 500 characters that is required. Who took the payment, when, and the VAT stay as they were. It is added to the history.

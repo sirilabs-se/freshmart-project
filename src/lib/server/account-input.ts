@@ -17,6 +17,14 @@ export const confirmForm = z.object({ token: text, password: text });
 export const emailForm = z.object({ email: text });
 export const resetForm = z.object({ token: text, password: text, confirmPassword: text });
 
+export const acceptInviteForm = z.object({
+	token: text,
+	firstName: text,
+	lastName: text,
+	password: text,
+	confirmPassword: text
+});
+export const inviteForm = z.object({ email: text, role: z.enum(['staff', 'owner']) });
 export const detailsForm = z.object({ firstName: text, lastName: text, phone: text });
 export const passwordForm = z.object({ current: text, password: text, confirmPassword: text });
 export const deleteAccountForm = z.object({ deletePassword: text });

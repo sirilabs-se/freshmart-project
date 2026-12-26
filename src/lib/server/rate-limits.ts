@@ -15,6 +15,9 @@ export const limits = {
 	/** Emails that a visitor can make the store send. */
 	emailByAddress: { max: 3, windowMs: 60 * minute },
 	emailByIp: { max: 10, windowMs: 60 * minute },
+	/** Invites of staff, to one address and from one store. */
+	inviteByAddress: { max: 3, windowMs: 60 * minute },
+	inviteByStore: { max: 20, windowMs: 60 * minute },
 	/** Carts that guests start. */
 	newCartByIp: { max: 100, windowMs: 60 * minute },
 	/** Promo codes that were refused. */
