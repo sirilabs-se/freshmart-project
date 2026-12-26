@@ -2,7 +2,7 @@
 // Uploads). The content is what counts, never the file's name or the type the browser says.
 import { createHash } from 'node:crypto';
 import sharp from 'sharp';
-import { pictureLimits, type FieldProblem } from '#lib/domain/product-form.ts';
+import { pictureLimits } from '#lib/domain/product-form.ts';
 import type { Storage } from './local.ts';
 
 /** The widths that are saved. A smaller picture is never enlarged. */
@@ -16,7 +16,14 @@ const isAnimatedPng = (bytes: Buffer) => {
 	return bytes.subarray(0, data < 0 ? bytes.length : data).includes('acTL');
 };
 
-type Made = { files: [width: number, bytes: Buffer][] } | { problem: FieldProblem };
+export type PictureProblem =
+	| 'picture-type'
+	| 'picture-broken'
+	| 'picture-animated'
+	| 'picture-too-big'
+	| 'picture-too-many-pixels';
+
+type Made = { files: [width: number, bytes: Buffer][] } | { problem: PictureProblem };
 
 export async function makePictures(bytes: Buffer): Promise<Made> {
 	if (bytes.length > pictureLimits.bytes) return { problem: 'picture-too-big' };
@@ -57,7 +64,7 @@ export async function savePicture(
 	storeId: string,
 	form: string,
 	bytes: Buffer
-): Promise<{ key: string } | { problem: FieldProblem }> {
+): Promise<{ key: string } | { problem: PictureProblem }> {
 	const made = await makePictures(bytes);
 	if ('problem' in made) return made;
 	const name = createHash('sha256').update(form).update(bytes).digest('hex').slice(0, 32);

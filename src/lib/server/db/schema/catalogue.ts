@@ -40,7 +40,8 @@ export const categories = pgTable(
 		name: text('name').notNull(),
 		intro: text('intro'),
 		sortOrder: integer('sort_order').notNull().default(0),
-		imageKey: text('image_key')
+		imageKey: text('image_key'),
+		version: integer('version').notNull().default(1)
 	},
 	(t) => [
 		unique('categories_tenant_id_id_unique').on(t.tenantId, t.id),

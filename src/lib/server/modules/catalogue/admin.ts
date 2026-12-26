@@ -261,7 +261,12 @@ export async function saveProduct(
 	const [category] =
 		problems.categoryId || !z.guid().safeParse(fields.categoryId).success
 			? []
-			: await tx.select().from(categories).where(eq(categories.id, fields.categoryId));
+			: await tx
+					.select()
+					.from(categories)
+					.where(eq(categories.id, fields.categoryId))
+					// Waits for a delete of the category, and keeps one from starting.
+					.for('key share');
 	if (!category) problems.categoryId = 'required';
 	if (!problems.slug) {
 		const [taken] = await tx
@@ -354,11 +359,14 @@ export async function previewPrice(
 	};
 }
 
-/** The keys of the pictures that products show, so that the rest can be deleted. */
-export async function productImageKeys(tx: TenantTx): Promise<string[]> {
+/** The keys of the pictures that products and categories show, so the rest can be deleted. */
+export async function usedPictureKeys(tx: TenantTx): Promise<string[]> {
 	const rows = await tx
 		.select({ key: products.imageKey })
 		.from(products)
-		.where(isNotNull(products.imageKey));
+		.where(isNotNull(products.imageKey))
+		.union(
+			tx.select({ key: categories.imageKey }).from(categories).where(isNotNull(categories.imageKey))
+		);
 	return rows.map((row) => row.key!);
 }

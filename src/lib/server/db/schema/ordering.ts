@@ -41,7 +41,8 @@ export const promoCodes = pgTable(
 		startsAt: timestamp('starts_at', { withTimezone: true }),
 		endsAt: timestamp('ends_at', { withTimezone: true }),
 		firstOrderOnly: boolean('first_order_only').notNull().default(false),
-		isActive: boolean('is_active').notNull().default(true)
+		isActive: boolean('is_active').notNull().default(true),
+		version: integer('version').notNull().default(1)
 	},
 	(t) => [
 		unique('promo_codes_tenant_id_id_unique').on(t.tenantId, t.id),

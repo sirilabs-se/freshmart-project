@@ -44,3 +44,16 @@ export async function firstOrderOffer(
 	const best = found.filter((row) => row.percent === found[0].percent);
 	return best.sort((a, b) => a.code.localeCompare(b.code, 'sv'))[0] ?? null;
 }
+
+/**
+ * Keeps the cart's code from being changed or deleted until the order is placed. The cart is
+ * locked first, as the owner's change does.
+ */
+export async function lockCodeOfCart(tx: TenantTx, cartId: string): Promise<void> {
+	await tx
+		.select({ id: promoCodes.id })
+		.from(carts)
+		.innerJoin(promoCodes, eq(promoCodes.id, carts.promoCodeId))
+		.where(eq(carts.id, cartId))
+		.for('share', { of: promoCodes });
+}
