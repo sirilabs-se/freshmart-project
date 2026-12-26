@@ -3,6 +3,8 @@
 import type { Cookies } from '@sveltejs/kit';
 
 const name = 'session';
+/** Platform admin's own, on a hostname that serves no store. */
+const platformName = 'platform_session';
 
 const options = (url: URL) =>
 	({ path: '/', httpOnly: true, sameSite: 'lax', secure: url.protocol === 'https:' }) as const;
@@ -16,4 +18,19 @@ export function setSessionCookie(cookies: Cookies, url: URL, token: string, maxA
 
 export function clearSessionCookie(cookies: Cookies, url: URL) {
 	cookies.delete(name, options(url));
+}
+
+export const platformSessionToken = (cookies: Cookies) => cookies.get(platformName);
+
+export function setPlatformSessionCookie(
+	cookies: Cookies,
+	url: URL,
+	token: string,
+	maxAge: number
+) {
+	cookies.set(platformName, token, { ...options(url), maxAge });
+}
+
+export function clearPlatformSessionCookie(cookies: Cookies, url: URL) {
+	cookies.delete(platformName, options(url));
 }

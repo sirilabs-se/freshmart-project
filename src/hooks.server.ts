@@ -27,9 +27,16 @@ import {
 import { paraglideMiddleware } from '#lib/paraglide/server.js';
 import { limitBody } from '#lib/server/body-limit.ts';
 import { adminResponse } from '#lib/server/admin-access.ts';
+import { findSession as findPlatformSession } from '#lib/server/modules/platform/index.ts';
+import { toPlatformSignIn } from '#lib/server/platform-access.ts';
 import { findSession } from '#lib/server/modules/accounts/index.ts';
 import { withTenant } from '#lib/server/db/index.ts';
-import { clearSessionCookie, sessionToken, setSessionCookie } from '#lib/server/session-cookie.ts';
+import {
+	clearSessionCookie,
+	platformSessionToken,
+	sessionToken,
+	setSessionCookie
+} from '#lib/server/session-cookie.ts';
 import { describeError } from '#lib/server/error-log.ts';
 import { withoutEndSlash } from '#lib/server/same-site-path.ts';
 import { startOutbox } from '#lib/server/notifications/index.ts';
@@ -98,6 +105,8 @@ const handleStore: Handle = async ({ event, resolve }) => {
 
 	const place = hostPlace(event.url.hostname, PLATFORM_DOMAIN);
 	if (place.kind === 'platform-admin') {
+		// English, unless the browser has another choice saved.
+		storeLocales.set(event.request, 'en');
 		if (event.url.pathname === '/')
 			return new Response(null, { status: 307, headers: { location: '/platform' } });
 		return under(routeId, '/platform') ? resolve(event) : plainPage(event, 'not-found');
@@ -144,6 +153,25 @@ const handleSession: Handle = async ({ event, resolve }) => {
 		if (session.renewedFor) setSessionCookie(event.cookies, event.url, token, session.renewedFor);
 	}
 	return resolve(event);
+};
+
+/**
+ * `/platform` is for platform admins, on their own hostname, and no cache or search engine keeps
+ * it. Without a session every route but the sign-in leads there. Each load function and action
+ * also asks for the admin itself.
+ */
+const handlePlatform: Handle = async ({ event, resolve }) => {
+	if (!under(event.route.id, '/platform')) return resolve(event);
+	const token = platformSessionToken(event.cookies);
+	const admin = token ? await findPlatformSession(token, new Date()) : null;
+	if (admin) event.locals.platformAdmin = admin;
+	const response =
+		admin || event.route.id === '/platform/login'
+			? await resolve(event)
+			: toPlatformSignIn(event.request);
+	response.headers.set('cache-control', 'no-store');
+	response.headers.set('x-robots-tag', 'noindex');
+	return response;
 };
 
 /** The private link's page tells no one its address, also when the answer is "not found". */
@@ -210,6 +238,7 @@ export const handle = sequence(
 	handleBody,
 	handleStore,
 	handleSession,
+	handlePlatform,
 	handlePrivate,
 	handleOrderPage,
 	handleAdmin,

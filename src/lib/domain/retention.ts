@@ -11,6 +11,10 @@ const day = 24 * hour;
 export const guestCartLifeMs = 30 * day;
 /** The cart of a signed-in customer, after its last change. */
 export const accountCartLifeMonths = 12;
+/** A platform admin's session, from sign-in. It is not extended. */
+export const platformSessionLifeMs = 12 * hour;
+/** How far back the orders in the platform's list of stores are counted. */
+export const recentOrdersMs = 30 * day;
 /** Sessions and email links, after they expire. */
 export const expiredKeptMs = day;
 /** An upload that no row uses is deleted after this. */

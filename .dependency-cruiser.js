@@ -54,10 +54,25 @@ export default {
 		{
 			name: 'platform-pool-only-for-the-worker',
 			comment:
-				'The pool as fm_platform sees every store: only the notification worker uses it (tests excepted).',
+				'The pool as fm_platform sees every store: only the notification worker and withPlatform() use it (tests excepted).',
 			severity: 'error',
-			from: { path: '^src/', pathNot: ['^src/lib/server/notifications/', '\\.test\\.ts$'] },
+			from: {
+				path: '^src/',
+				pathNot: [
+					'^src/lib/server/notifications/',
+					'^src/lib/server/db/with-platform\\.ts$',
+					'\\.test\\.ts$'
+				]
+			},
 			to: { path: '^src/lib/server/db/platform-pool\\.ts$' }
+		},
+		{
+			name: 'with-platform-only-for-the-platform-module',
+			comment:
+				'withPlatform() sees every store: only the module platform uses it (tests excepted).',
+			severity: 'error',
+			from: { path: '^src/', pathNot: ['^src/lib/server/modules/platform/', '\\.test\\.ts$'] },
+			to: { path: '^src/lib/server/db/with-platform\\.ts$' }
 		},
 		{
 			name: 'no-unresolvable-imports',

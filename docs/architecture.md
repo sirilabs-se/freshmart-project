@@ -62,7 +62,7 @@ src/
     server/
       db/                   schema, migrations, withTenant()
       auth/                 passwords, sessions, tokens
-      modules/              tenancy, accounts, catalogue, ordering, lists
+      modules/              tenancy, accounts, catalogue, ordering, lists, platform
         ordering/
           index.ts          the only file other code may import
       notifications/        outbox, worker, email and SMS senders
@@ -91,6 +91,7 @@ src/
 | `catalogue` | Categories, products, prices, price history | `tenancy` |
 | `ordering` | Carts, promo codes, orders, order events | `tenancy`, `accounts`, `catalogue` |
 | `lists` | Shopping lists, saved products | `catalogue`, `ordering` |
+| `platform` | Platform admins and their sessions; the list of stores | |
 
 `notifications/` is a shared helper: any module may add a message to the outbox.
 
@@ -125,7 +126,7 @@ Swapping `lib/ui/` and `lib/templates/` must not require a change in server code
 ## A request, step by step
 
 1. `handle` in `src/hooks.server.ts` reads the hostname, ignoring upper case and a dot at the end, before the language step. In this order:
-   1. `admin.PLATFORM_DOMAIN` serves only `/platform`; `/` redirects there, and everything else is a plain 404.
+   1. `admin.PLATFORM_DOMAIN` serves only `/platform`, in English unless the browser has another choice saved; `/` redirects there, and everything else is a plain 404. Without a platform admin's session, every route under `/platform` but `/platform/login` redirects to the sign-in, decided by `event.route.id`; each load function and action also asks for the admin itself (`server/platform-access.ts`), and so do the module functions that read. All these answers are `no-store` and `noindex`.
    2. `<slug>.PLATFORM_DOMAIN`, with exactly one label before the domain, or a verified row in `tenant_domains` gives the store (`findStore()` in `tenancy`). Anything else, `PLATFORM_DOMAIN` itself included, gets a plain 404.
    3. A suspended store gets the closed page with status 503, on every address.
    4. If the store has a primary domain, its other hostnames redirect there with 308, keeping path and query. Browsers may keep the redirect for an hour (`Cache-Control: max-age=3600`).
@@ -191,9 +192,9 @@ The schema is in `src/lib/server/db/schema/`, one file per module. `tenantPolici
 | --- | --- | --- |
 | `fm_owner` | Migrations only | Owns the tables |
 | `fm_app` | All `(shop)` and `/admin` requests | One store at a time |
-| `fm_platform` | `/platform`, the notification worker, cleaning the tables that have no store | All stores |
+| `fm_platform` | `/platform`, the notification worker, `npm run platform:admin` | All stores |
 
-The worker's pool as `fm_platform` is made in `db/platform-pool.ts`, which only `server/notifications/` may import (checked by `lint:architecture`).
+Pools as `fm_platform` are made in `db/platform-pool.ts`. The notification worker uses one itself; `/platform` goes through `withPlatform()` in `db/with-platform.ts`, which only the module `platform` may use. Its transaction type, `PlatformTx`, does not fit `TenantTx`, nor the other way round. Both rules are checked by `lint:architecture`. Only `fm_platform` has rights to `platform_admins` and `platform_sessions`.
 
 The roles and the database are created by `scripts/db/setup.ts`, with names and passwords taken from the `DATABASE_*_URL` addresses. No role is a superuser, has `BYPASSRLS`, or may create roles or databases. `fm_app` and `fm_platform` may use the schema `public` but not create in it; each migration grants them access table by table, with no default privileges. Drizzle keeps its migration table in the schema `drizzle`, which only `fm_owner` can read.
 
@@ -206,6 +207,7 @@ Caches and file storage must also be split: cache keys and image keys start with
 - **Passwords:** Argon2id. The rules in the design apply. Sign-in, registration and reset give the same answer whether or not the account exists.
 - **Sessions:** 30 days for customers, 12 hours for staff, owners and platform admins. Staff who shop in their own store use the same account and so the same 12 hours; this is intended. Cookies are `HttpOnly`, `Secure`, `SameSite=Lax` and have no `Domain`, so they stay on one host. A password change ends all other sessions.
 - **Sign-in** (module `accounts`): the hostname gives the store, then `handle` looks the session of the cookie `session` up inside that store and sets `event.locals.account` (id and role). Session and link tokens are random 32-byte values, stored as SHA-256 hashes. A customer's session with "Remember me" lasts 30 days and is extended when less than half is left; without it, and always for staff and owners, it lasts 12 hours. Every sign-in makes a new token. The link to confirm an address works once, for 24 hours; opening it changes nothing, and the password confirms it.
+- **Platform admin** (module `platform`): accounts of its own, made with `npm run platform:admin`, with the same password rules. A session lasts 12 hours and is not extended; its cookie is `platform_session`. A wrong email and a wrong password give the same answer in about the same time. Limits: 10 tries for one email from one IP and 100 from one IP in 15 minutes, counted apart from every store's. A new password, set with the same command, ends the admin's sessions.
 - **Forgotten password:** a reset link works once, for 1 hour, and only an account with a password gets one; a newer link stops the older. Choosing the new password locks the account, changes the password, ends all its sessions, confirms an unconfirmed address (the link proves it), stops its other links and clears its count of wrong passwords from that IP. It signs nobody in. Sign-in makes a session only if the account still has the password it checked.
 - **The account pages** (`/account/…`) send `noindex` and `Cache-Control: no-store`. Every load function and every action asks for the session itself, because a check in a layout does not protect an action. They act only on the account of the session, never on one the request names, and another account's address is not found.
 - **Changing the password** needs the current one, within the limits for wrong passwords. It keeps this session, ends all others and stops reset links. **Deleting an account** needs the password too, and reads the role in the same transaction: only customers can.
@@ -228,7 +230,7 @@ Caches and file storage must also be split: cache keys and image keys start with
 - **Store input in pages:** colours must match `#rrggbb` before they reach CSS. Markdown is rendered with raw HTML turned off.
 - **Client address:** the limits use `getClientAddress()`. Behind the proxy, `ADDRESS_HEADER=x-forwarded-for` and `XFF_DEPTH=1` MUST be set (task 9.2), or every visitor has the proxy's address and shares one limit.
 - **Headers:** Content Security Policy through SvelteKit, HSTS, `frame-ancestors 'none'`.
-- **The nightly job** (`lib/server/jobs/`) is started from `init`, once per process. A minute apart it asks whether the latest 03:00 in Stockholm has had its run, and takes it with one statement on `job_runs`, so two processes give one run and a missed night is made up after a start. A run that has not finished after an hour was cut off and is taken again. It goes through all stores as `fm_app`: for each, one transaction with every `cleanUp()`, accounts first (the account is locked before what belongs to it), then one per branch for popularity. A store that fails is left as it was and logged by id and error code, and the others go on. When the app stops, it takes no new store. The only writes outside a store are `job_runs` and old `rate_limits` rows (`lib/server/db/job-runs.ts`). `npm run job:nightly` runs it once on a local database.
+- **The nightly job** (`lib/server/jobs/`) is started from `init`, once per process. A minute apart it asks whether the latest 03:00 in Stockholm has had its run, and takes it with one statement on `job_runs`, so two processes give one run and a missed night is made up after a start. A run that has not finished after an hour was cut off and is taken again. It goes through all stores as `fm_app`: for each, one transaction with every `cleanUp()`, accounts first (the account is locked before what belongs to it), then one per branch for popularity. A store that fails is left as it was and logged by id and error code, and the others go on. When the app stops, it takes no new store. The only writes outside a store are `job_runs` and old `rate_limits` rows (`lib/server/db/job-runs.ts`), and ended platform sessions, which the module `platform` deletes. `npm run job:nightly` runs it once on a local database.
 - **Order links** (`/o/[token]`) hold the token made from the checkout's key, and only its hash is stored. They work for 90 days from when the order was placed. The page sends `noindex`, `Cache-Control: no-store` and `Referrer-Policy: strict-origin`, also when the answer is "not found" (`handle` sets them); `no-referrer` would break the cancel form, as below.
 - **The pages behind an email link** (`/verify-email`, `/reset-password`) hold a token and a form. They send `noindex` and `Referrer-Policy: strict-origin`, which never gives away more than the store's address. `no-referrer` would make a form posted without JavaScript carry `Origin: null`, which SvelteKit refuses; the same holds for any later page with a token and a form.
 - **Logs** hold ids, never names, emails, phones, addresses or tokens. An error nobody expected is written by `handleError` as the method, the route id, the error code, PostgreSQL's reason and the stack frames. Never an error's message, a query's parameters, the address with its query string, or PostgreSQL's `detail`.

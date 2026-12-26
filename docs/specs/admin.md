@@ -76,12 +76,13 @@ On a delivered order, "Correct payment" changes the method and with it the amoun
 
 ## Platform admin, `admin.PLATFORM_DOMAIN`
 
-- **Stores:** name, address, status, orders in the last 30 days.
+- **Sign-in** (`/platform/login`): email and password. There is no page for registering, for more admins or for changing the password.
+- **Stores** (`/platform`): name, address (a link), status, and orders placed in the last 30 days, cancelled ones not counted. Sorted by name, with a search on name and address.
 - **New store:** name, slug, owner's email. Creates the store, its settings, one default branch, the starting categories and draft content pages, then emails the owner an invite that works for 7 days. The invite can be sent again.
 - **Store:** suspend and reopen (type the store's name to confirm); domains.
 - **Domains:** add a hostname, see the DNS record to create, press "Check", choose the main one. A hostname gets a certificate only after the check succeeds.
 - The platform admin cannot open a store's customers or orders from here.
-- The first platform admin is created with a command, not through a page.
+- Platform admins are made with `npm run platform:admin`, not through a page. Run again for the same email, it sets a new password and ends the sessions.
 
 ## States every page needs
 

@@ -43,6 +43,7 @@ function nightly(stores: TestStore[], needs: Partial<NightlyNeeds> = {}) {
 		stores: () => Promise.resolve(stores.map((store) => ({ id: store.tenantId }))),
 		// A later clock must not delete the counts of other test files.
 		tables: { ...tables, deleteRateLimits: async () => {} },
+		platformCleanUp: async () => {},
 		storage: createLocalStorage('node_modules/.storage-test-job'),
 		platformDomain: 'shops.example',
 		dev: false,
@@ -51,6 +52,23 @@ function nightly(stores: TestStore[], needs: Partial<NightlyNeeds> = {}) {
 	});
 }
 const runAt = (store: TestStore, moment: Date | string) => nightly([store]).run(new Date(moment));
+
+it("cleans platform admin's data too, and goes on to the stores if that fails", async () => {
+	const seen: Date[] = [];
+	const at = new Date('2026-05-01T01:00:00Z');
+	await nightly([], {
+		platformCleanUp: (now) => {
+			seen.push(now);
+			return Promise.resolve();
+		}
+	}).run(at);
+	expect(seen).toEqual([at]);
+
+	logged.length = 0;
+	const failing = () => Promise.reject(new Error('away'));
+	expect(await nightly([], { platformCleanUp: failing }).run(at)).toBe(true);
+	expect(logged[0]).toMatch(/^Nightly job, platform: /);
+});
 
 type Person = {
 	role?: 'customer' | 'staff' | 'owner';

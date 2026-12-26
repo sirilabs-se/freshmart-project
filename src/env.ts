@@ -23,7 +23,7 @@ export const variables = defineEnvVars({
 	},
 	DATABASE_PLATFORM_URL: {
 		description:
-			'PostgreSQL address as fm_platform, used only by the notification worker. Required to start, not to build.',
+			'PostgreSQL address as fm_platform, used by platform admin and the notification worker. Required to start, not to build.',
 		schema: required('DATABASE_PLATFORM_URL')
 	},
 	EMAIL_PROVIDER: {

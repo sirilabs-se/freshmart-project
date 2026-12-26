@@ -13,6 +13,8 @@ declare global {
 				/** The hostname to use in links sent to customers. */
 				mainHostname: string;
 			};
+			/** Set on platform admin when the request has a session there. */
+			platformAdmin?: { adminId: string };
 			/** Set when the request has a session of this store. */
 			account?: {
 				id: string;
