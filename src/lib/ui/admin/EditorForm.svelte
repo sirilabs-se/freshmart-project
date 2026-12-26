@@ -38,7 +38,8 @@
 			else if (result.type === 'redirect' && result.location.startsWith('/login'))
 				trouble = 'signed-out';
 			else {
-				leaving = result.type === 'redirect';
+				// Also a refused save changes the address, when the last one left ?saved in it.
+				leaving = true;
 				await update({ reset: false });
 				leaving = false;
 			}

@@ -176,3 +176,20 @@ test('the focus stays on the button that moved or turned something', async ({ pa
 	await page.keyboard.press('Enter');
 	await expect(button(page, 'Turn on')).toBeFocused();
 });
+
+test('a refused save after a good one asks nothing and shows the fault', async ({ page }) => {
+	await signIn(page);
+	await open(page, '/admin/categories/new');
+	await field(page, 'Name').fill('Bröd');
+	await button(page, 'Save').click();
+	await expect(saved(page)).toBeVisible();
+	let asked = false;
+	page.on('dialog', (dialog) => {
+		asked = true;
+		void dialog.dismiss();
+	});
+	await field(page, 'Name').fill('');
+	await button(page, 'Save').click();
+	await expect(page.getByRole('alert')).toContainText('Name');
+	expect(asked).toBe(false);
+});
