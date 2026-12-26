@@ -83,7 +83,7 @@ The app role may only read `tenants`, `tenant_domains` and `vat_rates`, may read
 | Table (all **T**) | Main columns |
 | --- | --- |
 | `categories` | `slug` unique per store, and not `organic` or `deals` (those addresses are collections); `name`, `intro`, `sort_order`, `image_key` |
-| `products` | `slug` unique per store, `category_id` (required; a category with products cannot be deleted), `name`, `type`, `description`, `storage`, `ingredients`, `allergens`, `origin_country` (two capital letters, or empty), `is_organic`, `is_featured`, `is_single_ingredient` (for goods such as apples), `net_quantity` (above 0), `net_unit` (`g`, `ml`, `piece`), `vat_class`, `image_key`, `status` (`draft`, `active`, `archived`). An `image_key` that starts with `sample/` is a drawing of the sample stores; a product without a key gets a placeholder |
+| `products` | `slug` unique per store, `category_id` (required; a category with products cannot be deleted), `name`, `type`, `description`, `storage`, `ingredients`, `allergens`, `origin_country` (two capital letters, or empty), `is_organic`, `is_featured`, `is_single_ingredient` (for goods such as apples), `net_quantity` (above 0), `net_unit` (`g`, `ml`, `piece`), `vat_class`, `image_key`, `status` (`draft`, `active`, `archived`), `version` (raised by each save of the admin form or the status, so that an older form saves nothing; the availability switch does not raise it). An `image_key` that starts with `sample/` is a drawing of the sample stores; a product without a key gets a placeholder |
 | `branch_products` | `branch_id`, `product_id`, `price_ore` (above 0), `offer_price_ore` (above 0), `offer_from`, `offer_to` (dates; the three offer columns are all filled in or all empty, and an offer does not end before it starts), `is_available`, `popularity` (units ordered in 30 days, updated nightly). Unique `(tenant_id, branch_id, product_id)` |
 | `price_history` | `branch_product_id`, `price_ore` (above 0), `valid_from`, `valid_to` (empty: until further notice; otherwise after `valid_from`). The price that applied, offers included. An exclusion constraint on `tenant_id`, `branch_product_id` and the period stops overlaps |
 | `promo_codes` | `code` (3–30 of A–Z, Å, Ä, Ö, 0–9 and hyphen, stored in upper case, unique per store), `percent` (1–100), `starts_at`, `ends_at` (after `starts_at`; both may be empty), `first_order_only`, `is_active`. A code works from `starts_at` until just before `ends_at` |
@@ -146,6 +146,8 @@ If the offer price is lowered while the offer runs, `offer_from` stays, so the p
 4. Write the new future rows.
 
 The current and future rows are worked out from the price, the offer and the current moment, without gaps or overlaps; neighbouring periods with the same price become one.
+
+History covers only the time a product is published, so that a draft's price never counts as the price before an offer. Publishing starts it; archiving ends the row that applies now and deletes the future ones. Availability changes nothing.
 
 Rows for the past are never changed. Periods for one product in a branch must not overlap; an exclusion constraint enforces it (it needs the `btree_gist` extension).
 

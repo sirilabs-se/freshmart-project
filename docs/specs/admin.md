@@ -42,12 +42,14 @@ Made for a phone in one hand.
 - Without JavaScript, "Deliver" opens a page of its own, `/admin/orders/[number]/deliver`, with the same choices.
 
 ### Products, `/admin/products` (owner)
-- Table with picture, name, category, price, offer and an availability switch that saves at once. Staff may use this switch too.
+- Table with picture, name, category, price, offer, status and an "In stock" switch that saves at once. Cards on a phone. 50 a page.
+- Staff see the same list with the switch, and have "Products" in their menu. They cannot open the form.
+- The address (slug) is suggested from the name and can be changed until the product is first published, then never.
 - Search, and filters for category and status.
 - The form has four parts: basics; contents (quantity, unit, ingredients, allergens, origin, storage); price (price, offer price, offer dates); picture.
 - Next to the ingredients field, staff are told to write allergens in CAPITALS (`WHEAT flour`), so that they stand out in the shop.
 - The comparison price and the "was" price are shown while typing and cannot be edited. If the offer is not below the lowest 30-day price, explain why it will not be shown as an offer.
-- To publish, a product needs a price, quantity, category and picture. Food also needs ingredients and an allergen choice; fresh single-ingredient goods can tick "Single ingredient" instead of listing ingredients. Goods that are not food need no allergen choice.
+- To publish, a product needs a price, quantity and category (and a picture, from task 6.1b). Food also needs ingredients and an allergen choice; fresh single-ingredient goods can tick "Single ingredient" instead of listing ingredients. Goods that are not food need no allergen choice.
 - "Archive" replaces deletion.
 
 ### Import, `/admin/products/import` (owner)

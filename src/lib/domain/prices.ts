@@ -148,3 +148,38 @@ export function savingPercent(priceOre: number, beforeOre: number): number | nul
 	const percent = divide((beforeOre - priceOre) * 100, beforeOre, 'down');
 	return percent >= 1 ? percent : null;
 }
+
+/** Why an offer is not shown as one: nothing was for sale before it, or not for more. */
+export type NotShown = 'no-earlier-price' | 'not-higher';
+
+/**
+ * The history as it will be once `setting` is saved at `now`: the past stays, the rest comes
+ * from the setting.
+ */
+export function projectedHistory(
+	history: readonly PricePeriod[],
+	setting: PriceSetting,
+	now: Temporal.Instant
+): PricePeriod[] {
+	const past = history
+		.filter((period) => Temporal.Instant.compare(period.validFrom, now) < 0)
+		.map((period) =>
+			!period.validTo || Temporal.Instant.compare(period.validTo, now) > 0
+				? { ...period, validTo: now }
+				: period
+		);
+	return [...past, ...pricePeriods(setting, now)];
+}
+
+/** What to say about an offer before it is saved: the price before it, or why there is none. */
+export function offerOutlook(
+	history: readonly PricePeriod[],
+	setting: PriceSetting,
+	now: Temporal.Instant
+): { beforeOre: number } | { notShown: NotShown } | null {
+	const { offer } = setting;
+	if (!offer || offer.priceOre >= setting.priceOre) return null;
+	const before = priceBeforeOffer(projectedHistory(history, setting, now), offer.from);
+	if (before === null) return { notShown: 'no-earlier-price' };
+	return before > offer.priceOre ? { beforeOre: before } : { notShown: 'not-higher' };
+}

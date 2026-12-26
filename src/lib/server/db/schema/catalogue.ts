@@ -75,7 +75,9 @@ export const products = pgTable(
 		netUnit: text('net_unit'),
 		vatClass: text('vat_class').notNull(),
 		imageKey: text('image_key'),
-		status: text('status').notNull().default('draft')
+		status: text('status').notNull().default('draft'),
+		// Raised by each save of the form or the status, so that an older form saves nothing.
+		version: integer('version').notNull().default(1)
 	},
 	(t) => [
 		unique('products_tenant_id_id_unique').on(t.tenantId, t.id),

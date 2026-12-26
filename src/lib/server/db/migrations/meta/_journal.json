@@ -92,6 +92,13 @@
       "when": 1798239103118,
       "tag": "0012_receipt-seller",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798243736543,
+      "tag": "0013_product-version",
+      "breakpoints": true
     }
   ]
 }
