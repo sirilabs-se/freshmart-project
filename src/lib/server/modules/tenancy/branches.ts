@@ -7,7 +7,7 @@ export type Branch = {
 	id: string;
 	name: string;
 	deliveryFeeOre: number;
-	/** Empty: delivery is never free. */
+	/** 0 when delivery is always free. Empty: it is never free. */
 	freeDeliveryFromOre: number | null;
 	deliveryText: string | null;
 	openingHours: string | null;
@@ -26,7 +26,10 @@ export async function defaultBranch(tx: TenantTx): Promise<Branch | null> {
 		})
 		.from(branches)
 		.where(eq(branches.isDefault, true));
-	return branch ?? null;
+	if (!branch) return null;
+	// Without a fee there is nothing to reach, so the shop never asks for more. The saved limit
+	// stays in the owner's form for when there is a fee again.
+	return branch.deliveryFeeOre === 0 ? { ...branch, freeDeliveryFromOre: 0 } : branch;
 }
 
 /** True if the branch delivers to this postcode, five digits. Without areas it delivers nowhere. */

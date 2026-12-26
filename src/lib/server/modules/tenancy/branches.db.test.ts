@@ -29,4 +29,27 @@ describe('defaultBranch', () => {
 		for (const store of [a, b])
 			expect(await withTenant(store.tenantId, defaultBranch)).toMatchObject({ id: store.branchId });
 	});
+
+	it('has a free delivery limit of 0 when the fee is 0, and keeps the saved one', async () => {
+		const withTenant = createWithTenant(app);
+		const limit = () => withTenant(b.tenantId, defaultBranch);
+		const set = (fee: number, from: number | null) =>
+			platform.query(
+				'update branches set delivery_fee_ore = $2, free_delivery_from_ore = $3 where id = $1',
+				[b.branchId, fee, from]
+			);
+		for (const from of [50000, null]) {
+			await set(0, from);
+			expect(await limit()).toMatchObject({ freeDeliveryFromOre: 0 });
+			const { rows } = await platform.query<{ saved: number | null }>(
+				'select free_delivery_from_ore as saved from branches where id = $1',
+				[b.branchId]
+			);
+			expect(rows[0].saved).toBe(from);
+		}
+		for (const from of [50000, null]) {
+			await set(4900, from);
+			expect(await limit()).toMatchObject({ freeDeliveryFromOre: from });
+		}
+	});
 });

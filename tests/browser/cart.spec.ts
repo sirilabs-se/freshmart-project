@@ -520,3 +520,35 @@ test('a change that makes no sense, or from another site, is refused', async () 
 	const reply = await form('/cart/data', { ...values, back: '//evil.example' });
 	expect(reply.headers.location).not.toContain('evil');
 });
+
+test('a store with no delivery fee never asks for more', async ({ page }) => {
+	const free = await shop('cart-free');
+	const added = await addProduct(platform, free, {
+		slug: 'kiwi',
+		name: 'Kiwi',
+		categoryId: free.categoryId
+	});
+	const to = `${free.slug}.localhost`;
+	const reply = await form('/cart/data', { change: 'add', product: added.productId }, {}, to);
+	const cookie = reply.headers['set-cookie']!.find((c) => c.startsWith('cart='))!.split(';')[0];
+	await page
+		.context()
+		.addCookies([{ name: 'cart', value: cookie.split('=')[1], url: at(to, '/') }]);
+
+	// With a saved limit and without one.
+	for (const limit of [50000, null]) {
+		await platform.query(
+			'update branches set delivery_fee_ore = 0, free_delivery_from_ore = $2 where id = $1',
+			[free.branchId, limit]
+		);
+		for (const path of ['/', '/cart', '/checkout']) {
+			await page.goto(at(to, path));
+			await expect(page.getByText(/more for free delivery|Free delivery from/)).toHaveCount(0);
+		}
+		await page.goto(at(to, '/'));
+		await expect(page.getByRole('banner').getByText('Free delivery')).toBeVisible();
+		await expect(page.getByRole('contentinfo').getByText('Free delivery')).toBeVisible();
+		await page.goto(at(to, '/cart'));
+		await expect(page.getByRole('main').getByText('You have free delivery')).toBeVisible();
+	}
+});
