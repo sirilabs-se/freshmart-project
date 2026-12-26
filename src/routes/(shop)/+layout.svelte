@@ -50,7 +50,13 @@
 <svelte:window onpageshow={restored} />
 
 <svelte:head>
-	<link rel="icon" href={favicon} />
+	{#if data.icons}
+		<link rel="icon" type="image/png" sizes="32x32" href={data.icons.small} />
+		<link rel="icon" type="image/png" sizes="192x192" href={data.icons.large} />
+		<link rel="apple-touch-icon" href={data.icons.apple} />
+	{:else}
+		<link rel="icon" href={favicon} />
+	{/if}
 	<!-- A page with a text of its own, such as a product's, replaces the tagline. -->
 	{#if page.data.description ?? data.shop.tagline}
 		<meta name="description" content={page.data.description ?? data.shop.tagline} />

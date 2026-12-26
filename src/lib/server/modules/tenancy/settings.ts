@@ -5,6 +5,8 @@ import { tenantSettings } from '#lib/server/db/schema/index.ts';
 export type StoreSettings = {
 	template: string;
 	tagline: string | null;
+	logoKey: string | null;
+	faviconKey: string | null;
 	/** `#rrggbb`, or empty for the template's own colour. */
 	brandColor: string | null;
 	accentColor: string | null;
@@ -27,6 +29,8 @@ export async function storeSettings(tx: TenantTx): Promise<StoreSettings | null>
 		.select({
 			template: tenantSettings.template,
 			tagline: tenantSettings.tagline,
+			logoKey: tenantSettings.logoKey,
+			faviconKey: tenantSettings.faviconKey,
 			brandColor: tenantSettings.brandColor,
 			accentColor: tenantSettings.accentColor,
 			legalName: tenantSettings.legalName,

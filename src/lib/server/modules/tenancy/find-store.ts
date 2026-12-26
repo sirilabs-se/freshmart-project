@@ -21,17 +21,22 @@ type Access = {
 	withTenant: <T>(tenantId: string, work: (tx: TenantTx) => Promise<T>) => Promise<T>;
 };
 
-export type FindStore = (hostname: string, platformDomain: string) => Promise<Store | null>;
+export type FindStore = ((hostname: string, platformDomain: string) => Promise<Store | null>) & {
+	forget(storeId: string): void;
+};
 
 export function createFindStore(
 	access: Access,
 	cacheOptions = { ttlMs: 60_000, maxEntries: 1000 }
 ): FindStore {
 	const cache = createLookupCache<Store | null>(cacheOptions);
-	return (hostname, platformDomain) => {
+	const find = (hostname: string, platformDomain: string) => {
 		const host = normalizeHostname(hostname);
 		return cache(host, () => lookUp(access, host, platformDomain));
 	};
+	return Object.assign(find, {
+		forget: (storeId: string) => cache.forget((store) => store?.id === storeId)
+	});
 }
 
 async function lookUp(access: Access, host: string, platformDomain: string) {

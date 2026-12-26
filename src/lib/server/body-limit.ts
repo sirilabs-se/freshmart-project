@@ -12,7 +12,8 @@ const uploadRoutes = new Set([
 	'/admin/products/[id]',
 	'/admin/categories/new',
 	'/admin/categories/[id]',
-	'/admin/products/import'
+	'/admin/products/import',
+	'/admin/settings/brand'
 ]);
 
 /** The body, or null if it is longer than the limit, whatever its length is said to be. */

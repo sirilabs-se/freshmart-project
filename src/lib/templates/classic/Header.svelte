@@ -111,7 +111,7 @@
 		/>
 		<!-- On wide screens the name stays whole: the search box and the street give way. -->
 		<div class="min-w-0 lg:max-w-72 lg:shrink-0">
-			<Logo name={shop.name} tagline={shop.tagline} taglineLang={storeLang} />
+			<Logo logo={shop.logo} name={shop.name} tagline={shop.tagline} taglineLang={storeLang} />
 		</div>
 		<!-- In a row of its own on small screens. -->
 		<div class="order-last w-full pt-2.5 lg:order-none lg:w-auto lg:min-w-60 lg:grow lg:pt-0">

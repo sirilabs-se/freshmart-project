@@ -12,7 +12,7 @@ import {
 	usedPictureKeys
 } from '#lib/server/modules/catalogue/index.ts';
 import { cleanUp as cleanUpOrdering, unitsOrdered } from '#lib/server/modules/ordering/index.ts';
-import { jobStore, mainHostname } from '#lib/server/modules/tenancy/index.ts';
+import { jobStore, mainHostname, usedBrandKeys } from '#lib/server/modules/tenancy/index.ts';
 import { cleanUp as cleanUpMessages } from '#lib/server/notifications/index.ts';
 import { deleteUnusedPictures } from '#lib/server/storage/clean-up.ts';
 import type { Storage } from '#lib/server/storage/local.ts';
@@ -67,7 +67,11 @@ export function createNightly({
 			);
 		}
 		// Last: storage that fails must not leave the rest of the store's night undone.
-		const used = () => withTenant(storeId, async (tx) => new Set(await usedPictureKeys(tx)));
+		const used = () =>
+			withTenant(
+				storeId,
+				async (tx) => new Set([...(await usedPictureKeys(tx)), ...(await usedBrandKeys(tx))])
+			);
 		await deleteUnusedPictures(storage, storeId, used, at);
 	}
 

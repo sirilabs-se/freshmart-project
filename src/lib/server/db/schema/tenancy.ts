@@ -88,7 +88,9 @@ export const tenantSettings = pgTable(
 		contactAddress: text('contact_address'),
 		facebookUrl: text('facebook_url'),
 		instagramUrl: text('instagram_url'),
-		xUrl: text('x_url')
+		xUrl: text('x_url'),
+		/** Raised by the settings forms, so that two people at once overwrite nothing. */
+		version: integer('version').notNull().default(1)
 	},
 	(t) => [
 		check('tenant_settings_brand_color_check', sql`${t.brandColor} ~ '^#[0-9a-f]{6}$'`),
