@@ -58,10 +58,10 @@ Made for a phone in one hand.
 - Products are matched by `slug`. New products become drafts.
 
 ### Categories, `/admin/categories` (owner)
-Name, intro, picture and order. A category with products cannot be deleted.
+Name, address, intro, picture and order ("Move up", "Move down"). The address is suggested from the name and fixed once saved; `organic` and `deals` are refused. A category with products of any status cannot be deleted.
 
 ### Promo codes, `/admin/promo-codes` (owner)
-Code, percentage, dates, first order only, active. The list shows how many orders used each code. A used code can be turned off but not deleted.
+Code, percentage, first and last day (both included, Swedish time), first order only, active. The list shows the status and how many orders used each code, cancelled ones counted and shown apart. A used code can only be turned off and on. An unused one can be changed and deleted, and carts that hold it lose it. 100 % asks first.
 
 ### Settings, `/admin/settings` (owner)
 - **Brand:** name, tagline, logo, favicon, two colours, live preview, contrast warning that blocks saving.

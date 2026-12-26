@@ -34,6 +34,14 @@ export { unitsOrdered } from './orders.ts';
 export type { OrderDetails } from './orders.ts';
 export type { NewOrder, OrderResult } from './place-order.ts';
 export { firstOrderOffer } from './promo.ts';
+export {
+	adminPromoCode,
+	adminPromoCodes,
+	deletePromoCode,
+	savePromoCode,
+	setPromoActive,
+	type PromoOutcome
+} from './promo-admin.ts';
 export type { Cart, CartLine, CartPromo, Change, Changed, Outcome, Shopper } from './flows.ts';
 
 const needs = {

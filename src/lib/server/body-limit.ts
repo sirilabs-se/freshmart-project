@@ -7,7 +7,12 @@ export const bodyBytes = 512 * 1024;
 /** A picture of 10 MB and the form's other fields: BODY_SIZE_LIMIT=11M. */
 export const uploadBodyBytes = 11 * 1024 * 1024;
 
-const uploadRoutes = new Set(['/admin/products/new', '/admin/products/[id]']);
+const uploadRoutes = new Set([
+	'/admin/products/new',
+	'/admin/products/[id]',
+	'/admin/categories/new',
+	'/admin/categories/[id]'
+]);
 
 /** The body, or null if it is longer than the limit, whatever its length is said to be. */
 async function readAtMost(

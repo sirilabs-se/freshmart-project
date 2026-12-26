@@ -37,7 +37,23 @@
 			href: resolve('/admin/products'),
 			icon: 'box' as const,
 			label: m.admin_nav_products()
-		}
+		},
+		...(person?.owner
+			? [
+					{
+						route: '/admin/categories',
+						href: resolve('/admin/categories'),
+						icon: 'menu' as const,
+						label: m.admin_nav_categories()
+					},
+					{
+						route: '/admin/promo-codes',
+						href: resolve('/admin/promo-codes'),
+						icon: 'note' as const,
+						label: m.admin_nav_promo_codes()
+					}
+				]
+			: [])
 	]);
 	/** Another admin page is being read. A change within a page keeps what it shows. */
 	const loading = $derived(
@@ -134,7 +150,7 @@
 				class="flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 px-0.5 text-center text-[0.6875rem] leading-tight font-semibold text-muted aria-[current=page]:text-brand-800 aria-[current=page]:shadow-[inset_0_3px_0_var(--color-brand-800)]"
 			>
 				<Icon name={link.icon} class="size-6 shrink-0" />
-				<span class="max-w-full">{link.label}</span>
+				<span class="max-w-full min-w-0 wrap-break-word hyphens-auto">{link.label}</span>
 			</a>
 		{/each}
 	</nav>

@@ -29,6 +29,7 @@ import * as carts from './cart.ts';
 import { createConfirmation, type ConfirmationNeeds } from './confirmation.ts';
 import type { CartNeeds, Shopper } from './flows.ts';
 import * as orders from './orders.ts';
+import { lockCodeOfCart } from './promo.ts';
 import { createCartReader } from './read-cart.ts';
 
 export type OrderNeeds = CartNeeds &
@@ -98,6 +99,7 @@ export function createOrderFlows(needs: OrderNeeds) {
 		const { storeId, ip, now, accountId, token } = shopper;
 		const owner = accountId ? { accountId } : token ? { token } : null;
 		const cartId = owner ? await carts.lockCart(tx, owner, branch.id, now) : null;
+		if (cartId) await lockCodeOfCart(tx, cartId);
 		// Asked after the lock: the same key at the same moment has made its order by now.
 		const keyHash = hashToken(input.key);
 		const made = await orders.orderByKey(tx, keyHash);

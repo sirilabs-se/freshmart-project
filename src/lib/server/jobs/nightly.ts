@@ -6,7 +6,7 @@ import type { JobTables } from '#lib/server/db/job-runs.ts';
 import type { WithTenant } from '#lib/server/db/tenant.ts';
 import { errorCode } from '#lib/server/error-log.ts';
 import { cleanUp as cleanUpAccounts } from '#lib/server/modules/accounts/index.ts';
-import { productImageKeys, savePopularity } from '#lib/server/modules/catalogue/index.ts';
+import { savePopularity, usedPictureKeys } from '#lib/server/modules/catalogue/index.ts';
 import { cleanUp as cleanUpOrdering, unitsOrdered } from '#lib/server/modules/ordering/index.ts';
 import { jobStore, mainHostname } from '#lib/server/modules/tenancy/index.ts';
 import { cleanUp as cleanUpMessages } from '#lib/server/notifications/index.ts';
@@ -62,7 +62,7 @@ export function createNightly({
 			);
 		}
 		// Last: storage that fails must not leave the rest of the store's night undone.
-		const used = () => withTenant(storeId, async (tx) => new Set(await productImageKeys(tx)));
+		const used = () => withTenant(storeId, async (tx) => new Set(await usedPictureKeys(tx)));
 		await deleteUnusedPictures(storage, storeId, used, at);
 	}
 

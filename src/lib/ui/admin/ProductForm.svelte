@@ -1,8 +1,6 @@
 <script lang="ts">
 	// The form of a product. Everything typed stays in `values` until it is saved.
 	import { onMount, untrack } from 'svelte';
-	import { enhance, type SubmitFunction } from '$app/forms';
-	import { beforeNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { allergenCodes, type AllergenCode } from '#lib/domain/allergens.ts';
 	import { formatAmount } from '#lib/domain/format-amount.ts';
@@ -14,13 +12,15 @@
 		Missing,
 		ProductValues
 	} from '#lib/domain/product-form.ts';
-	import { pictureLimits } from '#lib/domain/product-form.ts';
 	import { smallPicture } from '#lib/ui/picture.ts';
 	import { slugFrom } from '#lib/domain/slug.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import Button from '#lib/ui/Button.svelte';
 	import Field from '#lib/ui/Field.svelte';
+	import EditorForm from './EditorForm.svelte';
+	import Faults from './Faults.svelte';
+	import PictureField from './PictureField.svelte';
 
 	type Preview = {
 		comparison: { amountOre: number; per: 'kg' | 'l' | 'piece' } | null;
@@ -106,46 +106,8 @@
 	}
 	onMount(() => () => clearTimeout(typing));
 
-	/** The chosen file as it looks, before it is saved. */
-	let chosen = $state<string | null>(null);
-	let tooBig = $state(false);
-	let remove = $state(false);
-	function choose(input: HTMLInputElement) {
-		if (chosen) URL.revokeObjectURL(chosen);
-		const file = input.files?.[0];
-		tooBig = !!file && file.size > pictureLimits.bytes;
-		// Not sent: the server would refuse the whole request.
-		if (tooBig) input.value = '';
-		chosen = file && !tooBig ? URL.createObjectURL(file) : null;
-	}
-
-	let busy = $state(false);
-	let trouble = $state<'offline' | 'signed-out' | null>(null);
-	let leaving = false;
-	beforeNavigate(({ type, cancel }) => {
-		const dirty = !!failed || !!chosen || remove || JSON.stringify(values) !== original;
-		if (leaving || !dirty) return;
-		// Leaving the site: the browser asks in its own words.
-		if (type === 'leave' || !confirm(m.admin_product_leave())) cancel();
-	});
-
-	const send: SubmitFunction = ({ cancel }) => {
-		if (busy) return cancel();
-		busy = true;
-		trouble = null;
-		return async ({ result, update }) => {
-			busy = false;
-			// What was typed stays on the page when nothing could be sent, or nobody is signed in.
-			if (result.type === 'error') trouble = 'offline';
-			else if (result.type === 'redirect' && result.location.startsWith('/login'))
-				trouble = 'signed-out';
-			else {
-				leaving = result.type === 'redirect';
-				await update({ reset: false });
-				leaving = false;
-			}
-		};
-	};
+	let pictureDirty = $state(false);
+	const dirty = $derived(!!failed || pictureDirty || JSON.stringify(values) !== original);
 
 	const problemText: Record<FieldProblem, () => string> = {
 		required: m.admin_product_error_required,
@@ -319,302 +281,241 @@
 			</a>
 		{/if}
 	</div>
-{:else if faults.length}
-	<div role="alert" class="card mt-2 p-4">
-		<p class="font-semibold">{m.admin_product_not_saved()}</p>
-		<ul class="mt-1 list-disc pl-5">
-			{#each faults as item (item.text)}
-				<li><a href="#{item.field}" class="link">{item.text}</a></li>
-			{/each}
-		</ul>
-	</div>
+{:else}
+	<Faults {faults} />
 {/if}
 
-<form
-	method="POST"
-	action="?/save"
-	enctype="multipart/form-data"
-	novalidate
-	class="mt-4 grid max-w-3xl gap-4"
-	{@attach enhance(send)}
->
-	<input type="hidden" name="key" value={failed?.key ?? key} />
-	{#if product}
-		<input type="hidden" name="version" value={failed?.version ?? product.version} />
-	{/if}
+<EditorForm {dirty} multipart>
+	{#snippet children(busy)}
+		<input type="hidden" name="key" value={failed?.key ?? key} />
+		{#if product}
+			<input type="hidden" name="version" value={failed?.version ?? product.version} />
+		{/if}
 
-	<fieldset class="card grid min-w-0 gap-4 p-4">
-		<legend class="float-left w-full text-lg font-bold">{m.admin_product_basics()}</legend>
-		<Field
-			label={m.admin_product_name()}
-			name="name"
-			autocomplete="off"
-			error={errorOf('name')}
-			oninput={named}
-			bind:value={values.name}
-		/>
-		<Field
-			label={m.admin_product_slug()}
-			name="slug"
-			autocomplete="off"
-			autocapitalize="none"
-			spellcheck="false"
-			readonly={slugFixed}
-			hint={slugFixed ? m.admin_product_slug_fixed() : m.admin_product_slug_hint()}
-			error={errorOf('slug')}
-			oninput={() => (slugTyped = true)}
-			bind:value={values.slug}
-		/>
-		<div>
-			<label for="categoryId" class="label">{m.admin_product_category()}</label>
-			<select
-				id="categoryId"
-				name="categoryId"
-				class="field"
-				{...faulty('categoryId')}
-				bind:value={values.categoryId}
-			>
-				<option value="">{m.admin_product_choose()}</option>
-				{#each categories as category (category.id)}
-					<option value={category.id}>{category.name}</option>
-				{/each}
-			</select>
-			{@render fault('categoryId')}
-		</div>
-		<Field
-			label={m.admin_product_type()}
-			name="type"
-			error={errorOf('type')}
-			bind:value={values.type}
-		/>
-		{@render area('description')}
-		<fieldset id="vatClass" class="flex flex-wrap gap-x-6">
-			<legend class="label">{m.admin_product_goods()}</legend>
-			<label class="flex min-h-11 items-center gap-2">
-				<input type="radio" name="vatClass" value="food" bind:group={values.vatClass} />
-				{m.admin_product_food()}
-			</label>
-			<label class="flex min-h-11 items-center gap-2">
-				<input type="radio" name="vatClass" value="standard" bind:group={values.vatClass} />
-				{m.admin_product_other()}
-			</label>
-		</fieldset>
-		<div class="flex flex-wrap gap-x-6">
-			{@render check('isOrganic', m.admin_product_organic())}
-			{@render check('isFeatured', m.admin_product_featured())}
-		</div>
-	</fieldset>
-
-	<fieldset class="card grid min-w-0 gap-4 p-4">
-		<legend class="float-left w-full text-lg font-bold">{m.admin_product_contents()}</legend>
-		<div class="grid gap-4 sm:grid-cols-2">
+		<fieldset class="card grid min-w-0 gap-4 p-4">
+			<legend class="float-left w-full text-lg font-bold">{m.admin_product_basics()}</legend>
 			<Field
-				label={m.admin_product_quantity()}
-				name="netQuantity"
-				inputmode="numeric"
-				error={errorOf('netQuantity')}
-				oninput={priced}
-				bind:value={values.netQuantity}
+				label={m.admin_product_name()}
+				name="name"
+				autocomplete="off"
+				error={errorOf('name')}
+				oninput={named}
+				bind:value={values.name}
+			/>
+			<Field
+				label={m.admin_product_slug()}
+				name="slug"
+				autocomplete="off"
+				autocapitalize="none"
+				spellcheck="false"
+				readonly={slugFixed}
+				hint={slugFixed ? m.admin_product_slug_fixed() : m.admin_product_slug_hint()}
+				error={errorOf('slug')}
+				oninput={() => (slugTyped = true)}
+				bind:value={values.slug}
 			/>
 			<div>
-				<label for="netUnit" class="label">{m.admin_product_unit()}</label>
+				<label for="categoryId" class="label">{m.admin_product_category()}</label>
 				<select
-					id="netUnit"
-					name="netUnit"
+					id="categoryId"
+					name="categoryId"
 					class="field"
-					{...faulty('netUnit')}
-					onchange={priced}
-					bind:value={values.netUnit}
+					{...faulty('categoryId')}
+					bind:value={values.categoryId}
 				>
 					<option value="">{m.admin_product_choose()}</option>
-					<option value="g">g</option>
-					<option value="ml">ml</option>
-					<option value="piece">{m.admin_product_pieces()}</option>
+					{#each categories as category (category.id)}
+						<option value={category.id}>{category.name}</option>
+					{/each}
 				</select>
-				{@render fault('netUnit')}
+				{@render fault('categoryId')}
 			</div>
-		</div>
-		{@render area('ingredients', m.admin_product_ingredients_hint())}
-		{@render check('isSingleIngredient', m.admin_product_single())}
-		<fieldset
-			id="allergens"
-			tabindex="-1"
-			aria-describedby={problems.allergens ? 'allergens-error' : undefined}
-		>
-			<legend class="label">{m.admin_product_allergens()}</legend>
-			<div class="grid sm:grid-cols-2">
-				{#each allergenCodes as code (code)}
-					<label class="flex min-h-11 items-center gap-3">
+			<Field
+				label={m.admin_product_type()}
+				name="type"
+				error={errorOf('type')}
+				bind:value={values.type}
+			/>
+			{@render area('description')}
+			<fieldset id="vatClass" class="flex flex-wrap gap-x-6">
+				<legend class="label">{m.admin_product_goods()}</legend>
+				<label class="flex min-h-11 items-center gap-2">
+					<input type="radio" name="vatClass" value="food" bind:group={values.vatClass} />
+					{m.admin_product_food()}
+				</label>
+				<label class="flex min-h-11 items-center gap-2">
+					<input type="radio" name="vatClass" value="standard" bind:group={values.vatClass} />
+					{m.admin_product_other()}
+				</label>
+			</fieldset>
+			<div class="flex flex-wrap gap-x-6">
+				{@render check('isOrganic', m.admin_product_organic())}
+				{@render check('isFeatured', m.admin_product_featured())}
+			</div>
+		</fieldset>
+
+		<fieldset class="card grid min-w-0 gap-4 p-4">
+			<legend class="float-left w-full text-lg font-bold">{m.admin_product_contents()}</legend>
+			<div class="grid gap-4 sm:grid-cols-2">
+				<Field
+					label={m.admin_product_quantity()}
+					name="netQuantity"
+					inputmode="numeric"
+					error={errorOf('netQuantity')}
+					oninput={priced}
+					bind:value={values.netQuantity}
+				/>
+				<div>
+					<label for="netUnit" class="label">{m.admin_product_unit()}</label>
+					<select
+						id="netUnit"
+						name="netUnit"
+						class="field"
+						{...faulty('netUnit')}
+						onchange={priced}
+						bind:value={values.netUnit}
+					>
+						<option value="">{m.admin_product_choose()}</option>
+						<option value="g">g</option>
+						<option value="ml">ml</option>
+						<option value="piece">{m.admin_product_pieces()}</option>
+					</select>
+					{@render fault('netUnit')}
+				</div>
+			</div>
+			{@render area('ingredients', m.admin_product_ingredients_hint())}
+			{@render check('isSingleIngredient', m.admin_product_single())}
+			<fieldset
+				id="allergens"
+				tabindex="-1"
+				aria-describedby={problems.allergens ? 'allergens-error' : undefined}
+			>
+				<legend class="label">{m.admin_product_allergens()}</legend>
+				<div class="grid sm:grid-cols-2">
+					{#each allergenCodes as code (code)}
+						<label class="flex min-h-11 items-center gap-3">
+							<input
+								type="checkbox"
+								name="allergens"
+								value={code}
+								class="size-5 shrink-0"
+								bind:group={values.allergens}
+							/>
+							{allergenName[code]()}
+						</label>
+					{/each}
+					<label class="flex min-h-11 items-center gap-3 font-semibold">
 						<input
 							type="checkbox"
-							name="allergens"
-							value={code}
+							name="noAllergens"
 							class="size-5 shrink-0"
-							bind:group={values.allergens}
+							bind:checked={values.noAllergens}
 						/>
-						{allergenName[code]()}
+						{m.admin_product_no_allergens()}
 					</label>
-				{/each}
-				<label class="flex min-h-11 items-center gap-3 font-semibold">
-					<input
-						type="checkbox"
-						name="noAllergens"
-						class="size-5 shrink-0"
-						bind:checked={values.noAllergens}
-					/>
-					{m.admin_product_no_allergens()}
-				</label>
-			</div>
-			{@render fault('allergens')}
-		</fieldset>
-		<Field
-			label={m.admin_product_origin()}
-			name="originCountry"
-			autocapitalize="characters"
-			hint={m.admin_product_origin_hint()}
-			error={errorOf('originCountry')}
-			bind:value={values.originCountry}
-		/>
-		{@render area('storage')}
-	</fieldset>
-
-	<fieldset class="card grid min-w-0 gap-4 p-4">
-		<legend class="float-left w-full text-lg font-bold">{m.admin_product_price()}</legend>
-		<div class="grid gap-4 sm:grid-cols-2">
-			<Field
-				label={m.admin_product_price_kr()}
-				name="price"
-				inputmode="decimal"
-				error={errorOf('price')}
-				oninput={priced}
-				bind:value={values.price}
-			/>
-			<Field
-				label={m.admin_product_offer_price()}
-				name="offerPrice"
-				inputmode="decimal"
-				error={errorOf('offerPrice')}
-				oninput={priced}
-				bind:value={values.offerPrice}
-			/>
-			<Field
-				label={m.admin_product_offer_from()}
-				name="offerFrom"
-				type="date"
-				error={errorOf('offerFrom')}
-				oninput={priced}
-				bind:value={values.offerFrom}
-			/>
-			<Field
-				label={m.admin_product_offer_to()}
-				name="offerTo"
-				type="date"
-				error={errorOf('offerTo')}
-				oninput={priced}
-				bind:value={values.offerTo}
-			/>
-		</div>
-		<div aria-live="polite" class="text-sm text-muted">
-			{#if shown.comparison}
-				<p>
-					{m.admin_product_comparison({
-						price: formatComparison(shown.comparison, getLocale())
-					})}
-				</p>
-			{/if}
-			{#if shown.outlook}
-				<p>
-					{'beforeOre' in shown.outlook
-						? m.admin_product_before({ price: amount(shown.outlook.beforeOre) })
-						: shown.outlook.notShown === 'not-higher'
-							? m.admin_product_not_higher()
-							: m.admin_product_no_earlier()}
-				</p>
-			{/if}
-		</div>
-	</fieldset>
-
-	<fieldset class="card grid min-w-0 gap-3 p-4">
-		<legend class="float-left w-full text-lg font-bold">{m.admin_product_picture()}</legend>
-		{#if chosen ?? product?.image}
-			<img
-				src={chosen ?? smallPicture(product!.image!)}
-				alt={chosen ? m.admin_product_picture_chosen() : m.admin_product_picture_current()}
-				width="200"
-				height="200"
-				class="size-50 max-w-full rounded-control bg-tile object-contain"
-			/>
-		{:else if status === 'active'}
-			<p>{m.admin_product_picture_missing()}</p>
-		{/if}
-		<div>
-			<label for="picture" class="label">
-				{product?.image ? m.admin_product_picture_replace() : m.admin_product_picture_choose()}
-			</label>
-			<input
-				id="picture"
-				type="file"
-				name="picture"
-				accept="image/jpeg,image/png,image/webp"
-				class="min-h-11 w-full min-w-0 file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-control file:border file:border-solid file:border-control file:bg-white file:px-4 file:font-semibold file:text-brand-800"
-				aria-invalid={problems.picture || tooBig ? 'true' : undefined}
-				aria-describedby="picture-hint{problems.picture || tooBig ? ' picture-error' : ''}"
-				onchange={(event) => choose(event.currentTarget)}
-			/>
-			<p id="picture-hint" class="mt-1.5 text-sm text-muted">{m.admin_product_picture_hint()}</p>
-			{#if tooBig}
-				<p id="picture-error" class="error" role="alert">
-					{m.admin_product_error_picture_too_big()}
-				</p>
-			{:else}
-				{@render fault('picture')}
-			{/if}
-		</div>
-		{#if product?.image && status !== 'active'}
-			<label class="flex min-h-11 items-center gap-3">
-				<input type="checkbox" name="removePicture" class="size-5 shrink-0" bind:checked={remove} />
-				{m.admin_product_picture_remove()}
-			</label>
-		{/if}
-	</fieldset>
-
-	{#if trouble}
-		<div role="alert" class="card grid justify-items-start gap-2 p-4">
-			{#if trouble === 'offline'}
-				<p>{m.admin_product_offline()}</p>
-			{:else}
-				<p>{m.admin_product_signed_out()}</p>
-				<a href={resolve('/(shop)/login')} target="_blank" class="link">
-					{m.admin_product_sign_in()}
-				</a>
-			{/if}
-		</div>
-	{/if}
-
-	<div class="flex flex-wrap items-start gap-3">
-		<!-- First, so that the Enter key saves. -->
-		<Button type="submit" disabled={busy}>{m.admin_product_save()}</Button>
-		{#if status === 'draft'}
-			<Button type="submit" variant="soft" formaction="?/publish" disabled={busy}>
-				{m.admin_product_publish()}
-			</Button>
-		{:else if status === 'archived'}
-			<Button type="submit" variant="soft" formaction="?/restore" disabled={busy}>
-				{m.admin_product_restore()}
-			</Button>
-		{/if}
-		{#if product && status !== 'archived'}
-			<details class="ml-auto">
-				<summary class="btn btn-secondary cursor-pointer list-none">
-					{m.admin_product_archive()}
-				</summary>
-				<div class="card mt-2 grid max-w-sm justify-items-start gap-3 p-4">
-					<p>{m.admin_product_archive_ask()}</p>
-					<Button type="submit" variant="secondary" formaction="?/archive" disabled={busy}>
-						{m.admin_product_archive_yes()}
-					</Button>
 				</div>
-			</details>
-		{/if}
-	</div>
-</form>
+				{@render fault('allergens')}
+			</fieldset>
+			<Field
+				label={m.admin_product_origin()}
+				name="originCountry"
+				autocapitalize="characters"
+				hint={m.admin_product_origin_hint()}
+				error={errorOf('originCountry')}
+				bind:value={values.originCountry}
+			/>
+			{@render area('storage')}
+		</fieldset>
+
+		<fieldset class="card grid min-w-0 gap-4 p-4">
+			<legend class="float-left w-full text-lg font-bold">{m.admin_product_price()}</legend>
+			<div class="grid gap-4 sm:grid-cols-2">
+				<Field
+					label={m.admin_product_price_kr()}
+					name="price"
+					inputmode="decimal"
+					error={errorOf('price')}
+					oninput={priced}
+					bind:value={values.price}
+				/>
+				<Field
+					label={m.admin_product_offer_price()}
+					name="offerPrice"
+					inputmode="decimal"
+					error={errorOf('offerPrice')}
+					oninput={priced}
+					bind:value={values.offerPrice}
+				/>
+				<Field
+					label={m.admin_product_offer_from()}
+					name="offerFrom"
+					type="date"
+					error={errorOf('offerFrom')}
+					oninput={priced}
+					bind:value={values.offerFrom}
+				/>
+				<Field
+					label={m.admin_product_offer_to()}
+					name="offerTo"
+					type="date"
+					error={errorOf('offerTo')}
+					oninput={priced}
+					bind:value={values.offerTo}
+				/>
+			</div>
+			<div aria-live="polite" class="text-sm text-muted">
+				{#if shown.comparison}
+					<p>
+						{m.admin_product_comparison({
+							price: formatComparison(shown.comparison, getLocale())
+						})}
+					</p>
+				{/if}
+				{#if shown.outlook}
+					<p>
+						{'beforeOre' in shown.outlook
+							? m.admin_product_before({ price: amount(shown.outlook.beforeOre) })
+							: shown.outlook.notShown === 'not-higher'
+								? m.admin_product_not_higher()
+								: m.admin_product_no_earlier()}
+					</p>
+				{/if}
+			</div>
+		</fieldset>
+
+		<PictureField
+			current={product?.image ?? null}
+			removable={status !== 'active'}
+			error={errorOf('picture')}
+			missing={status === 'active' ? m.admin_product_picture_missing() : undefined}
+			bind:dirty={pictureDirty}
+		/>
+
+		<div class="flex flex-wrap items-start gap-3">
+			<!-- First, so that the Enter key saves. -->
+			<Button type="submit" disabled={busy}>{m.admin_product_save()}</Button>
+			{#if status === 'draft'}
+				<Button type="submit" variant="soft" formaction="?/publish" disabled={busy}>
+					{m.admin_product_publish()}
+				</Button>
+			{:else if status === 'archived'}
+				<Button type="submit" variant="soft" formaction="?/restore" disabled={busy}>
+					{m.admin_product_restore()}
+				</Button>
+			{/if}
+			{#if product && status !== 'archived'}
+				<details class="ml-auto">
+					<summary class="btn btn-secondary cursor-pointer list-none">
+						{m.admin_product_archive()}
+					</summary>
+					<div class="card mt-2 grid max-w-sm justify-items-start gap-3 p-4">
+						<p>{m.admin_product_archive_ask()}</p>
+						<Button type="submit" variant="secondary" formaction="?/archive" disabled={busy}>
+							{m.admin_product_archive_yes()}
+						</Button>
+					</div>
+				</details>
+			{/if}
+		</div>
+	{/snippet}
+</EditorForm>

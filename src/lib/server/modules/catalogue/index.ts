@@ -21,7 +21,7 @@ export {
 	adminProducts,
 	emptyValues,
 	previewPrice,
-	productImageKeys,
+	usedPictureKeys,
 	productStatuses,
 	saveProduct,
 	setInStock,
@@ -31,3 +31,11 @@ export {
 	type SaveOutcome
 } from './admin.ts';
 export { savePrice } from './price.ts';
+export {
+	adminCategories,
+	adminCategory,
+	deleteCategory,
+	moveCategory,
+	saveCategory,
+	type CategoryOutcome
+} from './category-admin.ts';

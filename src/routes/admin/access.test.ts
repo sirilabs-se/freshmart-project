@@ -59,11 +59,17 @@ describe('admin routes', () => {
 	});
 });
 
-describe('the product form', () => {
+describe('what only owners may do', () => {
 	const ownerOnly = [
 		'./products/new/+page.server.ts',
 		'./products/[id]/+page.server.ts',
-		'./products/preview/+server.ts'
+		'./products/preview/+server.ts',
+		'./categories/+page.server.ts',
+		'./categories/new/+page.server.ts',
+		'./categories/[id]/+page.server.ts',
+		'./promo-codes/+page.server.ts',
+		'./promo-codes/new/+page.server.ts',
+		'./promo-codes/[id]/+page.server.ts'
 	];
 
 	it.each(ownerOnly)('%s refuses staff', async (file) => {
