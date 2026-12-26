@@ -2,6 +2,7 @@
 import { jobTables, readPlatform, withTenant } from '#lib/server/db/index.ts';
 import { listStores } from '#lib/server/modules/tenancy/index.ts';
 import { errorCode } from '#lib/server/error-log.ts';
+import { storage } from '#lib/server/storage/index.ts';
 import { createNightly } from './nightly.ts';
 
 const started = Symbol.for('freshmart.nightly');
@@ -19,6 +20,7 @@ export function startNightlyJob(env: { platformDomain: string; dev: boolean }) {
 		withTenant,
 		stores: () => readPlatform(listStores),
 		tables: jobTables(),
+		storage,
 		...env
 	});
 	let stopped = false;

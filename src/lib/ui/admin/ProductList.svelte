@@ -9,6 +9,7 @@
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import Button from '#lib/ui/Button.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
+	import { smallPicture } from '#lib/ui/picture.ts';
 	import Message from './Message.svelte';
 
 	type Status = 'draft' | 'active' | 'archived';
@@ -168,7 +169,11 @@
 				class="card grid min-w-0 grid-cols-[3.5rem_minmax(0,1fr)] items-start gap-x-3 gap-y-2 p-3 lg:grid-cols-[3.5rem_minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.5fr)_7rem_8rem] lg:items-center"
 			>
 				{#if product.image}
-					<img src={product.image} alt="" class="size-14 rounded-control bg-tile object-contain" />
+					<img
+						src={smallPicture(product.image)}
+						alt=""
+						class="size-14 rounded-control bg-tile object-contain"
+					/>
 				{:else}
 					<span class="grid size-14 place-items-center rounded-control bg-tile text-muted">
 						<Icon name="box" class="size-6" />

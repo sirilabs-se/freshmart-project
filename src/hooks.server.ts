@@ -25,6 +25,7 @@ import {
 	type Locale
 } from '#lib/paraglide/runtime.js';
 import { paraglideMiddleware } from '#lib/paraglide/server.js';
+import { limitBody } from '#lib/server/body-limit.ts';
 import { adminResponse } from '#lib/server/admin-access.ts';
 import { findSession } from '#lib/server/modules/accounts/index.ts';
 import { withTenant } from '#lib/server/db/index.ts';
@@ -54,23 +55,30 @@ defineCustomServerStrategy(strategyName, {
 		request && (chosenLocale(request.headers.get('cookie')) ?? storeLocales.get(request))
 });
 
+type Text = (inputs: Record<string, never>, options: { locale: Locale }) => string;
+
 /**
  * A page that names nobody: no store, no platform. Sent by handle itself, because error() in
  * handle drops headers.
  */
-function plainPage(event: RequestEvent, kind: 'not-found' | 'closed'): Response {
+function plainPage(
+	event: RequestEvent,
+	kind: 'not-found' | 'closed' | 'too-large' | 'picture-too-large'
+): Response {
 	const locale =
 		chosenLocale(event.request.headers.get('cookie')) ??
 		storeLocales.get(event.request) ??
 		baseLocale;
-	const [status, title, text] =
-		kind === 'not-found'
-			? [404, m.not_found_title({}, { locale }), m.not_found_text({}, { locale })]
-			: [503, m.store_closed_title({}, { locale }), m.store_closed_text({}, { locale })];
+	const [status, title, text] = {
+		'not-found': [404, m.not_found_title, m.not_found_text],
+		closed: [503, m.store_closed_title, m.store_closed_text],
+		'too-large': [413, m.too_large_title, m.too_large_text],
+		'picture-too-large': [413, m.too_large_title, m.admin_product_error_picture_too_big]
+	}[kind] as [number, Text, Text];
 	const html = plainPageTemplate
 		.replace('%lang%', locale)
-		.replaceAll('%title%', title)
-		.replace('%text%', text);
+		.replaceAll('%title%', title({}, { locale }))
+		.replace('%text%', text({}, { locale }));
 	return new Response(html, {
 		status,
 		headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }
@@ -126,7 +134,8 @@ const handleStore: Handle = async ({ event, resolve }) => {
 const handleSession: Handle = async ({ event, resolve }) => {
 	const store = event.locals.store;
 	const token = sessionToken(event.cookies);
-	if (!store || !token) return resolve(event);
+	// A picture is the same for everyone, and is kept by shared caches.
+	if (!store || !token || under(event.route.id, '/media')) return resolve(event);
 
 	const session = await withTenant(store.id, (tx) => findSession(tx, token, new Date()));
 	if (!session) clearSessionCookie(event.cookies, event.url);
@@ -186,7 +195,13 @@ const handleParaglide: Handle = async ({ event, resolve }) => {
 	return response;
 };
 
+/** A body that is too long is refused before anything else is done with it. */
+const handleBody = limitBody((event, upload) =>
+	plainPage(event, upload ? 'picture-too-large' : 'too-large')
+);
+
 export const handle = sequence(
+	handleBody,
 	handleStore,
 	handleSession,
 	handlePrivate,

@@ -1,6 +1,6 @@
 // What the store's owner and staff do with products (ADM-4). The caller has checked the role and
 // reads the branch; the clock is an argument.
-import { and, asc, count, eq, ilike, ne, sql } from 'drizzle-orm';
+import { and, asc, count, eq, ilike, isNotNull, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import {
 	comparisonPrice,
@@ -14,6 +14,7 @@ import {
 	missingToPublish,
 	readPrice,
 	readProduct,
+	type FieldProblem,
 	type FieldProblems,
 	type Missing,
 	type ProductValues
@@ -201,6 +202,8 @@ export type SaveProduct = {
 	version: number | null;
 	values: ProductValues;
 	intent: Intent;
+	/** A new picture already saved, one that was refused, or "remove". Without it, no change. */
+	picture?: { key: string } | { problem: FieldProblem } | 'remove';
 	branchId: string;
 	clock: Clock;
 };
@@ -221,7 +224,7 @@ export async function saveProduct(
 	save: SaveProduct
 ): Promise<SaveOutcome> {
 	onlyOwner(actor);
-	const { id, branchId, intent, clock } = save;
+	const { id, branchId, intent, picture, clock } = save;
 	// One form of the store is saved at a time, so that two cannot take the same address.
 	await tx.execute(
 		sql`select pg_advisory_xact_lock(hashtextextended('products:' || current_setting('app.tenant_id'), 0))`
@@ -235,6 +238,9 @@ export async function saveProduct(
 	// Without JavaScript nothing suggests the address while the name is typed.
 	if (!values.slug.trim()) values.slug = slugFrom(values.name);
 	const { fields, setting, problems } = readProduct(values, current);
+	const stored = found?.product.imageKey ?? null;
+	if (typeof picture === 'object' && 'problem' in picture) problems.picture = picture.problem;
+	const imageKey = picture === 'remove' ? null : picture && 'key' in picture ? picture.key : stored;
 
 	if (found && found.product.version !== save.version) {
 		// Sent twice: what is stored is already what was sent.
@@ -244,6 +250,7 @@ export async function saveProduct(
 		);
 		const same =
 			Object.keys(problems).length === 0 &&
+			imageKey === stored &&
 			sent === wanted &&
 			statusAfter(intent, found.product.status as ProductStatus) === found.product.status;
 		return same ? { status: 'done', id } : { status: 'changed' };
@@ -265,16 +272,24 @@ export async function saveProduct(
 	}
 
 	const status = statusAfter(intent, (found?.product.status ?? 'draft') as ProductStatus);
-	const missing = status === 'active' ? missingToPublish(fields, !!setting) : [];
+	// A published product's picture can be replaced, not removed.
+	if (picture === 'remove' && stored && status === 'active') problems.picture = 'picture-published';
+	// Products published before pictures were asked for stay published without one.
+	const missing =
+		status === 'active'
+			? missingToPublish(fields, { price: !!setting, picture: !!imageKey }).filter(
+					(item) => item !== 'picture' || intent === 'publish'
+				)
+			: [];
 	if (Object.keys(problems).length || missing.length)
 		return { status: 'invalid', problems, missing };
 
 	if (found)
 		await tx
 			.update(products)
-			.set({ ...fields, status, version: found.product.version + 1 })
+			.set({ ...fields, imageKey, status, version: found.product.version + 1 })
 			.where(eq(products.id, id));
-	else await tx.insert(products).values({ ...fields, id, tenantId: tenant, status });
+	else await tx.insert(products).values({ ...fields, imageKey, id, tenantId: tenant, status });
 
 	await savePrice(tx, {
 		branchId,
@@ -337,4 +352,13 @@ export async function previewPrice(
 				: null,
 		outlook: offerOutlook(history, setting, moment)
 	};
+}
+
+/** The keys of the pictures that products show, so that the rest can be deleted. */
+export async function productImageKeys(tx: TenantTx): Promise<string[]> {
+	const rows = await tx
+		.select({ key: products.imageKey })
+		.from(products)
+		.where(isNotNull(products.imageKey));
+	return rows.map((row) => row.key!);
 }

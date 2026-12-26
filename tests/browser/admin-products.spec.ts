@@ -1,5 +1,6 @@
 // Products in the admin, against the built app (ADM-4, CAT-5, CAT-6).
 import { randomUUID } from 'node:crypto';
+import sharp from 'sharp';
 import { expect, test, type Page } from '@playwright/test';
 import type pg from 'pg';
 import { hashPassword } from '#lib/server/password-hash.ts';
@@ -82,6 +83,17 @@ async function fillNew(page: Page, name: string) {
 	await field(page, 'Price (SEK)').fill('39,90');
 }
 
+const photo = async () => ({
+	name: 'photo.jpg',
+	mimeType: 'image/jpeg',
+	buffer: await sharp({
+		create: { width: 900, height: 900, channels: 3, background: '#cc3322' }
+	})
+		.jpeg()
+		.toBuffer()
+});
+const fileField = (page: Page) => page.getByLabel(/^(Choose a|Replace the) picture$/);
+
 const count = async () =>
 	(
 		await platform.query<{ n: string }>('select count(*) as n from products where tenant_id = $1', [
@@ -97,6 +109,8 @@ test('an owner adds, publishes, changes and archives a product', async ({ page }
 	await fillNew(page, 'Äpple Ö');
 	await expect(field(page, 'Address')).toHaveValue('apple-o');
 	await expect(page.getByText('Comparison price: 39.90 SEK/kg')).toBeVisible();
+	await fileField(page).setInputFiles(await photo());
+	await expect(page.getByRole('img', { name: 'The chosen picture, not saved yet' })).toBeVisible();
 	await button(page, 'Publish').dblclick();
 	await expect(page.getByRole('status').filter({ hasText: 'Published' })).toBeVisible();
 	await expect(field(page, 'Address')).not.toBeEditable();
@@ -190,6 +204,7 @@ test.describe('without JavaScript', () => {
 		await expect(page.getByRole('alert')).toContainText('Name: Fill in this.');
 
 		await fillNew(page, 'Rye flour');
+		await fileField(page).setInputFiles(await photo());
 		await button(page, 'Publish').click();
 		await expect(heading(page, 'Rye flour')).toBeVisible();
 		await expect(field(page, 'Address')).toHaveValue('rye-flour');
@@ -223,4 +238,62 @@ test('no sideways scroll with long names', async ({ page }) => {
 			expect(over, `${path} at ${width}`).toBeLessThanOrEqual(0);
 		}
 	}
+});
+
+test('a picture is uploaded, shown in the shop, replaced and removed', async ({ page }) => {
+	await signIn(page);
+	await open(page, `/admin/products/${product}`);
+	const current = page.getByRole('img', { name: 'The picture now' });
+	await expect(page.getByText('This published product has no picture.')).toBeVisible();
+
+	await fileField(page).setInputFiles({
+		name: 'drawing.jpg',
+		mimeType: 'image/jpeg',
+		buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>')
+	});
+	await button(page, 'Save').click();
+	await expect(page.getByRole('alert')).toContainText('SVG is not accepted');
+
+	await fileField(page).setInputFiles(await photo());
+	await button(page, 'Save').click();
+	await expect(current).toBeVisible();
+	const first = (await current.getAttribute('src'))!;
+	expect(first).toMatch(/^\/media\/[0-9a-f]{32}-400\.webp$/);
+
+	const reply = await page.request.get(at(host, first));
+	expect(reply.headers()['cache-control']).toBe('public, max-age=31536000, immutable');
+	const other = await addStore(platform, 'other');
+	expect((await page.request.get(at(`${other.slug}.localhost`, first))).status()).toBe(404);
+
+	await open(page, `/p/${slug}`);
+	await expect(page.locator(`img[src="${first.replace('-400', '-1200')}"]`).first()).toBeVisible();
+
+	await open(page, `/admin/products/${product}`);
+	await fileField(page).setInputFiles(await photo());
+	await button(page, 'Save').click();
+	await expect(current).not.toHaveAttribute('src', first);
+	await expect(page.getByRole('checkbox', { name: 'Remove the picture' })).toHaveCount(0);
+
+	await page.getByText('Archive', { exact: true }).click();
+	await button(page, 'Yes, archive').click();
+	await page.getByRole('checkbox', { name: 'Remove the picture' }).check();
+	await button(page, 'Save').click();
+	await expect(current).toHaveCount(0);
+});
+
+test('a file that is too large is refused before it is sent', async ({ page }) => {
+	await signIn(page);
+	await open(page, `/admin/products/${product}`);
+	await fileField(page).setInputFiles({
+		name: 'big.jpg',
+		mimeType: 'image/jpeg',
+		buffer: Buffer.alloc(11 * 1024 * 1024)
+	});
+	await expect(page.getByRole('alert')).toContainText('over 10 MB');
+	const origin = new URL(at(host, '/')).origin;
+	const long = await page.request.post(at(host, '/cart'), {
+		form: { text: 'x'.repeat(600 * 1024) },
+		headers: { origin }
+	});
+	expect(long.status()).toBe(413);
 });

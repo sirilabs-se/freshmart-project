@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { error, type RequestEvent } from '@sveltejs/kit';
 import { withTenant } from '#lib/server/db/index.ts';
 import { adminProduct, type Intent } from '#lib/server/modules/catalogue/index.ts';
@@ -19,6 +20,7 @@ export const load: PageServerLoad = async (event) => {
 	return {
 		...(await editorData(owner, id, product.values)),
 		product: { ...shown, image: imageUrl(imageKey) },
+		key: randomUUID(),
 		saved: event.url.searchParams.get('saved')
 	};
 };

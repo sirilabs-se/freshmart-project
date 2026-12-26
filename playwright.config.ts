@@ -30,6 +30,8 @@ export default defineConfig({
 		env: {
 			PORT: String(port),
 			DEV_PAGES: 'true',
+			BODY_SIZE_LIMIT: '11M',
+			STORAGE_DIR: 'node_modules/.storage-test',
 			PLATFORM_DOMAIN: 'localhost',
 			PROTOCOL_HEADER: 'x-forwarded-proto',
 			// As behind a proxy: the limits count the address in this header.

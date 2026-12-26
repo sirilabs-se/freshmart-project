@@ -21,6 +21,7 @@ export {
 	adminProducts,
 	emptyValues,
 	previewPrice,
+	productImageKeys,
 	productStatuses,
 	saveProduct,
 	setInStock,

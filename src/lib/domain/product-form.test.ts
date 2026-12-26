@@ -107,13 +107,15 @@ describe('publishing', () => {
 	};
 
 	it('lists all that is missing at once', () => {
-		expect(missingToPublish(food, false)).toEqual([
+		expect(missingToPublish(food, { price: false, picture: false })).toEqual([
 			'price',
 			'quantity',
 			'allergens',
-			'ingredients'
+			'ingredients',
+			'picture'
 		]);
-		expect(missingToPublish({ ...food, vatClass: 'standard' }, true)).toEqual(['quantity']);
+		const other = { ...food, vatClass: 'standard' as const };
+		expect(missingToPublish(other, { price: true, picture: true })).toEqual(['quantity']);
 	});
 
 	it('refuses repeated allergens, and "none" together with some', () => {

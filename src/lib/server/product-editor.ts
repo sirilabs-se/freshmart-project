@@ -2,7 +2,7 @@
 // owner itself.
 import { error, fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import { z } from 'zod';
-import type { ProductValues } from '#lib/domain/product-form.ts';
+import { pictureLimits, type ProductValues } from '#lib/domain/product-form.ts';
 import type { Actor } from '#lib/server/actor.ts';
 import { withTenant, type TenantTx } from '#lib/server/db/index.ts';
 import {
@@ -11,6 +11,8 @@ import {
 	saveProduct,
 	type Intent
 } from '#lib/server/modules/catalogue/index.ts';
+import { storage } from '#lib/server/storage/index.ts';
+import { savePicture } from '#lib/server/storage/pictures.ts';
 import { defaultBranch } from '#lib/server/modules/tenancy/index.ts';
 
 const clock = () => new Date();
@@ -83,7 +85,18 @@ export async function submit(
 	const key = text.parse(data.get('key'));
 	const version = z.coerce.number().int().positive().safeParse(data.get('version'));
 	const productId = id ?? key;
-	if (!isId(productId) || (id && !version.success)) error(400);
+	if (!isId(productId) || !isId(key) || (id && !version.success)) error(400);
+
+	// The file is saved before the row. If the row is not, the nightly job deletes the file.
+	const file = data.get('picture');
+	const picture =
+		file instanceof File && file.size
+			? file.size > pictureLimits.bytes
+				? { problem: 'picture-too-big' as const }
+				: await savePicture(storage, storeId, key, Buffer.from(await file.arrayBuffer()))
+			: data.has('removePicture')
+				? ('remove' as const)
+				: undefined;
 
 	const outcome = await withTenant(storeId, async (tx) =>
 		saveProduct(tx, owner, {
@@ -91,6 +104,7 @@ export async function submit(
 			version: id ? version.data! : null,
 			values,
 			intent,
+			picture,
 			branchId: await branchOf(tx),
 			clock
 		})

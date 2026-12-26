@@ -1,3 +1,4 @@
+import { storage } from '#lib/server/storage/index.ts';
 // One run of the nightly job, for `npm run job:nightly` on a local database. It runs whether or
 // not tonight's run is due, and leaves job_runs alone.
 import { PLATFORM_DOMAIN } from '$app/env/private';
@@ -10,6 +11,7 @@ export async function runOnce(now: Date) {
 		withTenant,
 		stores: () => readPlatform(listStores),
 		tables: jobTables(),
+		storage,
 		platformDomain: PLATFORM_DOMAIN,
 		dev: true
 	});

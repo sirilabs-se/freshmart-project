@@ -810,5 +810,22 @@
 	"admin_product_error_offer_before_today": "A new offer cannot start before today.",
 	"admin_product_error_offer_order": "The last day is before the first day.",
 	"admin_product_error_offer_past": "The last day has passed.",
-	"admin_product_error_offer_first_day": "An offer that runs keeps its first day."
+	"admin_product_error_offer_first_day": "An offer that runs keeps its first day.",
+	"too_large_title": "Too much data",
+	"too_large_text": "What was sent is too large. Go back and try again.",
+	"admin_product_picture": "Picture",
+	"admin_product_picture_choose": "Choose a picture",
+	"admin_product_picture_replace": "Replace the picture",
+	"admin_product_picture_remove": "Remove the picture",
+	"admin_product_picture_hint": "JPEG, PNG or WebP, at most 10 MB and 50 megapixels.",
+	"admin_product_picture_chosen": "The chosen picture, not saved yet",
+	"admin_product_picture_current": "The picture now",
+	"admin_product_picture_missing": "This published product has no picture.",
+	"admin_product_missing_picture": "To publish it needs a picture.",
+	"admin_product_error_picture_type": "This is not a JPEG, PNG or WebP picture. SVG is not accepted.",
+	"admin_product_error_picture_broken": "The picture is broken and cannot be read.",
+	"admin_product_error_picture_animated": "Animated pictures are not accepted.",
+	"admin_product_error_picture_too_big": "The picture is over 10 MB. Choose a smaller one.",
+	"admin_product_error_picture_pixels": "The picture is over 50 megapixels. Choose a smaller one.",
+	"admin_product_error_picture_published": "A published product keeps a picture: replace it instead."
 }

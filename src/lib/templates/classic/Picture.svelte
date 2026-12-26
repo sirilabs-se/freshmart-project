@@ -1,20 +1,25 @@
 <script lang="ts">
 	import Icon from '#lib/ui/Icon.svelte';
+	import { pictureSet } from '#lib/ui/picture.ts';
 
 	type Props = {
 		image: string | null;
 		class?: string;
 		/** Loads only when it comes near the screen. Off for pictures at the top of a page. */
 		lazy?: boolean;
+		/** How wide it is shown, so that the browser takes the file that fits. */
+		sizes?: string;
 	};
 
-	let { image, class: className = '', lazy = true }: Props = $props();
+	let { image, class: className = '', lazy = true, sizes = '200px' }: Props = $props();
 </script>
 
 <!-- Pictures only decorate: the name beside them says what they show. -->
 {#if image}
 	<img
 		src={image}
+		srcset={pictureSet(image)}
+		sizes={pictureSet(image) && sizes}
 		alt=""
 		width="200"
 		height="200"

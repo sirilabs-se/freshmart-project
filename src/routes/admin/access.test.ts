@@ -11,6 +11,7 @@ vi.mock('#lib/server/modules/ordering/index.ts', () => ({}));
 vi.mock('#lib/server/modules/catalogue/index.ts', () => ({ productStatuses: ['draft'] }));
 vi.mock('#lib/server/modules/tenancy/index.ts', () => ({}));
 vi.mock('#lib/server/storage/image-url.ts', () => ({}));
+vi.mock('#lib/server/storage/index.ts', () => ({}));
 
 type Handler = (event: RequestEvent) => unknown;
 type Module = Record<string, Handler | Record<string, Handler> | string>;

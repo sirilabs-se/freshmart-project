@@ -9,6 +9,7 @@ import { addStore, type TestStore } from '../../../../tests/db/stores.ts';
 import { createJobTables, type JobTables } from '#lib/server/db/job-runs.ts';
 import { createWithTenant, type WithTenant } from '#lib/server/db/tenant.ts';
 import { findSession } from '#lib/server/modules/accounts/index.ts';
+import { createLocalStorage } from '#lib/server/storage/local.ts';
 import { createNightly, type NightlyNeeds } from './nightly.ts';
 
 // The modules' index reads this setting of the app. Their pool is never used here.
@@ -42,6 +43,7 @@ function nightly(stores: TestStore[], needs: Partial<NightlyNeeds> = {}) {
 		stores: () => Promise.resolve(stores.map((store) => ({ id: store.tenantId }))),
 		// A later clock must not delete the counts of other test files.
 		tables: { ...tables, deleteRateLimits: async () => {} },
+		storage: createLocalStorage('node_modules/.storage-test-job'),
 		platformDomain: 'shops.example',
 		dev: false,
 		log: (line) => logged.push(line),

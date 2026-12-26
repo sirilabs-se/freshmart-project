@@ -26,6 +26,7 @@ let withTenant: WithTenant;
 let a: TestStore;
 let b: TestStore;
 let category: string;
+const picture = `${randomUUID()}/${'0'.repeat(32)}`;
 
 beforeAll(async () => {
 	platform = platformPool();
@@ -82,6 +83,8 @@ const save = (
 			version,
 			values: typed,
 			intent,
+			// Publishing needs a picture: a product without one gets this.
+			picture: intent === 'publish' && typed.netQuantity ? { key: picture } : undefined,
 			branchId: store.branchId,
 			clock: at(moment)
 		})
@@ -262,7 +265,7 @@ describe('publishing', () => {
 		expect(await save(id, null, typed, '2026-05-01 10:00', 'publish')).toEqual({
 			status: 'invalid',
 			problems: {},
-			missing: ['price', 'quantity', 'allergens', 'ingredients']
+			missing: ['price', 'quantity', 'allergens', 'ingredients', 'picture']
 		});
 		expect(
 			await withTenant(a.tenantId, (tx) => adminProduct(tx, a.branchId, id, at('2026-05-01 10:00')))
@@ -331,6 +334,63 @@ describe('placed orders', () => {
 		const before = await lines();
 		await save(id, 1, { ...typed, name: 'Other', price: '99' }, '2026-05-02 10:00', 'archive');
 		expect(await lines()).toEqual(before);
+	});
+});
+
+describe('pictures', () => {
+	const other = `${randomUUID()}/${'1'.repeat(32)}`;
+	const withPicture = (
+		id: string,
+		version: number,
+		typed: ProductValues,
+		change: { key: string } | 'remove' | undefined,
+		intent: Intent = 'save'
+	) =>
+		withTenant(a.tenantId, (tx) =>
+			saveProduct(tx, owner, {
+				id,
+				version,
+				values: typed,
+				intent,
+				picture: change,
+				branchId: a.branchId,
+				clock: at('2026-05-02 10:00')
+			})
+		);
+	const stored = async (id: string) =>
+		(
+			await platform.query<{ image_key: string | null }>(
+				'select image_key from products where id = $1',
+				[id]
+			)
+		).rows[0].image_key;
+
+	it('are needed to publish', async () => {
+		const id = randomUUID();
+		const typed = values();
+		await save(id, null, typed, '2026-05-01 10:00');
+		expect(await withPicture(id, 1, typed, undefined, 'publish')).toMatchObject({
+			missing: ['picture']
+		});
+		expect((await withPicture(id, 1, typed, { key: other }, 'publish')).status).toBe('done');
+		expect(await stored(id)).toBe(other);
+	});
+
+	it('are replaced on a published product, and removed only from another', async () => {
+		const { id, typed } = await published('2026-05-01 10:00');
+		expect(await withPicture(id, 1, typed, 'remove')).toMatchObject({
+			problems: { picture: 'picture-published' }
+		});
+		expect((await withPicture(id, 1, typed, { key: other })).status).toBe('done');
+		expect(await stored(id)).toBe(other);
+		expect((await withPicture(id, 2, typed, 'remove', 'archive')).status).toBe('done');
+		expect(await stored(id)).toBeNull();
+	});
+
+	it('are not asked of a product published before', async () => {
+		const { id, typed } = await published('2026-05-01 10:00');
+		await platform.query('update products set image_key = null where id = $1', [id]);
+		expect((await withPicture(id, 1, typed, undefined)).status).toBe('done');
 	});
 });
 

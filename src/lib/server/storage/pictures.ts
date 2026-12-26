@@ -1,0 +1,61 @@
+// An uploaded picture: what is accepted, and the two files made of it (docs/architecture.md,
+// Uploads). The content is what counts, never the file's name or the type the browser says.
+import { createHash } from 'node:crypto';
+import sharp from 'sharp';
+import { pictureLimits, type FieldProblem } from '#lib/domain/product-form.ts';
+import type { Storage } from './local.ts';
+
+/** The widths that are saved. A smaller picture is never enlarged. */
+const widths = [400, 1200] as const;
+
+/** An animated PNG: sharp reads its first frame only and does not say that there are more. */
+const isAnimatedPng = (bytes: Buffer) => {
+	const data = bytes.indexOf('IDAT');
+	return bytes.subarray(0, data < 0 ? bytes.length : data).includes('acTL');
+};
+
+type Made = { files: [width: number, bytes: Buffer][] } | { problem: FieldProblem };
+
+export async function makePictures(bytes: Buffer): Promise<Made> {
+	if (bytes.length > pictureLimits.bytes) return { problem: 'picture-too-big' };
+	// The limit on pixels is checked below, where it can be told apart from a broken file.
+	const image = () => sharp(bytes, { limitInputPixels: false });
+	const about = await image()
+		.metadata()
+		.catch(() => null);
+	if (!about || !['jpeg', 'png', 'webp'].includes(about.format)) return { problem: 'picture-type' };
+	if ((about.pages ?? 1) > 1 || (about.format === 'png' && isAnimatedPng(bytes)))
+		return { problem: 'picture-animated' };
+	if (about.width * about.height > pictureLimits.pixels)
+		return { problem: 'picture-too-many-pixels' };
+	try {
+		const files = await Promise.all(
+			widths.map(async (width): Promise<[number, Buffer]> => [
+				width,
+				// Turned as the camera says. Metadata, such as the place, is not written.
+				await image().rotate().resize({ width, withoutEnlargement: true }).webp().toBuffer()
+			])
+		);
+		return { files };
+	} catch {
+		return { problem: 'picture-broken' };
+	}
+}
+
+/**
+ * Saves a store's picture and gives its key. `form` is the random id of the form it came with, so
+ * that the same form sent twice gives the same name, and any other upload a new one.
+ */
+export async function savePicture(
+	storage: Storage,
+	storeId: string,
+	form: string,
+	bytes: Buffer
+): Promise<{ key: string } | { problem: FieldProblem }> {
+	const made = await makePictures(bytes);
+	if ('problem' in made) return made;
+	const name = createHash('sha256').update(form).update(bytes).digest('hex').slice(0, 32);
+	const key = `${storeId}/${name}`;
+	for (const [width, file] of made.files) await storage.save(`${key}-${width}.webp`, file);
+	return { key };
+}

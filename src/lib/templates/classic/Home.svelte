@@ -74,7 +74,7 @@
 		{#if welcomePictures.length}
 			<div class="hidden grid-cols-3 gap-2 p-8 lg:grid" aria-hidden="true">
 				{#each welcomePictures as image (image)}
-					<Picture {image} lazy={false} class="w-full" />
+					<Picture {image} lazy={false} sizes="(min-width: 1024px) 300px, 50vw" class="w-full" />
 				{/each}
 			</div>
 		{/if}

@@ -45,9 +45,19 @@ export type FieldName =
 	| 'price'
 	| 'offerPrice'
 	| 'offerFrom'
-	| 'offerTo';
+	| 'offerTo'
+	| 'picture';
+
+/** A picture to upload. */
+export const pictureLimits = { bytes: 10 * 1024 * 1024, pixels: 50_000_000 } as const;
 
 export type FieldProblem =
+	| 'picture-type'
+	| 'picture-broken'
+	| 'picture-animated'
+	| 'picture-too-big'
+	| 'picture-too-many-pixels'
+	| 'picture-published'
 	| 'required'
 	| 'too-long'
 	| 'slug'
@@ -262,25 +272,23 @@ export function readProduct(
 	};
 }
 
-export type Missing = 'price' | 'quantity' | 'allergens' | 'ingredients';
+export type Missing = 'price' | 'quantity' | 'allergens' | 'ingredients' | 'picture';
 
-/**
- * Everything a product lacks to be published, all at once. Every saved product has a category,
- * and a picture is asked for from 6.1b.
- */
+/** Everything a product lacks to be published, all at once. Every saved one has a category. */
 export function missingToPublish(
 	product: Pick<
 		ProductFields,
 		'netQuantity' | 'netUnit' | 'vatClass' | 'allergens' | 'ingredients' | 'isSingleIngredient'
 	>,
-	hasPrice: boolean
+	has: { price: boolean; picture: boolean }
 ): Missing[] {
 	const food = product.vatClass === 'food';
 	const missing: [Missing, boolean][] = [
-		['price', !hasPrice],
+		['price', !has.price],
 		['quantity', !product.netQuantity || !product.netUnit],
 		['allergens', food && product.allergens === null],
-		['ingredients', food && !product.isSingleIngredient && !product.ingredients?.trim()]
+		['ingredients', food && !product.isSingleIngredient && !product.ingredients?.trim()],
+		['picture', !has.picture]
 	];
 	return missing.filter(([, lacks]) => lacks).map(([name]) => name);
 }
