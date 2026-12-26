@@ -333,3 +333,15 @@ test('a page keeps what is typed, while it is saved and when it cannot be remove
 	await expect(text).toHaveValue('');
 	expect(asked).toBe(false);
 });
+
+test('a save that cannot be sent gives the focus back to Save', async ({ page }) => {
+	await signIn(page);
+	await open(page, '/admin/settings/delivery');
+	await field(page, 'Delivery fee').fill('10');
+	await page.route('**/*', (route) =>
+		route.request().method() === 'POST' ? route.abort() : route.fallback()
+	);
+	await button(page, 'Save').click();
+	await expect(page.getByRole('alert')).toContainText('Check the connection');
+	await expect(button(page, 'Save')).toBeFocused();
+});

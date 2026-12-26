@@ -46,8 +46,10 @@
 		const held = document.activeElement as HTMLElement | null;
 		// The answer builds the form anew, so what is typed now would be lost.
 		formElement.inert = true;
-		const release = () => {
+		const release = async () => {
 			formElement.inert = false;
+			// "Save" is disabled until the page shows that `busy` is over.
+			await tick();
 			if (held && formElement.contains(held)) held.focus();
 		};
 		return async ({ result, update }) => {
@@ -55,10 +57,10 @@
 			// What was typed stays on the page when nothing could be sent, or nobody is signed in.
 			if (result.type === 'error') {
 				trouble = 'offline';
-				release();
+				await release();
 			} else if (result.type === 'redirect' && result.location.startsWith('/login')) {
 				trouble = 'signed-out';
-				release();
+				await release();
 			} else {
 				// Also a refused save changes the address, when the last one left ?saved in it.
 				leaving = true;
@@ -66,7 +68,7 @@
 				await update({ reset: false });
 				leaving = false;
 				leave.deleted = false;
-				release();
+				await release();
 				if (result.type !== 'redirect') return;
 				await tick();
 				document.querySelector<HTMLElement>('[data-saved]')?.focus();
