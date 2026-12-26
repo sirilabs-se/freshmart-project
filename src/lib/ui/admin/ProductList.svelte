@@ -102,7 +102,12 @@
 <div class="flex flex-wrap items-center justify-between gap-4">
 	<h1 class="text-2xl font-bold tracking-tight">{m.admin_nav_products()}</h1>
 	{#if owner}
-		<Button href={resolve('/admin/products/new')}>{m.admin_product_new()}</Button>
+		<div class="flex flex-wrap gap-2">
+			<Button variant="secondary" href={resolve('/admin/products/import')}>
+				{m.admin_import()}
+			</Button>
+			<Button href={resolve('/admin/products/new')}>{m.admin_product_new()}</Button>
+		</div>
 	{/if}
 </div>
 

@@ -13,10 +13,11 @@
 		dirty: boolean;
 		/** It sends a file. */
 		multipart?: boolean;
+		action?: string;
 		children: Snippet<[busy: boolean]>;
 	};
 
-	let { dirty, multipart = false, children }: Props = $props();
+	let { dirty, multipart = false, action = '?/save', children }: Props = $props();
 
 	let busy = $state(false);
 	let trouble = $state<'offline' | 'signed-out' | null>(null);
@@ -49,7 +50,7 @@
 
 <form
 	method="POST"
-	action="?/save"
+	{action}
 	enctype={multipart ? 'multipart/form-data' : undefined}
 	novalidate
 	class="mt-4 grid max-w-3xl gap-4"

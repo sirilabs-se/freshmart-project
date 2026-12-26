@@ -63,6 +63,7 @@
 	},
 	"dependencies": {
 		"@node-rs/argon2": "^2.2.2",
+		"csv-parse": "^7.0.3",
 		"drizzle-orm": "^0.45.4",
 		"markdown-it": "^15.2.1",
 		"nodemailer": "^11.1.0",

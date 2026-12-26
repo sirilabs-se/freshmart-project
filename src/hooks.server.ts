@@ -200,7 +200,10 @@ const handleBody = limitBody(async (event, upload) => {
 	// This comes before the store is looked up, and the page is in the store's language.
 	const store = await findStore(event.url.hostname, PLATFORM_DOMAIN).catch(() => null);
 	if (store) storeLocales.set(event.request, store.defaultLocale);
-	return plainPage(event, upload ? 'picture-too-large' : 'too-large');
+	return plainPage(
+		event,
+		upload && event.route.id !== '/admin/products/import' ? 'picture-too-large' : 'too-large'
+	);
 });
 
 export const handle = sequence(

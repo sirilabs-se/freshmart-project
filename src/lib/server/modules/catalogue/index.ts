@@ -39,3 +39,5 @@ export {
 	saveCategory,
 	type CategoryOutcome
 } from './category-admin.ts';
+export { cleanUp, previewImport, readImport, runImport } from './product-import.ts';
+export type { FileProblem } from './csv-file.ts';

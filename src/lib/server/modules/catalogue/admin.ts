@@ -122,7 +122,7 @@ export const emptyValues: ProductValues = {
 
 type ProductRow = typeof products.$inferSelect;
 
-function valuesOf(row: ProductRow, setting: PriceSetting | null, today: Temporal.PlainDate) {
+export function valuesOf(row: ProductRow, setting: PriceSetting | null, today: Temporal.PlainDate) {
 	// An offer that has ended leaves the form, so that the next save takes it away.
 	const offer =
 		setting?.offer && Temporal.PlainDate.compare(setting.offer.to, today) >= 0
@@ -155,7 +155,8 @@ function valuesOf(row: ProductRow, setting: PriceSetting | null, today: Temporal
 /** The product, its price row in the branch and whether it has ever been published. */
 async function find(tx: TenantTx, branchId: string, id: string, lock: boolean) {
 	const query = tx.select().from(products).where(eq(products.id, id));
-	const [product] = lock ? await query.for('update') : await query;
+	// Not "for update": a cart that takes the product would wait, as long as a whole import runs.
+	const [product] = lock ? await query.for('no key update') : await query;
 	if (!product) return null;
 	const [price] = await tx
 		.select()
@@ -217,6 +218,55 @@ export type SaveOutcome =
 const statusAfter = (intent: Intent, before: ProductStatus): ProductStatus =>
 	(({ save: before, publish: 'active', archive: 'archived', restore: 'draft' }) as const)[intent];
 
+/** What is stored of a product, as far as the rules look at it. */
+export type Known = { product: ProductRow; setting: PriceSetting | null; published: boolean };
+
+/**
+ * What saving would do with these values: every rule that needs no other product or category.
+ * The form and the CSV import both ask here.
+ */
+export function checkProduct(
+	found: Known | null,
+	values: ProductValues,
+	{
+		intent,
+		picture,
+		today
+	}: { intent: Intent; picture?: SaveProduct['picture']; today: Temporal.PlainDate }
+) {
+	const { fields, setting, problems } = readProduct(values, {
+		setting: found?.setting ?? null,
+		today
+	});
+	const stored = found?.product.imageKey ?? null;
+	if (typeof picture === 'object' && 'problem' in picture) problems.picture = picture.problem;
+	const imageKey = picture === 'remove' ? null : picture && 'key' in picture ? picture.key : stored;
+	if (found?.published && fields.slug !== found.product.slug) problems.slug = 'slug-fixed';
+	const status = statusAfter(intent, (found?.product.status ?? 'draft') as ProductStatus);
+	// A published product's picture can be replaced, not removed.
+	if (picture === 'remove' && stored && status === 'active') problems.picture = 'picture-published';
+	// Products published before pictures were asked for stay published without one.
+	const missing =
+		status === 'active'
+			? missingToPublish(fields, { price: !!setting, picture: !!imageKey }).filter(
+					(item) => item !== 'picture' || intent === 'publish'
+				)
+			: [];
+	return { fields, setting, imageKey, status, problems, missing };
+}
+
+/** Whether the fields and the price are those that are stored. */
+export function unchanged(
+	found: Pick<Known, 'product' | 'setting'>,
+	{ fields, setting }: Pick<ReturnType<typeof checkProduct>, 'fields' | 'setting'>,
+	today: Temporal.PlainDate
+) {
+	return (
+		JSON.stringify(valuesOf(found.product, found.setting, today)) ===
+		JSON.stringify(valuesOf({ ...found.product, ...fields }, setting, today))
+	);
+}
+
 /** Saves the form, and the step taken with it. Nothing is saved unless all of it can be. */
 export async function saveProduct(
 	tx: TenantTx,
@@ -237,29 +287,23 @@ export async function saveProduct(
 	const values = { ...save.values };
 	// Without JavaScript nothing suggests the address while the name is typed.
 	if (!values.slug.trim()) values.slug = slugFrom(values.name);
-	const { fields, setting, problems } = readProduct(values, current);
+	const check = checkProduct(found, values, { intent, picture, today: current.today });
+	const { fields, setting, imageKey } = check;
 	const stored = found?.product.imageKey ?? null;
-	if (typeof picture === 'object' && 'problem' in picture) problems.picture = picture.problem;
-	const imageKey = picture === 'remove' ? null : picture && 'key' in picture ? picture.key : stored;
 
 	if (found && found.product.version !== save.version) {
 		// Sent twice: what is stored is already what was sent.
-		const sent = JSON.stringify(valuesOf(found.product, found.setting, current.today));
-		const wanted = JSON.stringify(
-			valuesOf({ ...found.product, ...fields }, setting, current.today)
-		);
 		const same =
-			Object.keys(problems).length === 0 &&
+			Object.keys(check.problems).length === 0 &&
 			imageKey === stored &&
-			sent === wanted &&
-			statusAfter(intent, found.product.status as ProductStatus) === found.product.status;
+			unchanged(found, check, current.today) &&
+			check.status === found.product.status;
 		return same ? { status: 'done', id } : { status: 'changed' };
 	}
 
-	if (found?.published && fields.slug !== found.product.slug) problems.slug = 'slug-fixed';
 	// Anything but an id, such as in a form sent directly, is no category: the database would fail.
 	const [category] =
-		problems.categoryId || !z.guid().safeParse(fields.categoryId).success
+		check.problems.categoryId || !z.guid().safeParse(fields.categoryId).success
 			? []
 			: await tx
 					.select()
@@ -267,25 +311,16 @@ export async function saveProduct(
 					.where(eq(categories.id, fields.categoryId))
 					// Waits for a delete of the category, and keeps one from starting.
 					.for('key share');
+	const [taken] = check.problems.slug
+		? []
+		: await tx
+				.select({ id: products.id })
+				.from(products)
+				.where(and(eq(products.slug, fields.slug), ne(products.id, id)));
+	const problems: FieldProblems = { ...check.problems };
 	if (!category) problems.categoryId = 'required';
-	if (!problems.slug) {
-		const [taken] = await tx
-			.select({ id: products.id })
-			.from(products)
-			.where(and(eq(products.slug, fields.slug), ne(products.id, id)));
-		if (taken) problems.slug = 'slug-taken';
-	}
-
-	const status = statusAfter(intent, (found?.product.status ?? 'draft') as ProductStatus);
-	// A published product's picture can be replaced, not removed.
-	if (picture === 'remove' && stored && status === 'active') problems.picture = 'picture-published';
-	// Products published before pictures were asked for stay published without one.
-	const missing =
-		status === 'active'
-			? missingToPublish(fields, { price: !!setting, picture: !!imageKey }).filter(
-					(item) => item !== 'picture' || intent === 'publish'
-				)
-			: [];
+	if (taken) problems.slug = 'slug-taken';
+	const { status, missing } = check;
 	if (Object.keys(problems).length || missing.length)
 		return { status: 'invalid', problems, missing };
 

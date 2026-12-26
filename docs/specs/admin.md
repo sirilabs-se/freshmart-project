@@ -53,9 +53,9 @@ Made for a phone in one hand.
 - "Archive" replaces deletion.
 
 ### Import, `/admin/products/import` (owner)
-- Upload a CSV made from the template that can be downloaded there. UTF-8, comma or semicolon, up to 5,000 rows.
+- Upload a CSV made from the template that can be downloaded there. UTF-8, comma or semicolon, up to 5,000 rows and 5 MB. An empty cell changes nothing, `-` empties a field.
 - First a preview: new, changed and faulty rows, each fault with its row number. Nothing is saved until the owner confirms. Faulty rows are skipped.
-- Products are matched by `slug`. New products become drafts.
+- Products are matched by `slug`, categories by their slug. New products become drafts. An import never publishes, archives or changes a picture. A product changed after the preview is left as it is and named.
 
 ### Categories, `/admin/categories` (owner)
 Name, address, intro, picture and order ("Move up", "Move down"). The address is suggested from the name and fixed once saved; `organic` and `deals` are refused. A category with products of any status cannot be deleted.

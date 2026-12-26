@@ -31,6 +31,7 @@ Versions are the latest on 23 December 2026. Pin exact versions in the lock file
 | Email | `nodemailer` 11 or later, for SMTP; addresses are given as `{ name, address }`, never as one text |
 | Passwords | Argon2id, `@node-rs/argon2` |
 | Images | `sharp`, S3-compatible storage; a local folder in development |
+| CSV | `csv-parse` 7, for the product import |
 | Translations | Paraglide 3 |
 | Tests | Vitest 5, Playwright 1.66 (Chromium) |
 | Architecture checks | `dependency-cruiser` 18 |

@@ -7,6 +7,7 @@ import {
 	date,
 	foreignKey,
 	integer,
+	jsonb,
 	pgTable,
 	text,
 	timestamp,
@@ -14,6 +15,7 @@ import {
 	uuid,
 	type AnyPgColumn
 } from 'drizzle-orm/pg-core';
+import type { ImportPreview, ImportResult } from '../../../domain/product-import.ts';
 import { allergenCodes } from '../../../domain/allergens.ts';
 import { tenantPolicies } from './tenant-policies.ts';
 import { branches, tenants } from './tenancy.ts';
@@ -174,4 +176,18 @@ export const priceHistory = pgTable(
 		check('price_history_period_check', sql`${t.validTo} > ${t.validFrom}`),
 		...tenantPolicies()
 	]
+);
+
+/** The checked rows of a CSV file, kept for a day so that "Import" needs no second upload. */
+export const productImports = pgTable(
+	'product_imports',
+	{
+		id: id(),
+		tenantId: tenantId(),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+		rows: jsonb('rows').$type<ImportPreview>().notNull(),
+		/** Empty until it is imported. */
+		result: jsonb('result').$type<ImportResult>()
+	},
+	(t) => [unique('product_imports_tenant_id_id_unique').on(t.tenantId, t.id), ...tenantPolicies()]
 );

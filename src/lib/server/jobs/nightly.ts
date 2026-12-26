@@ -6,7 +6,11 @@ import type { JobTables } from '#lib/server/db/job-runs.ts';
 import type { WithTenant } from '#lib/server/db/tenant.ts';
 import { errorCode } from '#lib/server/error-log.ts';
 import { cleanUp as cleanUpAccounts } from '#lib/server/modules/accounts/index.ts';
-import { savePopularity, usedPictureKeys } from '#lib/server/modules/catalogue/index.ts';
+import {
+	cleanUp as cleanUpCatalogue,
+	savePopularity,
+	usedPictureKeys
+} from '#lib/server/modules/catalogue/index.ts';
 import { cleanUp as cleanUpOrdering, unitsOrdered } from '#lib/server/modules/ordering/index.ts';
 import { jobStore, mainHostname } from '#lib/server/modules/tenancy/index.ts';
 import { cleanUp as cleanUpMessages } from '#lib/server/notifications/index.ts';
@@ -53,6 +57,7 @@ export function createNightly({
 				loginLink: dev ? `http://${host}:5173/login` : `https://${host}/login`
 			});
 			await cleanUpOrdering(tx, at);
+			await cleanUpCatalogue(tx, at);
 			await cleanUpMessages(tx, at);
 			return store.branchIds;
 		});

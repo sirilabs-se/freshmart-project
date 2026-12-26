@@ -18,6 +18,7 @@ import {
 	orderItems,
 	orders,
 	priceHistory,
+	productImports,
 	promoCodes,
 	products,
 	sessions,
@@ -90,6 +91,11 @@ export async function addStore(platform: pg.Pool, label: string): Promise<TestSt
 			priceOre: 100,
 			validFrom: new Date('2025-01-01T00:00:00Z'),
 			validTo: new Date('2025-02-01T00:00:00Z')
+		});
+		await tx.insert(productImports).values({
+			tenantId: tenant.id,
+			createdAt: new Date(),
+			rows: { created: [], changed: [], unchanged: 0, faulty: 0, faults: [] }
 		});
 		const [account] = await tx
 			.insert(accounts)
