@@ -8,6 +8,7 @@ import {
 	savePage,
 	storeSettings
 } from '#lib/server/modules/tenancy/index.ts';
+import { pageDraft } from '#lib/server/page-drafts.ts';
 import { bodyOf, pageParams } from '#lib/server/page-editor.ts';
 import { requireOwner } from '#lib/server/require-account.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -19,11 +20,16 @@ export const load: PageServerLoad = async (event) => {
 		text: await pageText(tx, slug, locale),
 		settings: await storeSettings(tx)
 	}));
+	const removed = event.url.searchParams.has('removed');
+	// A page with no text of its own opens with a draft, but not right after its text was removed.
+	const draft = text.body || removed ? null : pageDraft(slug, locale, event.locals.store!.name);
+	const shown = draft ?? text.body;
 	return {
 		slug,
 		locale,
 		...text,
-		html: text.body ? renderMarkdown(text.body) : '',
+		draft,
+		html: renderMarkdown(shown),
 		// What the preview needs to look like the shop.
 		look: {
 			brandColor: settings?.brandColor ?? null,
@@ -33,7 +39,7 @@ export const load: PageServerLoad = async (event) => {
 			contactAddress: settings?.contactAddress ?? null
 		},
 		saved: event.url.searchParams.has('saved'),
-		removed: event.url.searchParams.has('removed')
+		removed
 	};
 };
 

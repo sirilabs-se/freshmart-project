@@ -102,3 +102,16 @@ describe('the contact page without a text', () => {
 		expect(await stateOf('contact')).toEqual(['details', 'details']);
 	});
 });
+
+describe('a draft with a part to fill in', () => {
+	it('is not saved, and nothing of it is public', async () => {
+		const { hash } = await read(b);
+		const send = (body: string) =>
+			withTenant(b.tenantId, (tx) =>
+				savePage(tx, owner, { slug: 'returns', locale: 'sv', hash }, body)
+			);
+		expect(await send('Send it to [[return address]].')).toEqual({ status: 'marks' });
+		expect((await read(b)).body).toBe('');
+		expect(await send('Send it to [the shop](https://shop.example).')).toEqual({ status: 'done' });
+	});
+});

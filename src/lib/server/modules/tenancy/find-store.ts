@@ -23,6 +23,8 @@ type Access = {
 
 export type FindStore = ((hostname: string, platformDomain: string) => Promise<Store | null>) & {
 	forget(storeId: string): void;
+	/** Drops every kept "not found", when a store is new. */
+	forgetMissing(): void;
 };
 
 export function createFindStore(
@@ -35,7 +37,8 @@ export function createFindStore(
 		return cache(host, () => lookUp(access, host, platformDomain));
 	};
 	return Object.assign(find, {
-		forget: (storeId: string) => cache.forget((store) => store?.id === storeId)
+		forget: (storeId: string) => cache.forget((store) => store?.id === storeId),
+		forgetMissing: () => cache.forget((store) => store === null)
 	});
 }
 

@@ -1,8 +1,9 @@
 // Staff and owners (ADM-6): invites, roles and removal. An invite changes nothing until it is
 // accepted. The caller has checked that who asks is an owner, and it is checked again here with
 // the rows locked.
-import { and, asc, eq, gt, inArray, isNull, ne, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import type { Role } from '#lib/domain/account.ts';
+import { onlyPlatformAdmin, type PlatformActor } from '#lib/server/actor.ts';
 import type { TenantTx, WithTenant } from '#lib/server/db/tenant.ts';
 import { accounts, accountTokens, sessions } from '#lib/server/db/schema/index.ts';
 import { addMessage } from '#lib/server/notifications/outbox.ts';
@@ -157,6 +158,25 @@ export async function withdrawInvite(
 
 export type InviteOutcome = { status: 'done' | 'has-role' | 'gone' | 'not-owner' } | TooMany;
 
+export type OwnerInviteOutcome = { status: 'done' | 'has-role' | 'has-owner' } | TooMany;
+
+export type OwnerState =
+	| { hasOwner: true }
+	| { hasOwner: false; invite: { email: string; expiresAt: Date; works: boolean } | null };
+
+/**
+ * One at a time for a store's first owner: the platform's invite and the accepting of one. Taken
+ * before any account is locked.
+ */
+const lockFirstOwner = (tx: TenantTx) =>
+	tx.execute(
+		sql`select pg_advisory_xact_lock(hashtextextended('first-owner:' || ${tenant}::text, 0))`
+	);
+
+const hasOwner = async (tx: TenantTx) =>
+	(await tx.select({ id: accounts.id }).from(accounts).where(eq(accounts.role, 'owner')).limit(1))
+		.length > 0;
+
 export function createStaffFlows(withTenant: WithTenant) {
 	/** `visit.locale` is the store's own language. */
 	async function send(
@@ -166,7 +186,6 @@ export function createStaffFlows(withTenant: WithTenant) {
 		email: string,
 		role: StaffRole
 	): Promise<InviteOutcome> {
-		const { now, storeId } = visit;
 		const rows = await tx
 			.select({ id: accounts.id, role: accounts.role })
 			.from(accounts)
@@ -174,6 +193,20 @@ export function createStaffFlows(withTenant: WithTenant) {
 			.orderBy(accounts.id)
 			.for('update');
 		if (rows.find((row) => row.id === actorId)?.role !== 'owner') return { status: 'not-owner' };
+		return issue(tx, visit, email, role);
+	}
+
+	/**
+	 * Makes the account if there is none, and sends it a new link; its older ones stop working.
+	 * For a caller that has checked who asks.
+	 */
+	async function issue(
+		tx: TenantTx,
+		visit: Visit,
+		email: string,
+		role: StaffRole
+	): Promise<{ status: 'done' | 'has-role' }> {
+		const { now, storeId } = visit;
 		// A new account has no password until the invite is accepted.
 		await tx
 			.insert(accounts)
@@ -220,7 +253,7 @@ export function createStaffFlows(withTenant: WithTenant) {
 		return { status: 'done' };
 	}
 
-	async function limited(visit: Visit, work: (tx: TenantTx) => Promise<InviteOutcome>) {
+	async function limited<T>(visit: Visit, work: (tx: TenantTx) => Promise<T>) {
 		try {
 			return await withTenant(visit.storeId, work);
 		} catch (error) {
@@ -232,17 +265,62 @@ export function createStaffFlows(withTenant: WithTenant) {
 
 	/** For an email that is already normalised. */
 	const invite = (visit: Visit, actorId: string, email: string, role: StaffRole) =>
-		limited(visit, (tx) => send(tx, visit, actorId, email, role));
+		limited<InviteOutcome>(visit, (tx) => send(tx, visit, actorId, email, role));
 
 	/** A new link for the same person and role; the old one stops working. */
 	const resendInvite = (visit: Visit, actorId: string, inviteId: string) =>
-		limited(visit, async (tx) => {
+		limited<InviteOutcome>(visit, async (tx) => {
 			const found = await lockInvite(tx, actorId, inviteId, visit.now);
 			if (found === 'not-owner') return { status: found };
 			return found
 				? send(tx, visit, actorId, found.email, found.role as StaffRole)
 				: { status: 'gone' as const };
 		});
+
+	/**
+	 * The platform's invite of a store's first owner, to an email that is already normalised. Only
+	 * while the store has no owner. Every earlier invite stops working, whoever it went to.
+	 */
+	const inviteOwner = (
+		admin: PlatformActor,
+		visit: Visit,
+		email: string
+	): Promise<OwnerInviteOutcome> => {
+		onlyPlatformAdmin(admin);
+		return limited<OwnerInviteOutcome>(visit, async (tx) => {
+			await lockFirstOwner(tx);
+			if (await hasOwner(tx)) return { status: 'has-owner' };
+			await tx
+				.delete(accountTokens)
+				.where(and(eq(accountTokens.purpose, 'invite'), isNull(accountTokens.usedAt)));
+			return issue(tx, visit, email, 'owner');
+		});
+	};
+
+	/** For the platform: whether the store has an owner, and else who was invited last. */
+	async function ownerState(admin: PlatformActor, storeId: string, now: Date): Promise<OwnerState> {
+		onlyPlatformAdmin(admin);
+		return withTenant(storeId, async (tx) => {
+			if (await hasOwner(tx)) return { hasOwner: true };
+			const [invite] = await tx
+				.select({ email: accounts.email, expiresAt: accountTokens.expiresAt })
+				.from(accountTokens)
+				.innerJoin(accounts, eq(accounts.id, accountTokens.accountId))
+				.where(
+					and(
+						eq(accountTokens.purpose, 'invite'),
+						eq(accountTokens.inviteRole, 'owner'),
+						isNull(accountTokens.usedAt)
+					)
+				)
+				.orderBy(desc(accountTokens.expiresAt))
+				.limit(1);
+			return {
+				hasOwner: false,
+				invite: invite ? { ...invite, works: invite.expiresAt > now } : null
+			};
+		});
+	}
 
 	/** What the page behind a link shows, or nothing if the link does not work. Changes nothing. */
 	async function findInvite(storeId: string, token: string, now: Date) {
@@ -280,6 +358,7 @@ export function createStaffFlows(withTenant: WithTenant) {
 		}
 		const passwordHash = await hashPassword(input.password);
 		const accepted = await withTenant(storeId, async (tx) => {
+			if (found.role === 'owner') await lockFirstOwner(tx);
 			// The account before the link, as everywhere else.
 			await tx
 				.select({ id: accounts.id })
@@ -315,5 +394,5 @@ export function createStaffFlows(withTenant: WithTenant) {
 		return accepted ? { status: 'ok', accountId: found.accountId } : { status: 'bad-link' };
 	}
 
-	return { invite, resendInvite, findInvite, acceptInvite };
+	return { invite, resendInvite, inviteOwner, ownerState, findInvite, acceptInvite };
 }

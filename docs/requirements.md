@@ -105,6 +105,7 @@ This is a summary for building, not legal advice. Confirm the points marked † 
 - **Cash register.** Distance and home sales are listed as exempt. [Skatteverket](https://skatteverket.se/foretag/drivaforetag/kassaregister/undantagfrankravpakassaregister.4.6efe6285127ab4f1d2580005105.html) † That this covers payment at the door.
 - **Receipt.** † What it must contain, how it shows a corrected payment, and what a business customer needs, below and above 4,000 kr.
 - **Withdrawal.** Perishable food cannot be returned, but other goods usually have a 14-day right. The returns page must say so. Since 19 June 2026 a web shop must offer a withdrawal function on the site for goods that have a right of withdrawal ([Act 2005:59](https://lagen.nu/2005:59), chapter 2, section 10 a). † Check with a lawyer if and how it applies to our stores.
+- **Draft pages.** † The texts a new owner starts from (terms, privacy, delivery, returns, contact) are our proposals, not legal advice. A lawyer should check them before launch.
 - **GDPR.** † Each store is expected to be the controller and the platform its processor, which needs an agreement with every store.
 - **Keeping data.** Bookkeeping records are kept for seven years; other personal data only as long as it is needed. The periods are in the [data model](data-model.md#keeping-and-deleting-data). † The periods, and which order details count as bookkeeping records.
 

@@ -5,6 +5,7 @@ import { createFindStore } from './find-store.ts';
 export { contentPage, contentPageList } from './content-pages.ts';
 export { defaultBranch, deliversTo, type Branch } from './branches.ts';
 export { jobStore } from './job-store.ts';
+export { createStoreRows, type StoreRows } from './new-store.ts';
 export { listStores, messageStore } from './message-store.ts';
 export { nextOrderNumber } from './order-number.ts';
 export {
@@ -26,3 +27,6 @@ export const findStore = createFindStore({ readPlatform, withTenant });
 
 /** After the name or the language is saved. */
 export const forgetStore = (storeId: string) => findStore.forget(storeId);
+
+/** After a store is made, so that its address works at once. */
+export const forgetMissingStores = () => findStore.forgetMissing();

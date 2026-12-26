@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { isBlank } from '#lib/domain/account.ts';
 	import {
+		marksIn,
 		maxPageLength,
 		pageLength,
 		type ContentLocale,
@@ -18,6 +19,8 @@
 		locale: ContentLocale;
 		defaultLocale: ContentLocale;
 		body: string;
+		/** What the field starts with when there is no text. */
+		draft: string | null;
 		hash: string;
 		state: 'written' | 'fallback' | 'details' | 'missing';
 		/** The store has contact details, which the contact page shows also without a text. */
@@ -26,7 +29,7 @@
 		failed: {
 			body: string;
 			hash: string;
-			problem: 'done' | 'changed' | 'empty' | 'too-long' | null;
+			problem: 'done' | 'changed' | 'empty' | 'marks' | 'too-long' | null;
 			html: string;
 		} | null;
 		saved: boolean;
@@ -40,6 +43,7 @@
 		locale,
 		defaultLocale,
 		body: stored,
+		draft,
 		hash,
 		state: pageState,
 		contactDetails,
@@ -50,8 +54,9 @@
 		preview
 	}: Props = $props();
 
-	let body = $state(untrack(() => failed?.body ?? stored));
-	const dirty = $derived(body !== stored);
+	const opened = $derived(draft ?? stored);
+	let body = $state(untrack(() => failed?.body ?? opened));
+	const dirty = $derived(body !== opened);
 	const length = $derived(pageLength(body));
 
 	// The preview follows the typing after a pause.
@@ -100,6 +105,7 @@
 	});
 	// Said until something is typed.
 	const empty = $derived(failed?.problem === 'empty' && isBlank(body));
+	const marks = $derived(failed?.problem === 'marks' ? marksIn(body) : []);
 </script>
 
 <a href={resolve('/admin/settings/pages')} class="link inline-flex min-h-11 items-center">
@@ -140,6 +146,7 @@
 	{#snippet children(busy)}
 		<input type="hidden" name="hash" value={failed?.hash ?? hash} />
 		<div class="card grid gap-3 p-4">
+			{#if draft}<p id="body-draft" class="font-semibold">{m.admin_page_draft()}</p>{/if}
 			<div>
 				<label for="body" class="label">{m.admin_page_text()}</label>
 				<textarea
@@ -148,8 +155,10 @@
 					rows="16"
 					class="field py-2"
 					lang={locale}
-					aria-invalid={empty || length > maxPageLength ? 'true' : undefined}
-					aria-describedby="body-help{empty ? ' body-error' : ''}"
+					aria-invalid={empty || marks.length || length > maxPageLength ? 'true' : undefined}
+					aria-describedby="body-help{draft ? ' body-draft' : ''}{empty || marks.length
+						? ' body-error'
+						: ''}"
 					oninput={followTyping}
 					bind:value={body}></textarea>
 				<p id="body-help" class="mt-1.5 text-sm wrap-anywhere text-muted">
@@ -157,6 +166,10 @@
 				</p>
 				{#if empty}
 					<p id="body-error" class="error">{m.admin_page_empty()}</p>
+				{:else if marks.length}
+					<p id="body-error" role="alert" class="error wrap-anywhere">
+						{m.admin_page_marks({ marks: marks.join(', ') })}
+					</p>
 				{/if}
 				{#if length > maxPageLength - 5000}
 					<p role="status" class={length > maxPageLength ? 'error' : 'text-sm'}>

@@ -31,6 +31,7 @@ export {
 	type SaveOutcome
 } from './admin.ts';
 export { savePrice } from './price.ts';
+export { addStartingCategories } from './starting-categories.ts';
 export {
 	adminCategories,
 	adminCategory,

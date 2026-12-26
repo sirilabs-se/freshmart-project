@@ -201,3 +201,103 @@ describe('an invite', () => {
 		);
 	});
 });
+
+describe('the platform’s invite of a first owner', () => {
+	const admin = { adminId: randomUUID() };
+	const fresh = () => addStore(platform, 'new');
+	const accountsOf = async (store: TestStore) =>
+		(
+			await platform.query<Record<string, unknown>>('select * from accounts where tenant_id = $1', [
+				store.tenantId
+			])
+		).rows;
+	const invite = (store: TestStore, email: string) => staff.inviteOwner(admin, visit(store), email);
+	const link = async (store: TestStore, email: string) => {
+		const { rows } = await platform.query<{ link: string; locale: string }>(
+			`select payload->>'link' as link, locale from notifications
+			where tenant_id = $1 and recipient = $2 order by id desc limit 1`,
+			[store.tenantId, email]
+		);
+		return new URL(rows[0].link).searchParams.get('token')!;
+	};
+	const owners = async (store: TestStore) =>
+		(
+			await platform.query<{ email: string }>(
+				`select email from accounts where tenant_id = $1 and role = 'owner'`,
+				[store.tenantId]
+			)
+		).rows.map((row) => row.email);
+
+	it('works for 7 days and makes an owner, after which no invite is sent', async () => {
+		const store = await fresh();
+		expect(await staff.ownerState(admin, store.tenantId, now)).toEqual({
+			hasOwner: false,
+			invite: null
+		});
+		expect(await invite(store, 'boss@example.com')).toEqual({ status: 'done' });
+		const until = new Date(now.getTime() + 7 * 24 * 60 * 60_000);
+		expect(await staff.ownerState(admin, store.tenantId, now)).toEqual({
+			hasOwner: false,
+			invite: { email: 'boss@example.com', expiresAt: until, works: true }
+		});
+		expect(await staff.ownerState(admin, store.tenantId, until)).toMatchObject({
+			invite: { works: false }
+		});
+		expect(await accept(await link(store, 'boss@example.com'), store)).toMatchObject({
+			status: 'ok'
+		});
+		expect(await staff.ownerState(admin, store.tenantId, now)).toEqual({ hasOwner: true });
+		expect(await invite(store, 'other@example.com')).toEqual({ status: 'has-owner' });
+		expect(await owners(store)).toEqual(['boss@example.com']);
+	});
+
+	it('stops the earlier links, also those to another address', async () => {
+		const store = await fresh();
+		await invite(store, 'first@example.com');
+		const old = await link(store, 'first@example.com');
+		await invite(store, 'second@example.com');
+		expect(await accept(old, store)).toEqual({ status: 'bad-link' });
+		expect(await accept(await link(store, 'second@example.com'), store)).toMatchObject({
+			status: 'ok'
+		});
+	});
+
+	it('never gives a store an owner and a working link to someone else', async () => {
+		for (let i = 0; i < 5; i++) {
+			const store = await fresh();
+			await invite(store, 'first@example.com');
+			const token = await link(store, 'first@example.com');
+			const [accepted, sent] = await Promise.all([
+				accept(token, store),
+				invite(store, 'second@example.com')
+			]);
+			// Either the first was accepted and nothing more was sent, or its link stopped first.
+			expect([accepted.status, sent.status]).toEqual(
+				accepted.status === 'ok' ? ['ok', 'has-owner'] : ['bad-link', 'done']
+			);
+			expect(await owners(store)).toEqual(accepted.status === 'ok' ? ['first@example.com'] : []);
+		}
+	});
+
+	it('makes a separate account for an email that another store has', async () => {
+		const [store, other] = [await fresh(), await fresh()];
+		const before = await accountsOf(other);
+		await invite(store, 'someone@example.com');
+		await accept(await link(store, 'someone@example.com'), store);
+		expect(await owners(store)).toEqual(['someone@example.com']);
+		expect(await accountsOf(other)).toEqual(before);
+		expect(await staff.ownerState(admin, other.tenantId, now)).toEqual({
+			hasOwner: false,
+			invite: null
+		});
+	});
+
+	it('refuses without an admin', async () => {
+		const store = await fresh();
+		const nobody = undefined as unknown as typeof admin;
+		expect(() => staff.inviteOwner(nobody, visit(store), 'x@example.com')).toThrow(
+			'platform admin'
+		);
+		await expect(staff.ownerState(nobody, store.tenantId, now)).rejects.toThrow('platform admin');
+	});
+});

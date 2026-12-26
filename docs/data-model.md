@@ -122,6 +122,7 @@ The same applies to `orders.collected_by` and `order_events.actor_account_id`; t
 One email has one account per store. `role` decides what it may do, and staff can also shop with it.
 
 - **Invite.** The invite holds the new role; nothing changes until it is accepted. An unknown email gets a new account without a password. If the email already belongs to a customer, that account is used, and its orders, lists and addresses stay.
+- **First owner.** Platform admin invites the first owner of a store; the account and the invite are as for staff. After that, owners invite others.
 - **Accept.** The person always chooses a new password. That sets the role and `email_verified_at`, and ends all other sessions. So nobody can prepare an account with someone else's email and later become staff with it.
 - **Remove.** The role goes back to `customer` and all sessions end. The person loses `/admin` at once, can still shop with the same email, and can be invited again. The history of what they did stays.
 - **Delete.** Staff and owners cannot delete their own account; an owner removes them first. The last owner cannot be removed.

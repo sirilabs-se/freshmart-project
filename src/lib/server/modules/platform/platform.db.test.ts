@@ -12,7 +12,7 @@ import { addOrder } from '../../../../../tests/db/order-data.ts';
 import { addStore, type TestStore } from '../../../../../tests/db/stores.ts';
 import { adminExists, saveAdmin } from './admins.ts';
 import { createSessions } from './sessions.ts';
-import { createStoreList } from './stores.ts';
+import { createStoreList, createStoreLookup } from './stores.ts';
 
 const password = 'Abcdef1!';
 
@@ -243,15 +243,39 @@ describe('the list of stores', () => {
 		);
 		expect(await list(mark.toUpperCase())).toEqual([
 			{
+				id: second.tenantId,
 				name: `Alm ${mark}`,
 				address: `${second.slug}.example.se`,
 				status: 'suspended',
 				orders: 0
 			},
-			{ name: `Öst ${mark}`, address: `${first.slug}.shops.example`, status: 'active', orders: 0 }
+			{
+				id: first.tenantId,
+				name: `Öst ${mark}`,
+				address: `${first.slug}.shops.example`,
+				status: 'active',
+				orders: 0
+			}
 		]);
 		expect((await list(`${second.slug}.example`)).map((row) => row.name)).toEqual([`Alm ${mark}`]);
 		expect(await list(`no-store-${mark}`)).toEqual([]);
+	});
+
+	it('gives one store by its id, and nothing for another id', async () => {
+		const store = createStoreLookup(withPlatform);
+		const who = { adminId: randomUUID() };
+		const addressOf = (primary: string | null, slug: string) => primary ?? slug;
+		expect(await store(who, a.tenantId, addressOf)).toEqual({
+			id: a.tenantId,
+			name: `Store ${a.slug}`,
+			address: a.slug,
+			status: 'active',
+			locale: 'sv'
+		});
+		expect(await store(who, randomUUID(), addressOf)).toBeNull();
+		await expect(store(undefined as never, a.tenantId, addressOf)).rejects.toThrow(
+			'platform admin'
+		);
 	});
 
 	it('refuses a caller that is not an admin', async () => {

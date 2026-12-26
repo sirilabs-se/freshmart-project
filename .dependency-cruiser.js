@@ -71,8 +71,23 @@ export default {
 			comment:
 				'withPlatform() sees every store: only the module platform uses it (tests excepted).',
 			severity: 'error',
-			from: { path: '^src/', pathNot: ['^src/lib/server/modules/platform/', '\\.test\\.ts$'] },
+			from: {
+				path: '^src/',
+				pathNot: [
+					// tenancy and catalogue take its type alone: the next rule.
+					`${module}(platform|tenancy|catalogue)/`,
+					'\\.test\\.ts$'
+				]
+			},
 			to: { path: '^src/lib/server/db/with-platform\\.ts$' }
+		},
+		{
+			name: 'platform-transaction-only-as-a-type',
+			comment:
+				"tenancy and catalogue write a new store's rows in the platform's transaction: they import its type, never withPlatform().",
+			severity: 'error',
+			from: { path: `${module}(tenancy|catalogue)/`, pathNot: '\\.test\\.ts$' },
+			to: { path: '^src/lib/server/db/with-platform\\.ts$', dependencyTypesNot: ['type-only'] }
 		},
 		{
 			name: 'no-unresolvable-imports',

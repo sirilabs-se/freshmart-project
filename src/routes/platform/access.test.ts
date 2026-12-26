@@ -8,6 +8,7 @@ import { toPlatformSignIn } from '#lib/server/platform-access.ts';
 vi.mock('$app/env/private', () => ({ PLATFORM_DOMAIN: 'localhost' }));
 vi.mock('#lib/server/modules/platform/index.ts', () => ({}));
 vi.mock('#lib/server/modules/tenancy/index.ts', () => ({}));
+vi.mock('#lib/server/modules/accounts/index.ts', () => ({}));
 
 type Handler = (event: RequestEvent) => unknown;
 type Module = Record<string, Handler | Record<string, Handler> | string>;

@@ -78,7 +78,9 @@ On a delivered order, "Correct payment" changes the method and with it the amoun
 
 - **Sign-in** (`/platform/login`): email and password. There is no page for registering, for more admins or for changing the password.
 - **Stores** (`/platform`): name, address (a link), status, and orders placed in the last 30 days, cancelled ones not counted. Sorted by name, with a search on name and address.
-- **New store:** name, slug, owner's email. Creates the store, its settings, one default branch, the starting categories and draft content pages, then emails the owner an invite that works for 7 days. The invite can be sent again.
+- **New store** (`/platform/stores/new`): name, address name (slug, suggested from the name, with the full address shown), language (Swedish chosen) and the owner's email. The slug follows the database's rule, cannot be changed later, and may not begin with `xn--` or be a name the platform may need (`mail`, `smtp`, `api`, `status` and the like, listed in `domain/store-form.ts`). Creates the store, its settings, one default branch and eight starting categories without pictures, then emails the owner an invite that works for 7 days. The shop is open but takes no orders until the owner adds delivery areas.
+- **Store page** (`/platform/stores/[id]`): name, address, status and the owner: "No owner yet" with the invited email and how long the invite works, or "Has an owner" without a name or email. While there is no owner, "Send again" and a field for another address.
+- **Draft pages:** nothing is stored for them, because every stored page is public. A page without a text opens in the owner's editor with a draft in its language † (not right after the owner removed its text). What the owner must fill in is marked like `[[return address]]`, and a text with a mark left is not saved.
 - **Store:** suspend and reopen (type the store's name to confirm); domains.
 - **Domains:** add a hostname, see the DNS record to create, press "Check", choose the main one. A hostname gets a certificate only after the check succeeds.
 - The platform admin cannot open a store's customers or orders from here.

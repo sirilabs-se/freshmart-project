@@ -11,3 +11,10 @@ export function onlyStaff({ role }: Actor) {
 export function onlyOwner({ role }: Actor) {
 	if (role !== 'owner') throw new Error('Only an owner may do this');
 }
+
+/** A signed-in platform admin, who makes stores and invites their first owner. */
+export type PlatformActor = { adminId: string };
+
+export function onlyPlatformAdmin(admin: PlatformActor | undefined) {
+	if (!admin?.adminId) throw new Error('Only a platform admin may do this');
+}

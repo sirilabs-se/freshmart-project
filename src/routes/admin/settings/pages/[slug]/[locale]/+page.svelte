@@ -19,6 +19,7 @@
 		locale={data.locale}
 		defaultLocale={data.defaultLocale}
 		body={data.body}
+		draft={data.draft}
 		hash={data.hash}
 		state={data.state}
 		contactDetails={!!(

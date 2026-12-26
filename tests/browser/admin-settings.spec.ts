@@ -289,6 +289,8 @@ test('a page keeps what is typed, while it is saved and when it cannot be remove
 	]);
 	await open(page, '/admin/settings/pages/contact/en');
 	const text = field(page, 'Text (Markdown)');
+	// A page with no text opens with a draft.
+	await text.fill('');
 	await button(page, 'Save').click();
 	await expect(page.getByText('Write a text, or remove the page.')).toBeVisible();
 	await text.fill('First');
