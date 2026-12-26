@@ -6,7 +6,8 @@
 		{ href: resolve('/admin/settings/brand'), label: m.admin_settings_brand },
 		{ href: resolve('/admin/settings/delivery'), label: m.admin_settings_delivery },
 		{ href: resolve('/admin/settings/store'), label: m.admin_settings_store },
-		{ href: resolve('/admin/settings/staff'), label: m.admin_settings_staff }
+		{ href: resolve('/admin/settings/staff'), label: m.admin_settings_staff },
+		{ href: resolve('/admin/settings/pages'), label: m.admin_settings_pages }
 	];
 </script>
 

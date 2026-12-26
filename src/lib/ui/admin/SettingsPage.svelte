@@ -23,7 +23,7 @@
 </a>
 <h1 class="text-2xl font-bold tracking-tight">{title}</h1>
 
-<p role="status" class="mt-2 font-semibold text-brand-800">
+<p role="status" tabindex="-1" data-saved class="mt-2 font-semibold text-brand-800">
 	{#if saved}{m.admin_product_saved()}{/if}
 </p>
 

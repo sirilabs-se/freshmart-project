@@ -16,6 +16,7 @@ export {
 	storeDetails,
 	usedBrandKeys
 } from './store-admin.ts';
+export { pageOverview, pageText, removePage, savePage, type PageState } from './page-admin.ts';
 export { storeSettings, type StoreSettings } from './settings.ts';
 export type { Store } from './find-store.ts';
 export { hostPlace, isPlatformName, mainHostname, normalizeHostname } from './hostname.ts';
