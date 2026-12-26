@@ -45,7 +45,7 @@ type Price = {
 	setting: PriceSetting | null;
 	/** History covers only the time a product is published. */
 	published: boolean;
-	/** Read after the lock is taken, so that a save that waited writes no earlier moment. */
+	/** Read here, after the caller's lock, so that a save that waited writes no earlier moment. */
 	clock: () => Date;
 };
 
@@ -55,7 +55,8 @@ export async function savePrice(tx: TenantTx, price: Price): Promise<void> {
 		eq(branchProducts.branchId, branchId),
 		eq(branchProducts.productId, productId)
 	);
-	const [found] = await tx.select().from(branchProducts).where(inBranch).for('update');
+	// No lock: the caller lets one save of the store run at a time.
+	const [found] = await tx.select().from(branchProducts).where(inBranch);
 	const setting = price.setting ?? (found && settingOf(found));
 	if (!setting) return;
 	const now = instant(price.clock());
@@ -67,8 +68,13 @@ export async function savePrice(tx: TenantTx, price: Price): Promise<void> {
 		offerTo: setting.offer?.to.toString() ?? null
 	};
 	let row = found;
-	if (row) await tx.update(branchProducts).set(columns).where(eq(branchProducts.id, row.id));
-	else {
+	// A row that is written is locked, and the "In stock" switch waits for the whole import.
+	const same =
+		!!row &&
+		(Object.keys(columns) as (keyof typeof columns)[]).every((key) => row[key] === columns[key]);
+	if (row && !same)
+		await tx.update(branchProducts).set(columns).where(eq(branchProducts.id, row.id));
+	else if (!row) {
 		[row] = await tx
 			.insert(branchProducts)
 			.values({ tenantId: tenant, branchId, productId, ...columns })

@@ -885,9 +885,9 @@
 	"admin_import_done": "Imported",
 	"admin_import_counts": "New: {created}. Changed: {updated}. Unchanged: {unchanged}. Faulty: {faulty}.",
 	"admin_import_result": "Added: {created}. Changed: {updated}. Unchanged: {unchanged}. Faulty and left out: {faulty}.",
-	"admin_import_skipped": "Left as they are, because they changed after the preview: {slugs}",
+	"admin_import_skipped": "Left as they are, because something changed after the preview, such as the product, its category or a slug now taken: {slugs}",
 	"admin_import_faults": "Faulty rows",
-	"admin_import_prices": "Changed prices",
+	"admin_import_prices": "Prices and offers",
 	"admin_import_row": "Row {line}",
 	"admin_import_run": "Import the good rows",
 	"admin_import_gone": "That preview is no longer kept. Send the file again.",
@@ -908,5 +908,9 @@
 	"admin_promo_no_dates": "No end date",
 	"admin_category_not_found": "The category was not found",
 	"admin_promo_not_found": "The promo code was not found",
-	"admin_product_not_found": "The product was not found"
+	"admin_product_not_found": "The product was not found",
+	"admin_import_error_cells": "The row has more cells than the header. Put quotation marks around a value with a comma, such as \"39,90\".",
+	"admin_import_faults_more": "And {count} more faults.",
+	"admin_import_new": "new",
+	"admin_import_running": "Importing. This may take a while."
 }

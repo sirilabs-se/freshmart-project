@@ -155,7 +155,8 @@ export function valuesOf(row: ProductRow, setting: PriceSetting | null, today: T
 /** The product, its price row in the branch and whether it has ever been published. */
 async function find(tx: TenantTx, branchId: string, id: string, lock: boolean) {
 	const query = tx.select().from(products).where(eq(products.id, id));
-	const [product] = lock ? await query.for('update') : await query;
+	// Not "for update": a cart that takes the product would wait, as long as a whole import runs.
+	const [product] = lock ? await query.for('no key update') : await query;
 	if (!product) return null;
 	const [price] = await tx
 		.select()

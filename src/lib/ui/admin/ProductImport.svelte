@@ -6,6 +6,8 @@
 	import {
 		importColumns,
 		importLimits,
+		type ImportedOffer,
+		type PriceChange,
 		type ImportResult,
 		type RowFault
 	} from '#lib/domain/product-import.ts';
@@ -25,7 +27,8 @@
 			unchanged: number;
 			faulty: number;
 			faults: RowFault[];
-			prices: { line: number; slug: string; before: string; after: string }[];
+			moreFaults: number;
+			prices: ({ line: number; slug: string; isNew: boolean } & PriceChange)[];
 		} | null;
 		gone: boolean;
 		refused: Refused | null;
@@ -73,12 +76,15 @@
 		picture: m.admin_product_missing_picture,
 		duplicate: m.admin_import_error_duplicate,
 		boolean: m.admin_import_error_yes_no,
-		category: m.admin_import_error_category
+		category: m.admin_import_error_category,
+		cells: m.admin_import_error_cells
 	};
 	const amount = (text: string) => {
 		const ore = parseAmount(text);
 		return ore === null ? '–' : formatAmount(ore, getLocale());
 	};
+	const offerText = (offer: ImportedOffer | null) =>
+		offer ? `${amount(offer.price)} (${m.admin_promo_dates(offer)})` : '–';
 
 	let tooBig = $state(false);
 	function choose(input: HTMLInputElement) {
@@ -138,7 +144,7 @@
 					type="file"
 					name="file"
 					accept=".csv,text/csv"
-					class="min-h-11 w-full min-w-0"
+					class="min-h-11 w-full min-w-0 file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-control file:border file:border-solid file:border-control file:bg-white file:px-4 file:font-semibold file:text-brand-800"
 					aria-describedby={refused || tooBig ? 'file-error' : undefined}
 					onchange={(event) => choose(event.currentTarget)}
 				/>
@@ -191,18 +197,35 @@
 			<ul class="card grid gap-1 p-4">
 				{#each kept.faults as fault (`${fault.line} ${fault.column} ${fault.reason}`)}
 					<li class="wrap-anywhere">
-						{m.admin_import_row({ line: fault.line })}, {fault.column}: {reasonText[fault.reason]()}
+						{m.admin_import_row({ line: fault.line })}{fault.column ? `, ${fault.column}` : ''}:
+						{reasonText[fault.reason]()}
 					</li>
 				{/each}
 			</ul>
+			{#if kept.moreFaults}
+				<p>{m.admin_import_faults_more({ count: kept.moreFaults })}</p>
+			{/if}
 		{/if}
 		{#if kept.prices.length}
 			<h3 class="font-bold">{m.admin_import_prices()}</h3>
 			<ul class="card grid gap-1 p-4">
-				{#each kept.prices as price (price.line)}
+				{#each kept.prices as row (row.line)}
 					<li class="wrap-anywhere">
-						{m.admin_import_row({ line: price.line })}, {price.slug}: {amount(price.before)} →
-						{amount(price.after)}
+						{m.admin_import_row({ line: row.line })}, {row.slug}{row.isNew
+							? ` (${m.admin_import_new()})`
+							: ''}:
+						{#if row.price}
+							<span class="block">
+								{m.admin_product_price_kr()}:
+								{row.isNew ? '' : `${amount(row.price.before)} → `}{amount(row.price.after)}
+							</span>
+						{/if}
+						{#if row.offer}
+							<span class="block">
+								{m.admin_product_offer_price()}:
+								{row.isNew ? '' : `${offerText(row.offer.before)} → `}{offerText(row.offer.after)}
+							</span>
+						{/if}
 					</li>
 				{/each}
 			</ul>
@@ -212,6 +235,7 @@
 				<input type="hidden" name="id" value={kept.id} />
 				<Button type="submit" disabled={importing}>{m.admin_import_run()}</Button>
 			</form>
+			<p role="status">{importing ? m.admin_import_running() : ''}</p>
 			{#if failed}<p role="alert" class="error">{m.admin_product_offline()}</p>{/if}
 		{/if}
 	</section>

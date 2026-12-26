@@ -1,5 +1,5 @@
 // CSV import (ADM-4): a preview that saves nothing about products, then "Import". The rules of a
-// product and the way it is saved are those of the form. The caller has checked the role.
+// product and the way it is saved are those of the form. The role is checked again here.
 import { randomUUID } from 'node:crypto';
 import { and, eq, inArray, lt, sql } from 'drizzle-orm';
 import { shopDate } from '#lib/domain/prices.ts';
@@ -12,6 +12,7 @@ import {
 	type RowFault
 } from '#lib/domain/product-import.ts';
 import { productImportKeptMs } from '#lib/domain/retention.ts';
+import { onlyOwner, type Actor } from '#lib/server/actor.ts';
 import type { TenantTx } from '#lib/server/db/index.ts';
 import {
 	branchProducts,
@@ -78,7 +79,13 @@ async function check(tx: TenantTx, branchId: string, file: Uint8Array, clock: Cl
 		faulty: 0,
 		faults: []
 	};
-	for (const { line, cells } of read.rows) {
+	for (const { line, cells, extraCells } of read.rows) {
+		// Its cells are not under their own columns, so nothing else about it is worth saying.
+		if (extraCells) {
+			preview.faulty++;
+			preview.faults.push({ line, column: null, reason: 'cells' });
+			continue;
+		}
 		const slug = slugOf(cells);
 		const before = found.get(slug) ?? null;
 		const base = before
@@ -97,12 +104,20 @@ async function check(tx: TenantTx, branchId: string, file: Uint8Array, clock: Cl
 				// The file names a category that the store does not have.
 				reason: field === 'categoryId' && cells.category?.trim() ? 'category' : reason
 			});
-		for (const item of result.missing)
+		// A wrong offer leaves no price to go by: the price is not missing then.
+		const faulted = new Set<string | null>(faults.map((fault) => fault.column));
+		const parts: Partial<Record<string, string[]>> = {
+			price: ['price', 'offer_price', 'offer_from', 'offer_to'],
+			quantity: ['quantity', 'unit']
+		};
+		for (const item of result.missing) {
+			if ((parts[item] ?? [item]).some((column) => faulted.has(column))) continue;
 			faults.push({
 				line,
 				column: item === 'picture' ? 'slug' : item === 'quantity' ? 'quantity' : item,
 				reason: item
 			});
+		}
 		if (slug && times.get(slug)! > 1) faults.push({ line, column: 'slug', reason: 'duplicate' });
 		if (faults.length) {
 			preview.faulty++;
@@ -121,15 +136,24 @@ async function check(tx: TenantTx, branchId: string, file: Uint8Array, clock: Cl
 			version: before?.product.version ?? null,
 			values
 		};
-		if (!before) preview.created.push(row);
-		else {
-			const old = before.setting ? amountText(before.setting.priceOre) : '';
-			const next = result.setting ? amountText(result.setting.priceOre) : '';
-			preview.changed.push({
-				...row,
-				price: old === next ? null : { before: old, after: next }
-			});
-		}
+		const priceBefore = before?.setting ? amountText(before.setting.priceOre) : '';
+		const priceAfter = result.setting ? amountText(result.setting.priceOre) : '';
+		const offerBefore =
+			before && base.offerPrice
+				? { price: base.offerPrice, from: base.offerFrom, to: base.offerTo }
+				: null;
+		const set = result.setting?.offer;
+		const offerAfter = set
+			? { price: amountText(set.priceOre), from: set.from.toString(), to: set.to.toString() }
+			: null;
+		(before ? preview.changed : preview.created).push({
+			...row,
+			price: priceBefore === priceAfter ? null : { before: priceBefore, after: priceAfter },
+			offer:
+				JSON.stringify(offerBefore) === JSON.stringify(offerAfter)
+					? null
+					: { before: offerBefore, after: offerAfter }
+		});
 	}
 	return preview;
 }
@@ -137,10 +161,12 @@ async function check(tx: TenantTx, branchId: string, file: Uint8Array, clock: Cl
 /** Checks a file and keeps the good rows for "Import". No product is touched. */
 export async function previewImport(
 	tx: TenantTx,
+	actor: Actor,
 	branchId: string,
 	file: Uint8Array,
 	clock: Clock
 ): Promise<{ status: 'ok'; id: string } | ({ status: 'refused' } & FileProblem)> {
+	onlyOwner(actor);
 	const preview = await check(tx, branchId, file, clock);
 	if ('problem' in preview) return { status: 'refused', ...preview };
 	const [row] = await tx
@@ -151,7 +177,8 @@ export async function previewImport(
 }
 
 /** A preview that is kept, with the result once it is imported. */
-export async function readImport(tx: TenantTx, id: string) {
+export async function readImport(tx: TenantTx, actor: Actor, id: string) {
+	onlyOwner(actor);
 	const [row] = await tx.select().from(productImports).where(eq(productImports.id, id));
 	return row ? { id, preview: row.rows, result: row.result } : null;
 }
@@ -162,10 +189,12 @@ export async function readImport(tx: TenantTx, id: string) {
  */
 export async function runImport(
 	tx: TenantTx,
+	actor: Actor,
 	branchId: string,
 	id: string,
 	clock: Clock
 ): Promise<ImportResult | null> {
+	onlyOwner(actor);
 	const [kept] = await tx
 		.select()
 		.from(productImports)
@@ -195,7 +224,7 @@ export async function runImport(
 		const stale = row.version !== null && versions.get(row.id) !== row.version;
 		const outcome = stale
 			? null
-			: await saveProduct(tx, {
+			: await saveProduct(tx, actor, {
 					id: row.id,
 					version: row.version,
 					values: row.values,

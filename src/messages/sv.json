@@ -885,9 +885,9 @@
 	"admin_import_done": "Importerat",
 	"admin_import_counts": "Nya: {created}. Ändrade: {updated}. Oförändrade: {unchanged}. Felaktiga: {faulty}.",
 	"admin_import_result": "Tillagda: {created}. Ändrade: {updated}. Oförändrade: {unchanged}. Felaktiga och överhoppade: {faulty}.",
-	"admin_import_skipped": "Lämnade som de är, eftersom de ändrats efter förhandsgranskningen: {slugs}",
+	"admin_import_skipped": "Lämnade som de är, eftersom något ändrades efter förhandsvisningen, till exempel varan, dess kategori eller en slug som nu är upptagen: {slugs}",
 	"admin_import_faults": "Felaktiga rader",
-	"admin_import_prices": "Ändrade priser",
+	"admin_import_prices": "Priser och erbjudanden",
 	"admin_import_row": "Rad {line}",
 	"admin_import_run": "Importera de felfria raderna",
 	"admin_import_gone": "Förhandsgranskningen finns inte kvar. Skicka filen igen.",
@@ -908,5 +908,9 @@
 	"admin_promo_no_dates": "Inget slutdatum",
 	"admin_category_not_found": "Kategorin hittades inte",
 	"admin_promo_not_found": "Rabattkoden hittades inte",
-	"admin_product_not_found": "Varan hittades inte"
+	"admin_product_not_found": "Varan hittades inte",
+	"admin_import_error_cells": "Raden har fler celler än rubrikraden. Sätt citattecken runt ett värde med kommatecken, till exempel \"39,90\".",
+	"admin_import_faults_more": "Och {count} fel till.",
+	"admin_import_new": "ny",
+	"admin_import_running": "Importerar. Det kan ta en stund."
 }

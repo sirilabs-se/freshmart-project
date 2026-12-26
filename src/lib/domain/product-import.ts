@@ -103,8 +103,9 @@ export function withRow(
 
 export type RowFault = {
 	line: number;
-	column: ImportColumn;
-	reason: FieldProblem | Missing | 'duplicate' | 'boolean' | 'category';
+	/** Null: the row as a whole. */
+	column: ImportColumn | null;
+	reason: FieldProblem | Missing | 'duplicate' | 'boolean' | 'category' | 'cells';
 };
 
 export type ImportedRow = {
@@ -116,9 +117,17 @@ export type ImportedRow = {
 	values: ProductValues;
 };
 
+export type ImportedOffer = { price: string; from: string; to: string };
+
+/** What a row does to the price and the offer. Null: it leaves that one as it is. */
+export type PriceChange = {
+	price: { before: string; after: string } | null;
+	offer: { before: ImportedOffer | null; after: ImportedOffer | null } | null;
+};
+
 export type ImportPreview = {
-	created: ImportedRow[];
-	changed: (ImportedRow & { price: { before: string; after: string } | null })[];
+	created: (ImportedRow & PriceChange)[];
+	changed: (ImportedRow & PriceChange)[];
 	unchanged: number;
 	/** How many rows have faults. */
 	faulty: number;

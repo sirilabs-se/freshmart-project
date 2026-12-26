@@ -21,7 +21,7 @@ function delimiterOf(text: string) {
 
 export function readCsv(
 	bytes: Uint8Array
-): { rows: { line: number; cells: ImportRow }[] } | FileProblem {
+): { rows: { line: number; cells: ImportRow; extraCells: boolean }[] } | FileProblem {
 	if (bytes.length > importLimits.bytes) return { problem: 'too-big' };
 	let text: string;
 	try {
@@ -55,6 +55,8 @@ export function readCsv(
 		.filter(({ record }) => record.some((cell) => cell.trim()))
 		.map(({ line, record }) => ({
 			line,
+			// Such as a comma in a price, which moves the cells after it.
+			extraCells: record.length > header.length,
 			cells: Object.fromEntries(
 				header.flatMap((name, i) => (name ? [[name as ImportColumn, record[i] ?? '']] : []))
 			)
