@@ -13,10 +13,10 @@ import type { Actions, PageServerLoad } from './$types';
 
 /** The owner's store and the code of the address. */
 function ownedCode(event: RequestEvent) {
-	const { storeId } = requireOwner(event);
+	const owner = requireOwner(event);
 	const id = event.params.id!;
 	if (!isId(id)) error(404);
-	return { storeId, id };
+	return { owner, storeId: owner.storeId, id };
 }
 
 export const load: PageServerLoad = async (event) => {
@@ -27,21 +27,22 @@ export const load: PageServerLoad = async (event) => {
 };
 
 const turn = (isActive: boolean) => async (event: RequestEvent) => {
-	const { storeId, id } = ownedCode(event);
-	if (!(await withTenant(storeId, (tx) => setPromoActive(tx, id, isActive)))) error(404);
+	const { owner, storeId, id } = ownedCode(event);
+	const found = await withTenant(storeId, (tx) => setPromoActive(tx, owner, id, isActive));
+	if (!found) error(404);
 	redirect(303, `/admin/promo-codes/${id}?saved`);
 };
 
 export const actions: Actions = {
 	save: (event) => {
-		const { storeId, id } = ownedCode(event);
-		return submitPromo(event, storeId, id);
+		const { owner, id } = ownedCode(event);
+		return submitPromo(event, owner, id);
 	},
 	on: turn(true),
 	off: turn(false),
 	remove: async (event) => {
-		const { storeId, id } = ownedCode(event);
-		const outcome = await withTenant(storeId, (tx) => deletePromoCode(tx, id));
+		const { owner, storeId, id } = ownedCode(event);
+		const outcome = await withTenant(storeId, (tx) => deletePromoCode(tx, owner, id));
 		if (outcome === 'used') return fail(409, { used: true });
 		redirect(303, '/admin/promo-codes');
 	}

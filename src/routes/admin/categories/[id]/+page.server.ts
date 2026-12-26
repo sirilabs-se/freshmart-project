@@ -24,14 +24,13 @@ export const load: PageServerLoad = async (event) => {
 
 export const actions: Actions = {
 	save: (event) => {
-		const { storeId } = requireOwner(event);
-		return submitCategory(event, storeId, event.params.id);
+		return submitCategory(event, requireOwner(event), event.params.id);
 	},
 	remove: async (event) => {
-		const { storeId } = requireOwner(event);
+		const owner = requireOwner(event);
 		const id = event.params.id;
 		if (!isId(id)) error(404);
-		const outcome = await withTenant(storeId, (tx) => deleteCategory(tx, id));
+		const outcome = await withTenant(owner.storeId, (tx) => deleteCategory(tx, owner, id));
 		if (outcome.status === 'done') redirect(303, '/admin/categories');
 		return fail(409, { hasProducts: outcome.products });
 	}

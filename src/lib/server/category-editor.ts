@@ -1,11 +1,17 @@
 // What the two category form pages share. Each page asks for the owner itself.
 import { error, fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import { formIdentity, textField } from '#lib/server/admin-form.ts';
+import type { Actor } from '#lib/server/actor.ts';
 import { withTenant } from '#lib/server/db/index.ts';
 import { saveCategory } from '#lib/server/modules/catalogue/index.ts';
 import { formPicture } from '#lib/server/storage/form-picture.ts';
 
-export async function submitCategory(event: RequestEvent, storeId: string, id: string | null) {
+export async function submitCategory(
+	event: RequestEvent,
+	owner: Actor & { storeId: string },
+	id: string | null
+) {
+	const { storeId } = owner;
 	const data = await event.request.formData();
 	const identity = formIdentity(data, id);
 	const values = {
@@ -15,7 +21,7 @@ export async function submitCategory(event: RequestEvent, storeId: string, id: s
 	};
 	const picture = await formPicture(data, storeId, identity.key);
 	const outcome = await withTenant(storeId, (tx) =>
-		saveCategory(tx, { id: identity.id, version: identity.version, values, picture })
+		saveCategory(tx, owner, { id: identity.id, version: identity.version, values, picture })
 	);
 	if (outcome.status === 'done') redirect(303, `/admin/categories/${outcome.id}?saved`);
 	if (outcome.status === 'not-found') error(404);

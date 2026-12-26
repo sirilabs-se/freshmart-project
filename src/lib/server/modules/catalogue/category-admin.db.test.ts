@@ -2,6 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type pg from 'pg';
+import type { TenantTx } from '#lib/server/db/tenant.ts';
 import { createWithTenant, type WithTenant } from '#lib/server/db/tenant.ts';
 import { addProduct } from '../../../../../tests/db/catalogue-data.ts';
 import { appPool, platformPool } from '../../../../../tests/db/connections.ts';
@@ -16,6 +17,7 @@ import {
 	usedPictureKeys
 } from './index.ts';
 
+const owner = { role: 'owner' } as const;
 let platform: pg.Pool;
 let app: pg.Pool;
 let withTenant: WithTenant;
@@ -41,12 +43,12 @@ const save = (
 	store = a
 ) =>
 	withTenant(store.tenantId, (tx) =>
-		saveCategory(tx, { id, version, values: { name, slug: '', intro: '', ...more } })
+		saveCategory(tx, owner, { id, version, values: { name, slug: '', intro: '', ...more } })
 	);
 const names = () =>
 	withTenant(a.tenantId, async (tx) => (await listCategories(tx)).map((row) => row.name));
 const remove = (id: string, store = a) =>
-	withTenant(store.tenantId, (tx) => deleteCategory(tx, id));
+	withTenant(store.tenantId, (tx) => deleteCategory(tx, owner, id));
 
 async function added(name: string) {
 	const id = randomUUID();
@@ -66,7 +68,7 @@ describe('categories', () => {
 		const at = (await names()).indexOf('Bakery');
 		// Pressed twice: the second finds it moved and leaves it.
 		for (let press = 0; press < 2; press++)
-			await withTenant(a.tenantId, (tx) => moveCategory(tx, bread, at, 1));
+			await withTenant(a.tenantId, (tx) => moveCategory(tx, owner, bread, at, 1));
 		expect((await names()).indexOf('Bakery')).toBe(at + 1);
 	});
 
@@ -120,7 +122,7 @@ describe('categories', () => {
 		const key = `${a.tenantId}/${'2'.repeat(32)}`;
 		const id = randomUUID();
 		await withTenant(a.tenantId, (tx) =>
-			saveCategory(tx, {
+			saveCategory(tx, owner, {
 				id,
 				version: null,
 				values: { name: 'Seen', slug: '', intro: '' },
@@ -134,8 +136,25 @@ describe('categories', () => {
 		const id = await added('Spices');
 		expect(await withTenant(b.tenantId, (tx) => adminCategory(tx, id))).toBeNull();
 		expect(await save(id, 1, 'Theirs', {}, b)).toEqual({ status: 'not-found' });
-		await withTenant(b.tenantId, (tx) => moveCategory(tx, id, 0, 1));
+		await withTenant(b.tenantId, (tx) => moveCategory(tx, owner, id, 0, 1));
 		await remove(id, b);
 		expect(await names()).toContain('Spices');
+	});
+});
+
+describe('who may', () => {
+	it('lets only an owner change anything', async () => {
+		const id = randomUUID();
+		const values = { name: 'N', slug: 'n', intro: '' };
+		for (const role of ['staff', 'customer'] as const) {
+			const actor = { role };
+			const changes: ((tx: TenantTx) => Promise<unknown>)[] = [
+				(tx: TenantTx) => saveCategory(tx, actor, { id, version: null, values }),
+				(tx: TenantTx) => moveCategory(tx, actor, id, 0, 1),
+				(tx: TenantTx) => deleteCategory(tx, actor, id)
+			];
+			for (const change of changes)
+				await expect(withTenant(a.tenantId, change)).rejects.toThrow('Only an owner');
+		}
 	});
 });

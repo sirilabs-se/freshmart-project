@@ -150,3 +150,29 @@ test('no sideways scroll with long names', async ({ page }) => {
 		}
 	}
 });
+
+test('the focus stays on the button that moved or turned something', async ({ page }) => {
+	await signIn(page);
+	await open(page, '/admin/categories/new');
+	await field(page, 'Name').fill('Bröd');
+	await button(page, 'Save').click();
+	await expect(saved(page)).toBeVisible();
+	await open(page, '/admin/categories');
+	// At the top, "Move up" is off: the focus goes to the other button.
+	await button(page, 'Move up: Bröd').focus();
+	await page.keyboard.press('Enter');
+	await expect(button(page, 'Move down: Bröd')).toBeFocused();
+	await page.keyboard.press('Enter');
+	await expect(button(page, 'Move up: Bröd')).toBeFocused();
+
+	// A code that an order has used can only be turned off and on.
+	await platform.query(
+		`update orders set promo_code = 'WELCOME', promo_percent = 10 where tenant_id = $1`,
+		[store.tenantId]
+	);
+	await open(page, '/admin/promo-codes');
+	await page.getByRole('link', { name: 'WELCOME' }).click();
+	await button(page, 'Turn off').focus();
+	await page.keyboard.press('Enter');
+	await expect(button(page, 'Turn on')).toBeFocused();
+});

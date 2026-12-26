@@ -872,5 +872,11 @@
 	"admin_promo_turn_on": "Slå på",
 	"admin_promo_confirm": "100 % gör allt i kundvagnen gratis. Spara?",
 	"admin_promo_confirm_yes": "Ja, ge 100 %",
-	"admin_promo_delete_ask": "Radera koden? Kundvagnar som har den förlorar den."
+	"admin_promo_delete_ask": "Radera koden? Kundvagnar som har den förlorar den.",
+	"admin_promo_from_only": "Från {from}, utan slutdatum",
+	"admin_promo_until": "Till och med {to}",
+	"admin_promo_no_dates": "Inget slutdatum",
+	"admin_category_not_found": "Kategorin hittades inte",
+	"admin_promo_not_found": "Rabattkoden hittades inte",
+	"admin_product_not_found": "Varan hittades inte"
 }

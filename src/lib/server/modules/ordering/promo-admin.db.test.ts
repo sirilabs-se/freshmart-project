@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type pg from 'pg';
 import type { PromoValues } from '#lib/domain/promo-form.ts';
+import type { TenantTx } from '#lib/server/db/tenant.ts';
 import { createWithTenant, type WithTenant } from '#lib/server/db/tenant.ts';
 import { appPool, platformPool } from '../../../../../tests/db/connections.ts';
 import { addOrder } from '../../../../../tests/db/order-data.ts';
@@ -16,6 +17,7 @@ import {
 } from './promo-admin.ts';
 import { lockCodeOfCart } from './promo.ts';
 
+const owner = { role: 'owner' } as const;
 let platform: pg.Pool;
 let app: pg.Pool;
 let withTenant: WithTenant;
@@ -49,9 +51,11 @@ const save = (
 	confirmed = false,
 	store = a
 ) =>
-	withTenant(store.tenantId, (tx) => savePromoCode(tx, { id, version, values: typed, confirmed }));
+	withTenant(store.tenantId, (tx) =>
+		savePromoCode(tx, owner, { id, version, values: typed, confirmed })
+	);
 const remove = (id: string, store = a) =>
-	withTenant(store.tenantId, (tx) => deletePromoCode(tx, id));
+	withTenant(store.tenantId, (tx) => deletePromoCode(tx, owner, id));
 const read = (id: string, store = a) =>
 	withTenant(store.tenantId, (tx) => adminPromoCode(tx, id, new Date()));
 
@@ -95,9 +99,9 @@ describe('promo codes', () => {
 		expect(list.find((row) => row.id === id)).toMatchObject({ orders: 2, cancelled: 1 });
 		expect(await save(id, 1, values('USED', { percent: '90' }))).toEqual({ status: 'used' });
 		expect(await remove(id)).toBe('used');
-		await withTenant(a.tenantId, (tx) => setPromoActive(tx, id, false));
+		await withTenant(a.tenantId, (tx) => setPromoActive(tx, owner, id, false));
 		expect((await read(id))?.status).toBe('off');
-		await withTenant(a.tenantId, (tx) => setPromoActive(tx, id, true));
+		await withTenant(a.tenantId, (tx) => setPromoActive(tx, owner, id, true));
 		expect((await read(id))?.status).toBe('works');
 	});
 
@@ -137,8 +141,32 @@ describe('promo codes', () => {
 		const id = await added('MINE');
 		expect(await read(id, b)).toBeNull();
 		expect(await save(id, 1, values('MINE'), false, b)).toEqual({ status: 'not-found' });
-		expect(await withTenant(b.tenantId, (tx) => setPromoActive(tx, id, false))).toBe(false);
+		expect(await withTenant(b.tenantId, (tx) => setPromoActive(tx, owner, id, false))).toBe(false);
 		await remove(id, b);
 		expect((await read(id))?.status).toBe('works');
+	});
+});
+
+describe('who may', () => {
+	it('lets only an owner change anything', async () => {
+		const id = randomUUID();
+		const values = {
+			code: 'NOPE',
+			percent: '10',
+			firstDay: '',
+			lastDay: '',
+			firstOrderOnly: false,
+			isActive: true
+		};
+		for (const role of ['staff', 'customer'] as const) {
+			const actor = { role };
+			const changes: ((tx: TenantTx) => Promise<unknown>)[] = [
+				(tx: TenantTx) => savePromoCode(tx, actor, { id, version: null, values, confirmed: false }),
+				(tx: TenantTx) => setPromoActive(tx, actor, id, false),
+				(tx: TenantTx) => deletePromoCode(tx, actor, id)
+			];
+			for (const change of changes)
+				await expect(withTenant(a.tenantId, change)).rejects.toThrow('Only an owner');
+		}
 	});
 });

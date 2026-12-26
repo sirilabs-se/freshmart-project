@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { enhance } from '$app/forms';
+	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import type {
 		CodeStatus,
@@ -14,6 +15,8 @@
 	import ConfirmDelete from './ConfirmDelete.svelte';
 	import EditorForm from './EditorForm.svelte';
 	import Faults from './Faults.svelte';
+	import { inPlace } from './in-place.ts';
+	import { promoDates } from './promo-dates.ts';
 
 	type Failed = {
 		values?: PromoValues;
@@ -44,6 +47,20 @@
 	const original = untrack(() => JSON.stringify(stored));
 	let values = $state(untrack(() => ({ ...(failed?.values ?? stored) })));
 	const dirty = $derived(!!failed?.values || JSON.stringify(values) !== original);
+
+	// An order took the code while the form was open: the page is read again, to show what can
+	// still be done.
+	const taken = $derived(!!failed?.used);
+	$effect(() => {
+		if (taken) void invalidateAll();
+	});
+
+	let lost = $state(false);
+	// The page is drawn anew after the step, so the button is found again.
+	const turn = inPlace(
+		(offline) => (lost = offline),
+		() => document.getElementById('turn')
+	);
 
 	const statusName = {
 		works: m.admin_promo_works,
@@ -119,15 +136,16 @@
 {#if promo?.orders}
 	<div class="card mt-4 grid max-w-3xl justify-items-start gap-2 p-4">
 		<p class="font-semibold">{stored.percent} %</p>
-		<p>{m.admin_promo_dates({ from: stored.firstDay || '…', to: stored.lastDay || '…' })}</p>
+		<p>{promoDates(stored.firstDay, stored.lastDay)}</p>
 		{#if stored.firstOrderOnly}<p>{m.admin_promo_first_order()}</p>{/if}
 		<p>{usedText(promo.orders, promo.cancelled)}</p>
 		<p class="text-muted">{m.admin_promo_used()}</p>
-		<form method="POST" action={stored.isActive ? '?/off' : '?/on'} {@attach enhance()}>
-			<Button type="submit">
+		<form method="POST" action={stored.isActive ? '?/off' : '?/on'} {@attach enhance(turn)}>
+			<Button type="submit" id="turn">
 				{stored.isActive ? m.admin_promo_turn_off() : m.admin_promo_turn_on()}
 			</Button>
 		</form>
+		{#if lost}<p class="error" role="alert">{m.admin_product_offline()}</p>{/if}
 	</div>
 {:else}
 	<EditorForm {dirty}>
@@ -142,9 +160,9 @@
 					name="code"
 					autocomplete="off"
 					autocapitalize="characters"
+					class="[&_input]:uppercase"
 					spellcheck="false"
 					error={errorOf('code')}
-					oninput={() => (values.code = values.code.toUpperCase())}
 					bind:value={values.code}
 				/>
 				<Field
@@ -187,7 +205,9 @@
 					{m.admin_promo_active()}
 				</label>
 			</div>
-			{#if failed?.confirm}
+			<div><Button type="submit" disabled={busy}>{m.admin_product_save()}</Button></div>
+			<!-- After Save, so that Enter in a field does not answer the question. -->
+			{#if failed?.confirm && values.percent.trim() === '100'}
 				<div role="alert" class="card grid justify-items-start gap-3 p-4">
 					<p>{m.admin_promo_confirm()}</p>
 					<Button type="submit" variant="soft" name="confirmed" value="yes" disabled={busy}>
@@ -195,7 +215,6 @@
 					</Button>
 				</div>
 			{/if}
-			<div><Button type="submit" disabled={busy}>{m.admin_product_save()}</Button></div>
 		{/snippet}
 	</EditorForm>
 	{#if promo}<ConfirmDelete question={m.admin_promo_delete_ask()} />{/if}

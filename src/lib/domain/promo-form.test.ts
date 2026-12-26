@@ -46,3 +46,17 @@ describe('readPromo', () => {
 		});
 	});
 });
+
+describe('the year', () => {
+	it('is one of this century', () => {
+		const typed = {
+			code: 'ABC',
+			percent: '10',
+			firstDay: '0001-01-01',
+			lastDay: '3000-01-01',
+			firstOrderOnly: false,
+			isActive: true
+		};
+		expect(readPromo(typed).problems).toEqual({ firstDay: 'date', lastDay: 'date' });
+	});
+});

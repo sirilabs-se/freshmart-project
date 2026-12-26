@@ -17,5 +17,5 @@ export const load: PageServerLoad = (event) => {
 };
 
 export const actions: Actions = {
-	save: (event) => submitPromo(event, requireOwner(event).storeId, null)
+	save: (event) => submitPromo(event, requireOwner(event), null)
 };

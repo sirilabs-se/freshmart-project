@@ -4,6 +4,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import Button from '#lib/ui/Button.svelte';
 	import Message from './Message.svelte';
+	import { promoDates } from './promo-dates.ts';
 
 	type Props = {
 		codes: {
@@ -54,10 +55,7 @@
 				</span>
 				<span class="font-semibold tabular-nums">{promo.percent} %</span>
 				<span class="text-sm">
-					{m.admin_promo_dates({
-						from: promo.firstDay || '…',
-						to: promo.lastDay || '…'
-					})}
+					{promoDates(promo.firstDay, promo.lastDay)}
 				</span>
 				<span class="text-sm font-semibold">{statusName[promo.status]()}</span>
 				<span class="text-sm text-muted">{usedText(promo.orders, promo.cancelled)}</span>

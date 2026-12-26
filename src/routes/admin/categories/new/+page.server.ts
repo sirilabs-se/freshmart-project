@@ -9,5 +9,5 @@ export const load: PageServerLoad = (event) => {
 };
 
 export const actions: Actions = {
-	save: (event) => submitCategory(event, requireOwner(event).storeId, null)
+	save: (event) => submitCategory(event, requireOwner(event), null)
 };

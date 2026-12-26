@@ -5,6 +5,7 @@
 	import Button from '#lib/ui/Button.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import { smallPicture } from '#lib/ui/picture.ts';
+	import { inPlace } from './in-place.ts';
 	import Message from './Message.svelte';
 
 	type Props = {
@@ -12,12 +13,26 @@
 	};
 
 	let { categories }: Props = $props();
+
+	let lost = $state(false);
+	/** The button pressed, or the other one when the category has reached the end. */
+	const move = (id: string, to: string) =>
+		inPlace(
+			(offline) => (lost = offline),
+			() =>
+				document.querySelector<HTMLElement>(`[data-move="${id} ${to}"]:not(:disabled)`) ??
+				document.querySelector<HTMLElement>(`[data-move^="${id} "]:not(:disabled)`)
+		);
 </script>
 
 <div class="flex flex-wrap items-center justify-between gap-4">
 	<h1 class="text-2xl font-bold tracking-tight">{m.admin_nav_categories()}</h1>
 	<Button href={resolve('/admin/categories/new')}>{m.admin_category_new()}</Button>
 </div>
+
+{#if lost}
+	<p class="error" role="alert">{m.admin_product_offline()}</p>
+{/if}
 
 {#if categories.length}
 	<ol class="mt-4 grid max-w-3xl gap-2">
@@ -45,7 +60,7 @@
 					</span>
 				</span>
 				{#each [['up', m.admin_category_up, index === 0], ['down', m.admin_category_down, index === categories.length - 1]] as const as [to, label, atEnd] (to)}
-					<form method="POST" action="?/move" {@attach enhance()}>
+					<form method="POST" action="?/move" {@attach enhance(move(category.id, to))}>
 						<input type="hidden" name="category" value={category.id} />
 						<input type="hidden" name="from" value={index} />
 						<input type="hidden" name="to" value={to} />
@@ -53,6 +68,7 @@
 							type="submit"
 							variant="secondary"
 							disabled={atEnd}
+							data-move="{category.id} {to}"
 							aria-label="{label()}: {category.name}"
 						>
 							{label()}

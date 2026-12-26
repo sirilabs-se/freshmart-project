@@ -872,5 +872,11 @@
 	"admin_promo_turn_on": "Turn on",
 	"admin_promo_confirm": "100 % gives everything in the cart for free. Save it?",
 	"admin_promo_confirm_yes": "Yes, give 100 %",
-	"admin_promo_delete_ask": "Delete the code? Carts that hold it lose it."
+	"admin_promo_delete_ask": "Delete the code? Carts that hold it lose it.",
+	"admin_promo_from_only": "From {from}, no end date",
+	"admin_promo_until": "Until {to}",
+	"admin_promo_no_dates": "No end date",
+	"admin_category_not_found": "The category was not found",
+	"admin_promo_not_found": "The promo code was not found",
+	"admin_product_not_found": "The product was not found"
 }

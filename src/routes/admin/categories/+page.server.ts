@@ -25,11 +25,13 @@ const moveForm = z.object({
 
 export const actions: Actions = {
 	move: async (event) => {
-		const { storeId } = requireOwner(event);
+		const owner = requireOwner(event);
 		const input = moveForm.safeParse(Object.fromEntries(await event.request.formData()));
 		if (!input.success) error(400);
 		const { category, from, to } = input.data;
-		await withTenant(storeId, (tx) => moveCategory(tx, category, from, to === 'up' ? -1 : 1));
+		await withTenant(owner.storeId, (tx) =>
+			moveCategory(tx, owner, category, from, to === 'up' ? -1 : 1)
+		);
 		return { done: true };
 	}
 };

@@ -20,7 +20,8 @@ export type PromoProblems = Partial<
 >;
 
 const date = (text: string) => {
-	if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return null;
+	// From this century: a year such as 0001 is a slip, and has no midnight in the shop's zone.
+	if (!/^20\d{2}-\d{2}-\d{2}$/.test(text)) return null;
 	try {
 		return Temporal.PlainDate.from(text, { overflow: 'reject' });
 	} catch {

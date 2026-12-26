@@ -7,6 +7,7 @@ import {
 	type CategoryValues
 } from '#lib/domain/category-form.ts';
 import { slugFrom } from '#lib/domain/slug.ts';
+import { onlyOwner, type Actor } from '#lib/server/actor.ts';
 import type { TenantTx } from '#lib/server/db/index.ts';
 import { categories, products } from '#lib/server/db/schema/index.ts';
 
@@ -65,7 +66,12 @@ export type CategoryOutcome =
 	| { status: 'changed' }
 	| { status: 'invalid'; problems: CategoryProblems };
 
-export async function saveCategory(tx: TenantTx, save: SaveCategory): Promise<CategoryOutcome> {
+export async function saveCategory(
+	tx: TenantTx,
+	actor: Actor,
+	save: SaveCategory
+): Promise<CategoryOutcome> {
+	onlyOwner(actor);
 	const { id, picture } = save;
 	await lock(tx);
 	const [found] = await tx.select().from(categories).where(eq(categories.id, id)).for('update');
@@ -120,7 +126,14 @@ export async function saveCategory(tx: TenantTx, save: SaveCategory): Promise<Ca
  * Moves a category one step. `from` is where the person saw it: if it is no longer there, nothing
  * moves, so that a button pressed twice moves it once.
  */
-export async function moveCategory(tx: TenantTx, id: string, from: number, step: 1 | -1) {
+export async function moveCategory(
+	tx: TenantTx,
+	actor: Actor,
+	id: string,
+	from: number,
+	step: 1 | -1
+) {
+	onlyOwner(actor);
 	await lock(tx);
 	const ids = (
 		await tx
@@ -138,8 +151,10 @@ export async function moveCategory(tx: TenantTx, id: string, from: number, step:
 /** Deletes an empty category. With products, of any status, it says how many it has. */
 export async function deleteCategory(
 	tx: TenantTx,
+	actor: Actor,
 	id: string
 ): Promise<{ status: 'done' } | { status: 'has-products'; products: number }> {
+	onlyOwner(actor);
 	// A product being added waits for this lock, and then finds the category gone.
 	const [found] = await tx.select().from(categories).where(eq(categories.id, id)).for('update');
 	if (!found) return { status: 'done' };

@@ -8,6 +8,7 @@ import {
 	type PromoProblems,
 	type PromoValues
 } from '#lib/domain/promo-form.ts';
+import { onlyOwner, type Actor } from '#lib/server/actor.ts';
 import type { TenantTx } from '#lib/server/db/tenant.ts';
 import { carts, orders, promoCodes } from '#lib/server/db/schema/index.ts';
 
@@ -92,7 +93,12 @@ export type PromoOutcome =
 	| { status: 'confirm' }
 	| { status: 'invalid'; problems: PromoProblems };
 
-export async function savePromoCode(tx: TenantTx, save: SavePromo): Promise<PromoOutcome> {
+export async function savePromoCode(
+	tx: TenantTx,
+	actor: Actor,
+	save: SavePromo
+): Promise<PromoOutcome> {
+	onlyOwner(actor);
 	const { id } = save;
 	// One new or changed code of the store at a time, so that two cannot take the same one.
 	await tx.execute(
@@ -134,7 +140,8 @@ export async function savePromoCode(tx: TenantTx, save: SavePromo): Promise<Prom
 }
 
 /** "Turn off" and "Turn on", which a used code keeps. False: there is no such code. */
-export async function setPromoActive(tx: TenantTx, id: string, isActive: boolean) {
+export async function setPromoActive(tx: TenantTx, actor: Actor, id: string, isActive: boolean) {
+	onlyOwner(actor);
 	const rows = await tx
 		.update(promoCodes)
 		.set({ isActive, version: sql`${promoCodes.version} + 1` })
@@ -146,7 +153,12 @@ export async function setPromoActive(tx: TenantTx, id: string, isActive: boolean
 }
 
 /** Deletes a code that no order has used. The carts that hold it lose it. */
-export async function deletePromoCode(tx: TenantTx, id: string): Promise<'done' | 'used'> {
+export async function deletePromoCode(
+	tx: TenantTx,
+	actor: Actor,
+	id: string
+): Promise<'done' | 'used'> {
+	onlyOwner(actor);
 	const found = await lockCode(tx, id);
 	if (!found) return 'done';
 	if (found.used) return 'used';

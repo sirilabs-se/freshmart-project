@@ -1,10 +1,16 @@
 // What the two promo code form pages share. Each page asks for the owner itself.
 import { error, fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import { formIdentity, textField } from '#lib/server/admin-form.ts';
+import type { Actor } from '#lib/server/actor.ts';
 import { withTenant } from '#lib/server/db/index.ts';
 import { savePromoCode } from '#lib/server/modules/ordering/index.ts';
 
-export async function submitPromo(event: RequestEvent, storeId: string, id: string | null) {
+export async function submitPromo(
+	event: RequestEvent,
+	owner: Actor & { storeId: string },
+	id: string | null
+) {
+	const { storeId } = owner;
 	const data = await event.request.formData();
 	const identity = formIdentity(data, id);
 	const values = {
@@ -16,7 +22,7 @@ export async function submitPromo(event: RequestEvent, storeId: string, id: stri
 		isActive: data.has('isActive')
 	};
 	const outcome = await withTenant(storeId, (tx) =>
-		savePromoCode(tx, {
+		savePromoCode(tx, owner, {
 			id: identity.id,
 			version: identity.version,
 			values,

@@ -6,6 +6,7 @@
 	import { beforeNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { m } from '#lib/paraglide/messages.js';
+	import { leave } from './leave.ts';
 
 	type Props = {
 		/** There are changes that are not saved. */
@@ -21,7 +22,7 @@
 	let trouble = $state<'offline' | 'signed-out' | null>(null);
 	let leaving = false;
 	beforeNavigate(({ type, cancel }) => {
-		if (leaving || !dirty) return;
+		if (leaving || leave.deleted || !dirty) return;
 		// Leaving the site: the browser asks in its own words.
 		if (type === 'leave' || !confirm(m.admin_product_leave())) cancel();
 	});
