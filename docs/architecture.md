@@ -91,11 +91,13 @@ src/
 | `catalogue` | Categories, products, prices, price history | `tenancy` |
 | `ordering` | Carts, promo codes, orders, order events | `tenancy`, `accounts`, `catalogue` |
 | `lists` | Shopping lists, saved products | `catalogue`, `ordering` |
-| `platform` | Platform admins and their sessions; the list of stores | |
+| `platform` | Platform admins and their sessions; the list of stores; making a store | `tenancy`, `catalogue` |
 
 `notifications/` is a shared helper: any module may add a message to the outbox.
 
 The sample data command (`npm run db:sample`, `scripts/db/sample.ts`, with the stores and their products in `scripts/db/sample-data/`) may write to every table, because it never runs in production. It connects as `fm_platform`, refuses a database that is not on this machine, and works in one transaction. Run again, it finds each sample store by its slug and puts the sample values back, status included; it never changes `next_order_number` and leaves other stores alone. The only thing it deletes is the price history of the sample products, which it writes again so that their offers always run now.
+
+**A new store** (`platform/new-store.ts`) is made in one transaction as `fm_platform`: `tenancy` writes the store, its settings (order prefix: the first five letters of the slug, or `S`) and its default branch (delivery fee 49 kr, no free delivery limit, no areas), `catalogue` the eight starting categories in the store's language. Both take a `PlatformTx`, where row-level security filters nothing, so every row names its store. The slug and the id of the form are unique, which decides between two sent at the same moment. Then the store lookup forgets every "not found" it remembers, so that the new address works at once, and `accounts` sends the invite as `fm_app` through `withTenant()`. If that fails, the store stays and its page sends it.
 
 `catalogue` reads with a `TenantTx`, and takes the branch and the current moment as arguments. It gets rows with SQL and works out every price with `domain/`, in at most two queries however many products there are. The default branch comes from `tenancy`.
 
@@ -194,7 +196,7 @@ The schema is in `src/lib/server/db/schema/`, one file per module. `tenantPolici
 | `fm_app` | All `(shop)` and `/admin` requests | One store at a time |
 | `fm_platform` | `/platform`, the notification worker, `npm run platform:admin` | All stores |
 
-Pools as `fm_platform` are made in `db/platform-pool.ts`. The notification worker uses one itself; `/platform` goes through `withPlatform()` in `db/with-platform.ts`, which only the module `platform` may use. Its transaction type, `PlatformTx`, does not fit `TenantTx`, nor the other way round. Both rules are checked by `lint:architecture`. Only `fm_platform` has rights to `platform_admins` and `platform_sessions`.
+Pools as `fm_platform` are made in `db/platform-pool.ts`. The notification worker uses one itself; `/platform` goes through `withPlatform()` in `db/with-platform.ts`, which only the module `platform` may use; `tenancy` and `catalogue` may import its type alone. Its transaction type, `PlatformTx`, does not fit `TenantTx`, nor the other way round. Both rules are checked by `lint:architecture`. Only `fm_platform` has rights to `platform_admins` and `platform_sessions`.
 
 The roles and the database are created by `scripts/db/setup.ts`, with names and passwords taken from the `DATABASE_*_URL` addresses. No role is a superuser, has `BYPASSRLS`, or may create roles or databases. `fm_app` and `fm_platform` may use the schema `public` but not create in it; each migration grants them access table by table, with no default privileges. Drizzle keeps its migration table in the schema `drizzle`, which only `fm_owner` can read.
 
@@ -212,6 +214,7 @@ Caches and file storage must also be split: cache keys and image keys start with
 - **The account pages** (`/account/…`) send `noindex` and `Cache-Control: no-store`. Every load function and every action asks for the session itself, because a check in a layout does not protect an action. They act only on the account of the session, never on one the request names, and another account's address is not found.
 - **Changing the password** needs the current one, within the limits for wrong passwords. It keeps this session, ends all others and stops reset links. **Deleting an account** needs the password too, and reads the role in the same transaction: only customers can.
 - **Invites** (`/invite`): a link for 7 days that works once; a new one stops the older. Nothing changes until it is accepted: then role, name and password are set, and every other link and session of the account ends. At most 3 an hour per address and 20 per store. The page has the headers of the other pages behind an email link.
+- **First owner:** platform admin invites an owner only while the store has none. Every earlier invite stops, whoever it went to. Sending and accepting such an invite wait for each other on one lock of the store, so an owner and a working link to someone else never exist together. Same email, lifetime, limits and page as a staff invite; the link is to the store's address.
 - **Roles:** changing or removing one locks both accounts in the order of their ids and checks that the one who asks is still an owner, so there is always an owner.
 - **Lock order:** whatever writes to an account and its sessions, links or addresses locks the account first, so that two requests cannot wait for each other.
 - **Guest carts** (module `ordering`): the cookie `cart` holds a random 32-byte token and the database its SHA-256 hash. It is set only when a product is added, is like the session cookie, and lasts 30 days from the last change; an older cart is not shown even before the clean-up job has run. Signing out clears it, and the account's cart stays with the account.

@@ -7,6 +7,7 @@
 	import Field from '#lib/ui/Field.svelte';
 
 	type Store = {
+		id: string;
 		name: string;
 		address: string;
 		href: string;
@@ -30,7 +31,10 @@
 		</form>
 	</header>
 	<main>
-		<h1 class="mt-4 text-3xl font-bold tracking-tight">{m.platform_stores()}</h1>
+		<div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+			<h1 class="text-3xl font-bold tracking-tight">{m.platform_stores()}</h1>
+			<Button href={resolve('/platform/stores/new')}>{m.platform_new_store()}</Button>
+		</div>
 		<form
 			method="GET"
 			action={resolve('/platform')}
@@ -62,7 +66,11 @@
 				{#each stores as store (store.address)}
 					<li class="card grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_8rem_12rem]">
 						<div class="min-w-0">
-							<h2 class="font-bold wrap-anywhere">{store.name}</h2>
+							<h2 class="font-bold wrap-anywhere">
+								<a href={resolve('/platform/stores/[id]', { id: store.id })} class="link">
+									{store.name}
+								</a>
+							</h2>
 							<p class="text-sm wrap-anywhere">
 								<span class="sr-only">{m.platform_address()}:</span>
 								<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- another hostname -->

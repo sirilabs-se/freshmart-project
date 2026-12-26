@@ -11,10 +11,13 @@ export {
 	staffList,
 	withdrawInvite,
 	type InviteOutcome,
+	type OwnerInviteOutcome,
+	type OwnerState,
 	type StaffChange,
 	type StaffRole
 } from './staff.ts';
-export const { invite, resendInvite, findInvite, acceptInvite } = createStaffFlows(withTenant);
+export const { invite, resendInvite, inviteOwner, ownerState, findInvite, acceptInvite } =
+	createStaffFlows(withTenant);
 export { findSession, type NewSession } from './sessions.ts';
 export { headerAccount, lockAccount, profileOf, saveDetails, type Profile } from './profile.ts';
 export {

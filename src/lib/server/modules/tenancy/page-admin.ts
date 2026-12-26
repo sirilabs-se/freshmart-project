@@ -5,6 +5,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import {
 	contentLocales,
 	contentSlugs,
+	marksIn,
 	maxPageLength,
 	pageLength,
 	type ContentLocale,
@@ -82,7 +83,7 @@ export async function pageText(tx: TenantTx, slug: ContentSlug, locale: ContentL
 	return { body, hash: hashOf(body), state, defaultLocale };
 }
 
-export type PageSave = { status: 'done' | 'changed' | 'empty' | 'too-long' };
+export type PageSave = { status: 'done' | 'changed' | 'empty' | 'marks' | 'too-long' };
 
 type Target = { slug: ContentSlug; locale: ContentLocale; hash: string };
 
@@ -98,6 +99,7 @@ export async function savePage(
 ): Promise<PageSave> {
 	onlyOwner(actor);
 	if (isBlank(body)) return { status: 'empty' };
+	if (marksIn(body).length) return { status: 'marks' };
 	if (pageLength(body) > maxPageLength) return { status: 'too-long' };
 	await lockPages(tx);
 	const { slug, locale, hash } = target;

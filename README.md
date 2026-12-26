@@ -49,13 +49,15 @@ Sign in as the owner or the staff member on the store's own address. The pages s
 
 ### Platform admin
 
-`http://admin.localhost:5173` lists every store, with its status and the orders of the last 30 days. Make the first admin with:
+`http://admin.localhost:5173` lists every store, with its status and the orders of the last 30 days, makes new stores and invites their owners. Make the first admin with:
 
 ```
 npm run platform:admin -- you@example.com
 ```
 
 It asks for the password twice and says which database it changes (the one in `DATABASE_PLATFORM_URL`, also in production). Run it again for the same email to set a new password, which ends that admin's sessions; that is also the way back in after a forgotten password. On a database from before this task, run `npm run db:migrate` first.
+
+"New store" makes a store and emails its owner an invite, which `/dev/messages` shows. The owner accepts it, signs in at `http://<slug>.localhost:5173/login` and, under "Settings", adds delivery areas, the store's details and the pages; a page without a text opens with a draft. Until there is a delivery area, the shop takes no orders.
 
 To check it by hand:
 
