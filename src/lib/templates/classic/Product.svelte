@@ -87,7 +87,12 @@
 
 	<div class="mt-2 grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-12">
 		<div class="relative self-start rounded-card border border-line bg-white">
-			<Picture image={product.image} lazy={false} class="mx-auto w-full max-w-lg p-8 sm:p-12" />
+			<Picture
+				image={product.image}
+				lazy={false}
+				sizes="(min-width: 640px) 512px, 100vw"
+				class="mx-auto w-full max-w-lg p-8 sm:p-12"
+			/>
 			<div class="absolute top-5 left-5"><Badge {product} /></div>
 		</div>
 

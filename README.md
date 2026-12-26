@@ -129,6 +129,8 @@ PROTOCOL_HEADER=x-forwarded-proto node --env-file=.env build
 
 The built app needs a proxy in front of it that sends `X-Forwarded-Proto` (in production, Caddy). Without the header it assumes `https`, so every form posted over plain `http` is refused as coming from another site. `ORIGIN` must not be set: it would give every request the same hostname. Behind a proxy also set `ADDRESS_HEADER=x-forwarded-for` and `XFF_DEPTH=1`, or all visitors share one sign-in limit. The browser tests send the header themselves.
 
+Product pictures are uploaded to the folder in `STORAGE_DIR` (`storage` by default). Back it up with the database. The built app needs `BODY_SIZE_LIMIT=11M`, or a picture over 512 KB is refused; a `.env` made before this setting does not have it. A proxy in front must allow 11 MB too.
+
 ### Test online
 
 To try the app from any device: it runs on your Mac, the database is on [Neon](https://neon.com), and a [Cloudflare Quick Tunnel](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) gives it a public address that only the email addresses you list get through. For testing only. The local setup does not change.

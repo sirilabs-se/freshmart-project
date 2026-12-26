@@ -49,6 +49,11 @@ export const variables = defineEnvVars({
 			'Needed with SMS_PROVIDER=mac: the only mobile numbers that get a text, separated by commas.',
 		schema: (value) => value ?? ''
 	},
+	STORAGE_DIR: {
+		description:
+			'The folder for uploaded pictures, "storage" by default. It must be kept and backed up with the database.',
+		schema: (value) => value || 'storage'
+	},
 	PLATFORM_DOMAIN: {
 		description:
 			'Stores are at <slug>.PLATFORM_DOMAIN, and platform admin at admin.PLATFORM_DOMAIN. Required to start, not to build.',

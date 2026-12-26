@@ -14,6 +14,8 @@
 		Missing,
 		ProductValues
 	} from '#lib/domain/product-form.ts';
+	import { pictureLimits } from '#lib/domain/product-form.ts';
+	import { smallPicture } from '#lib/ui/picture.ts';
 	import { slugFrom } from '#lib/domain/slug.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
@@ -41,8 +43,8 @@
 		categories: { id: string; name: string }[];
 		preview: Preview;
 		failed: Failed | null;
-		/** A new product. */
-		key?: string;
+		/** The random id of this form; a new product gets it as its own. */
+		key: string;
 		product?: {
 			id: string;
 			name: string;
@@ -104,11 +106,24 @@
 	}
 	onMount(() => () => clearTimeout(typing));
 
+	/** The chosen file as it looks, before it is saved. */
+	let chosen = $state<string | null>(null);
+	let tooBig = $state(false);
+	let remove = $state(false);
+	function choose(input: HTMLInputElement) {
+		if (chosen) URL.revokeObjectURL(chosen);
+		const file = input.files?.[0];
+		tooBig = !!file && file.size > pictureLimits.bytes;
+		// Not sent: the server would refuse the whole request.
+		if (tooBig) input.value = '';
+		chosen = file && !tooBig ? URL.createObjectURL(file) : null;
+	}
+
 	let busy = $state(false);
 	let trouble = $state<'offline' | 'signed-out' | null>(null);
 	let leaving = false;
 	beforeNavigate(({ type, cancel }) => {
-		const dirty = !!failed || JSON.stringify(values) !== original;
+		const dirty = !!failed || !!chosen || remove || JSON.stringify(values) !== original;
 		if (leaving || !dirty) return;
 		// Leaving the site: the browser asks in its own words.
 		if (type === 'leave' || !confirm(m.admin_product_leave())) cancel();
@@ -148,7 +163,13 @@
 		'offer-starts-before-today': m.admin_product_error_offer_before_today,
 		'offer-ends-before-start': m.admin_product_error_offer_order,
 		'offer-ends-before-today': m.admin_product_error_offer_past,
-		'offer-keeps-first-day': m.admin_product_error_offer_first_day
+		'offer-keeps-first-day': m.admin_product_error_offer_first_day,
+		'picture-type': m.admin_product_error_picture_type,
+		'picture-broken': m.admin_product_error_picture_broken,
+		'picture-animated': m.admin_product_error_picture_animated,
+		'picture-too-big': m.admin_product_error_picture_too_big,
+		'picture-too-many-pixels': m.admin_product_error_picture_pixels,
+		'picture-published': m.admin_product_error_picture_published
 	};
 	const fieldName: Record<FieldName, () => string> = {
 		name: m.admin_product_name,
@@ -166,19 +187,22 @@
 		price: m.admin_product_price_kr,
 		offerPrice: m.admin_product_offer_price,
 		offerFrom: m.admin_product_offer_from,
-		offerTo: m.admin_product_offer_to
+		offerTo: m.admin_product_offer_to,
+		picture: m.admin_product_picture
 	};
 	const missingText: Record<Missing, () => string> = {
 		price: m.admin_product_missing_price,
 		quantity: m.admin_product_missing_quantity,
 		allergens: m.admin_product_missing_allergens,
-		ingredients: m.admin_product_missing_ingredients
+		ingredients: m.admin_product_missing_ingredients,
+		picture: m.admin_product_missing_picture
 	};
 	const missingField: Record<Missing, FieldName> = {
 		price: 'price',
 		quantity: 'netQuantity',
 		allergens: 'allergens',
-		ingredients: 'ingredients'
+		ingredients: 'ingredients',
+		picture: 'picture'
 	};
 	const allergenName: Record<AllergenCode, () => string> = {
 		gluten: m.allergen_gluten,
@@ -263,7 +287,11 @@
 </a>
 <div class="flex flex-wrap items-center gap-3">
 	{#if product?.image}
-		<img src={product.image} alt="" class="size-16 rounded-control bg-white object-contain" />
+		<img
+			src={smallPicture(product.image)}
+			alt=""
+			class="size-16 rounded-control bg-white object-contain"
+		/>
 	{/if}
 	<h1 class="min-w-0 text-2xl font-bold tracking-tight wrap-anywhere">
 		{product?.name ?? m.admin_product_new()}
@@ -305,11 +333,12 @@
 <form
 	method="POST"
 	action="?/save"
+	enctype="multipart/form-data"
 	novalidate
 	class="mt-4 grid max-w-3xl gap-4"
 	{@attach enhance(send)}
 >
-	{#if key}<input type="hidden" name="key" value={failed?.key ?? key} />{/if}
+	<input type="hidden" name="key" value={failed?.key ?? key} />
 	{#if product}
 		<input type="hidden" name="version" value={failed?.version ?? product.version} />
 	{/if}
@@ -503,6 +532,50 @@
 				</p>
 			{/if}
 		</div>
+	</fieldset>
+
+	<fieldset class="card grid min-w-0 gap-3 p-4">
+		<legend class="float-left w-full text-lg font-bold">{m.admin_product_picture()}</legend>
+		{#if chosen ?? product?.image}
+			<img
+				src={chosen ?? smallPicture(product!.image!)}
+				alt={chosen ? m.admin_product_picture_chosen() : m.admin_product_picture_current()}
+				width="200"
+				height="200"
+				class="size-50 max-w-full rounded-control bg-tile object-contain"
+			/>
+		{:else if status === 'active'}
+			<p>{m.admin_product_picture_missing()}</p>
+		{/if}
+		<div>
+			<label for="picture" class="label">
+				{product?.image ? m.admin_product_picture_replace() : m.admin_product_picture_choose()}
+			</label>
+			<input
+				id="picture"
+				type="file"
+				name="picture"
+				accept="image/jpeg,image/png,image/webp"
+				class="min-h-11 w-full min-w-0 file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-control file:border file:border-solid file:border-control file:bg-white file:px-4 file:font-semibold file:text-brand-800"
+				aria-invalid={problems.picture || tooBig ? 'true' : undefined}
+				aria-describedby="picture-hint{problems.picture || tooBig ? ' picture-error' : ''}"
+				onchange={(event) => choose(event.currentTarget)}
+			/>
+			<p id="picture-hint" class="mt-1.5 text-sm text-muted">{m.admin_product_picture_hint()}</p>
+			{#if tooBig}
+				<p id="picture-error" class="error" role="alert">
+					{m.admin_product_error_picture_too_big()}
+				</p>
+			{:else}
+				{@render fault('picture')}
+			{/if}
+		</div>
+		{#if product?.image && status !== 'active'}
+			<label class="flex min-h-11 items-center gap-3">
+				<input type="checkbox" name="removePicture" class="size-5 shrink-0" bind:checked={remove} />
+				{m.admin_product_picture_remove()}
+			</label>
+		{/if}
 	</fieldset>
 
 	{#if trouble}

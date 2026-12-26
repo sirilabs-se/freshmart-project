@@ -6,10 +6,12 @@ import type { JobTables } from '#lib/server/db/job-runs.ts';
 import type { WithTenant } from '#lib/server/db/tenant.ts';
 import { errorCode } from '#lib/server/error-log.ts';
 import { cleanUp as cleanUpAccounts } from '#lib/server/modules/accounts/index.ts';
-import { savePopularity } from '#lib/server/modules/catalogue/index.ts';
+import { productImageKeys, savePopularity } from '#lib/server/modules/catalogue/index.ts';
 import { cleanUp as cleanUpOrdering, unitsOrdered } from '#lib/server/modules/ordering/index.ts';
 import { jobStore, mainHostname } from '#lib/server/modules/tenancy/index.ts';
 import { cleanUp as cleanUpMessages } from '#lib/server/notifications/index.ts';
+import { deleteUnusedPictures } from '#lib/server/storage/clean-up.ts';
+import type { Storage } from '#lib/server/storage/local.ts';
 import { lastDue } from './due.ts';
 
 export const jobName = 'nightly';
@@ -19,6 +21,7 @@ export type NightlyNeeds = {
 	/** Every store, closed ones too. */
 	stores: () => Promise<{ id: string }[]>;
 	tables: JobTables;
+	storage: Storage;
 	platformDomain: string;
 	/** The development server is reached over plain HTTP, on its own port. */
 	dev: boolean;
@@ -31,6 +34,7 @@ export function createNightly({
 	withTenant,
 	stores,
 	tables,
+	storage,
 	platformDomain,
 	dev,
 	now = () => new Date(),
@@ -57,6 +61,9 @@ export function createNightly({
 				savePopularity(tx, branchId, await unitsOrdered(tx, branchId, at))
 			);
 		}
+		// Last: storage that fails must not leave the rest of the store's night undone.
+		const used = () => withTenant(storeId, async (tx) => new Set(await productImageKeys(tx)));
+		await deleteUnusedPictures(storage, storeId, used, at);
 	}
 
 	/** Goes through every store, closed ones too. False if it was stopped before the last one. */

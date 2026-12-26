@@ -182,6 +182,10 @@ export async function runOnline(options: Options): Promise<number> {
 			DEV_PAGES: 'true',
 			EMAIL_PROVIDER: 'preview',
 			SMS_PROVIDER: 'preview',
+			// Lets a picture of 10 MB through; other pages keep 512 KB.
+			BODY_SIZE_LIMIT: '11M',
+			// Apart from the local database's pictures, as the database is.
+			STORAGE_DIR: 'storage/online',
 			DATABASE_APP_URL: env.DATABASE_APP_URL,
 			DATABASE_PLATFORM_URL: platformUrl
 		});

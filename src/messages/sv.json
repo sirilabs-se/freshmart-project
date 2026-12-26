@@ -810,5 +810,22 @@
 	"admin_product_error_offer_before_today": "Ett nytt erbjudande kan inte börja före idag.",
 	"admin_product_error_offer_order": "Sista dagen är före första dagen.",
 	"admin_product_error_offer_past": "Sista dagen har passerat.",
-	"admin_product_error_offer_first_day": "Ett pågående erbjudande behåller sin första dag."
+	"admin_product_error_offer_first_day": "Ett pågående erbjudande behåller sin första dag.",
+	"too_large_title": "För mycket data",
+	"too_large_text": "Det som skickades är för stort. Gå tillbaka och försök igen.",
+	"admin_product_picture": "Bild",
+	"admin_product_picture_choose": "Välj en bild",
+	"admin_product_picture_replace": "Byt bild",
+	"admin_product_picture_remove": "Ta bort bilden",
+	"admin_product_picture_hint": "JPEG, PNG eller WebP, högst 10 MB och 50 megapixel.",
+	"admin_product_picture_chosen": "Vald bild, inte sparad än",
+	"admin_product_picture_current": "Nuvarande bild",
+	"admin_product_picture_missing": "Den här publicerade varan saknar bild.",
+	"admin_product_missing_picture": "För att publiceras behövs en bild.",
+	"admin_product_error_picture_type": "Det här är ingen JPEG-, PNG- eller WebP-bild. SVG godtas inte.",
+	"admin_product_error_picture_broken": "Bilden är skadad och kan inte läsas.",
+	"admin_product_error_picture_animated": "Animerade bilder godtas inte.",
+	"admin_product_error_picture_too_big": "Bilden är över 10 MB. Välj en mindre.",
+	"admin_product_error_picture_pixels": "Bilden är för stor: högst 50 megapixel och inte extremt hög. Välj en mindre.",
+	"admin_product_error_picture_published": "En publicerad vara behåller en bild: byt den i stället."
 }
