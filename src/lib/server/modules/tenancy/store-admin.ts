@@ -1,5 +1,5 @@
 // The owner's settings (ADM-5). Each of the three forms saves its own fields. They share one
-// version, so two people at once overwrite nothing. The caller has checked the role.
+// version, so two people at once overwrite nothing. The role is checked again here.
 import { eq, sql } from 'drizzle-orm';
 import { amountText } from '#lib/domain/product-form.ts';
 import {
@@ -11,6 +11,7 @@ import {
 	type Problems,
 	type StoreValues
 } from '#lib/domain/store-settings.ts';
+import { onlyOwner, type Actor } from '#lib/server/actor.ts';
 import type { TenantTx } from '#lib/server/db/index.ts';
 import { branches, deliveryAreas, tenantSettings, tenants } from '#lib/server/db/schema/index.ts';
 
@@ -44,7 +45,8 @@ async function read(tx: TenantTx) {
 	return { settings, branch, name: store.name };
 }
 
-export async function brandSettings(tx: TenantTx) {
+export async function brandSettings(tx: TenantTx, actor: Actor) {
+	onlyOwner(actor);
 	const { settings, name } = await read(tx);
 	return {
 		version: settings.version,
@@ -59,7 +61,8 @@ export async function brandSettings(tx: TenantTx) {
 	};
 }
 
-export async function deliverySettings(tx: TenantTx) {
+export async function deliverySettings(tx: TenantTx, actor: Actor) {
+	onlyOwner(actor);
 	const { settings, branch } = await read(tx);
 	const areas = await tx
 		.select({ prefix: deliveryAreas.postcodePrefix })
@@ -77,7 +80,8 @@ export async function deliverySettings(tx: TenantTx) {
 	};
 }
 
-export async function storeDetails(tx: TenantTx) {
+export async function storeDetails(tx: TenantTx, actor: Actor) {
+	onlyOwner(actor);
 	const { settings, branch } = await read(tx);
 	return {
 		version: settings.version,
@@ -99,8 +103,10 @@ export async function storeDetails(tx: TenantTx) {
 
 export async function saveBrand(
 	tx: TenantTx,
+	actor: Actor,
 	input: { version: number; values: BrandValues; logo: PictureChange; favicon: PictureChange }
 ): Promise<SaveOutcome<BrandValues>> {
+	onlyOwner(actor);
 	const row = await lockSettings(tx);
 	const { fields, problems } = readBrand(input.values);
 	const { name, ...stored } = fields;
@@ -134,12 +140,14 @@ export type DeliveryOutcome =
 
 export async function saveDelivery(
 	tx: TenantTx,
+	actor: Actor,
 	input: { version: number; values: DeliveryValues; confirmed: boolean }
 ): Promise<DeliveryOutcome> {
+	onlyOwner(actor);
 	const row = await lockSettings(tx);
 	const { fields, prefixes, faulty, problems } = readDelivery(input.values);
 	if (row.version !== input.version) {
-		const { values } = await deliverySettings(tx);
+		const { values } = await deliverySettings(tx, actor);
 		const stored = readDelivery(values);
 		const same =
 			!faulty.length &&
@@ -169,12 +177,14 @@ export async function saveDelivery(
 
 export async function saveStoreDetails(
 	tx: TenantTx,
+	actor: Actor,
 	input: { version: number; values: StoreValues }
 ): Promise<SaveOutcome<StoreValues>> {
+	onlyOwner(actor);
 	const row = await lockSettings(tx);
 	const { fields, openingHours, problems } = readStore(input.values);
 	if (row.version !== input.version) {
-		const stored = readStore((await storeDetails(tx)).values);
+		const stored = readStore((await storeDetails(tx, actor)).values);
 		const same =
 			!Object.keys(problems).length &&
 			JSON.stringify([stored.fields, stored.openingHours]) ===

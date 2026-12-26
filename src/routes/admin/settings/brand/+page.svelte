@@ -20,8 +20,8 @@
 		failed={form}
 		saved={data.saved}
 	>
-		{#snippet preview(name, tagline, style)}
-			<BrandPreview {name} {tagline} {style} logo={data.logo} />
+		{#snippet preview(name, tagline, style, logo)}
+			<BrandPreview {name} {tagline} {style} {logo} />
 		{/snippet}
 	</BrandForm>
 {/key}

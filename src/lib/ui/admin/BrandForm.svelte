@@ -27,8 +27,8 @@
 		favicon: string | null;
 		failed: Failed | null;
 		saved: boolean;
-		/** The shop's own parts, drawn with what is typed. */
-		preview: Snippet<[name: string, tagline: string, style: string]>;
+		/** The shop's own parts, drawn with what is typed and chosen. */
+		preview: Snippet<[name: string, tagline: string, style: string, logo: string | null]>;
 	};
 
 	let { values: stored, version, key, logo, favicon, failed, saved, preview }: Props = $props();
@@ -41,6 +41,8 @@
 		interactive = true;
 	});
 	let logoDirty = $state(false);
+	let chosenLogo = $state<string | null>(null);
+	let removingLogo = $state(false);
 	let faviconDirty = $state(false);
 	const dirty = $derived(
 		!!failed || standard || logoDirty || faviconDirty || JSON.stringify(values) !== original
@@ -163,7 +165,12 @@
 					}
 				</style>
 			</noscript>
-			{@render preview(values.name, values.tagline, style)}
+			{@render preview(
+				values.name,
+				values.tagline,
+				style,
+				chosenLogo ?? (removingLogo ? null : logo)
+			)}
 			<PictureField
 				name="logo"
 				removeName="remove-logo"
@@ -175,6 +182,8 @@
 				removable
 				error={pictureError('logo')}
 				bind:dirty={logoDirty}
+				bind:chosen={chosenLogo}
+				bind:removing={removingLogo}
 			/>
 			<PictureField
 				name="favicon"

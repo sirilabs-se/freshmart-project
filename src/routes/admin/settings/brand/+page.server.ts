@@ -7,8 +7,8 @@ import { submitBrand } from '#lib/server/settings-editor.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async (event) => {
-	const { storeId } = requireOwner(event);
-	const found = await withTenant(storeId, (tx) => brandSettings(tx));
+	const owner = requireOwner(event);
+	const found = await withTenant(owner.storeId, (tx) => brandSettings(tx, owner));
 	const { logoKey, faviconKey, ...shown } = found;
 	return {
 		...shown,
@@ -21,7 +21,6 @@ export const load: PageServerLoad = async (event) => {
 
 export const actions: Actions = {
 	save: (event) => {
-		const { storeId } = requireOwner(event);
-		return submitBrand(event, storeId);
+		return submitBrand(event, requireOwner(event));
 	}
 };

@@ -94,7 +94,8 @@ export function testPostcode(text: string, postcode: string): boolean | null {
 
 export function readDelivery(values: DeliveryValues) {
 	const problems: Problems<DeliveryValues> = {};
-	const deliveryFeeOre = parseAmount(values.fee);
+	// Delivery may be free. parseAmount is made for prices, which are above 0.
+	const deliveryFeeOre = /^0+([.,]0{1,2})?$/.test(values.fee.trim()) ? 0 : parseAmount(values.fee);
 	if (!values.fee.trim()) problems.fee = 'required';
 	else if (deliveryFeeOre === null) problems.fee = 'amount';
 	const freeFrom = values.freeFrom.trim() ? parseAmount(values.freeFrom) : null;

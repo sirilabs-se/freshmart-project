@@ -22,6 +22,10 @@
 		/** Shown when there is no picture and one is expected. */
 		missing?: string;
 		dirty?: boolean;
+		/** The chosen file as it looks, before it is saved. */
+		chosen?: string | null;
+		/** Whether the box that removes the picture is ticked. */
+		removing?: boolean;
 	};
 
 	let {
@@ -35,15 +39,14 @@
 		removable,
 		error,
 		missing,
-		dirty = $bindable(false)
+		dirty = $bindable(false),
+		chosen = $bindable(null),
+		removing = $bindable(false)
 	}: Props = $props();
 
-	/** The chosen file as it looks, before it is saved. */
-	let chosen = $state<string | null>(null);
 	let tooBig = $state(false);
-	let remove = $state(false);
 	$effect(() => {
-		dirty = !!chosen || remove;
+		dirty = !!chosen || removing;
 	});
 
 	function choose(input: HTMLInputElement) {
@@ -92,7 +95,7 @@
 	</div>
 	{#if current && removable}
 		<label class="flex min-h-11 items-center gap-3">
-			<input type="checkbox" name={removeName} class="size-5 shrink-0" bind:checked={remove} />
+			<input type="checkbox" name={removeName} class="size-5 shrink-0" bind:checked={removing} />
 			{m.admin_product_picture_remove()}
 		</label>
 	{/if}

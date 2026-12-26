@@ -122,6 +122,8 @@
 				<p role="status">
 					{#if answer !== null}
 						{answer ? m.admin_settings_test_yes() : m.admin_settings_test_no()}
+					{:else if postcode.trim()}
+						{m.admin_settings_test_digits()}
 					{/if}
 				</p>
 			</div>

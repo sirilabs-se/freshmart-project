@@ -954,5 +954,6 @@
 	"admin_import_error_cells": "Raden har fler celler än rubrikraden. Sätt citattecken runt ett värde med kommatecken, till exempel \"39,90\".",
 	"admin_import_faults_more": "Och {count} fel till.",
 	"admin_import_new": "ny",
-	"admin_import_running": "Importerar. Det kan ta en stund."
+	"admin_import_running": "Importerar. Det kan ta en stund.",
+	"admin_settings_test_digits": "Skriv alla fem siffrorna."
 }

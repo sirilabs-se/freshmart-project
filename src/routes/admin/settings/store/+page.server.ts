@@ -6,9 +6,9 @@ import { submitStore } from '#lib/server/settings-editor.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async (event) => {
-	const { storeId } = requireOwner(event);
+	const owner = requireOwner(event);
 	return {
-		...(await withTenant(storeId, (tx) => storeDetails(tx))),
+		...(await withTenant(owner.storeId, (tx) => storeDetails(tx, owner))),
 		key: randomUUID(),
 		saved: event.url.searchParams.has('saved')
 	};
@@ -16,7 +16,6 @@ export const load: PageServerLoad = async (event) => {
 
 export const actions: Actions = {
 	save: (event) => {
-		const { storeId } = requireOwner(event);
-		return submitStore(event, storeId);
+		return submitStore(event, requireOwner(event));
 	}
 };

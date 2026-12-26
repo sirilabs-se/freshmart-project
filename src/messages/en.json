@@ -954,5 +954,6 @@
 	"admin_import_error_cells": "The row has more cells than the header. Put quotation marks around a value with a comma, such as \"39,90\".",
 	"admin_import_faults_more": "And {count} more faults.",
 	"admin_import_new": "new",
-	"admin_import_running": "Importing. This may take a while."
+	"admin_import_running": "Importing. This may take a while.",
+	"admin_settings_test_digits": "Write all five digits."
 }

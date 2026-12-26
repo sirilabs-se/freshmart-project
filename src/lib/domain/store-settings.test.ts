@@ -64,3 +64,15 @@ describe('the forms', () => {
 		expect(readStore({ ...store, orderPrefix: ' ab ' }).fields.orderPrefix).toBe('AB');
 	});
 });
+
+describe('a delivery fee of 0', () => {
+	it('is accepted, and free delivery from 0 is not', () => {
+		for (const fee of ['0', '0,00', ' 0.0 ']) {
+			const read = readDelivery({ fee, freeFrom: '', deliveryText: '', postcodes: '111' });
+			expect(read.problems, fee).toEqual({});
+			expect(read.fields.deliveryFeeOre).toBe(0);
+		}
+		const from = readDelivery({ fee: '1', freeFrom: '0', deliveryText: '', postcodes: '111' });
+		expect(from.problems).toEqual({ freeFrom: 'amount' });
+	});
+});

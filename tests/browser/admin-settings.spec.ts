@@ -90,6 +90,9 @@ for (const javaScriptEnabled of [true, false]) {
 				.getByLabel('Choose a picture')
 				.last()
 				.setInputFiles(await picture(60, 300));
+			// The preview shows the logo just chosen.
+			if (javaScriptEnabled)
+				await expect(page.locator('section img').first()).toHaveAttribute('src', /^blob:/);
 			await button(page, 'Save').click();
 			await expect(saved(page)).toBeVisible();
 
@@ -102,17 +105,26 @@ for (const javaScriptEnabled of [true, false]) {
 			}
 			await page.goto(at(host, '/'));
 			await expect(page.getByRole('banner').getByRole('link', { name })).toBeVisible();
+			await page.setViewportSize({ width: 1024, height: 800 });
+			const written = await page.getByRole('banner').getByText(name).boundingBox();
+			// At most three lines.
+			expect(written!.height).toBeLessThanOrEqual(75);
+			await page.setViewportSize({ width: 1280, height: 800 });
 			const icon = await page.locator('link[rel="apple-touch-icon"]').getAttribute('href');
 			// The page may give the address with or without the host.
 			const served = await page.request.get(new URL(icon!, at(host)).href);
 			expect(served.headers()['content-type']).toBe('image/png');
 
 			await open(page, '/admin/settings/delivery');
-			await field(page, 'Delivery fee').fill('59');
+			await field(page, 'Delivery fee').fill('0');
 			await field(page, 'Postcodes').fill('');
 			await button(page, 'Save').click();
 			await expect(page.getByRole('alert')).toContainText('nobody can order');
 			await field(page, 'Postcodes').fill('111\n222');
+			if (javaScriptEnabled) {
+				await field(page, 'Test a postcode').fill('111');
+				await expect(page.getByText('Write all five digits.')).toBeVisible();
+			}
 			await field(page, 'Test a postcode').fill('111 22');
 			if (!javaScriptEnabled) await button(page, 'Test').click();
 			await expect(page.getByText('We deliver there.')).toBeVisible();

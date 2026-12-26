@@ -7,6 +7,7 @@ import { sql } from 'drizzle-orm';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type pg from 'pg';
+import type { TenantTx } from '#lib/server/db/tenant.ts';
 import { createWithTenant, type WithTenant } from '#lib/server/db/tenant.ts';
 import { createLocalStorage } from '#lib/server/storage/local.ts';
 import { deleteUnusedPictures } from '#lib/server/storage/clean-up.ts';
@@ -24,6 +25,7 @@ import {
 	usedBrandKeys
 } from './store-admin.ts';
 
+const owner = { role: 'owner' } as const;
 let platform: pg.Pool;
 let app: pg.Pool;
 let withTenant: WithTenant;
@@ -46,14 +48,15 @@ afterAll(async () => {
 
 const brand = (version: number, name: string) =>
 	withTenant(a.tenantId, (tx) =>
-		saveBrand(tx, {
+		saveBrand(tx, owner, {
 			version,
 			values: { name, tagline: 'Fresh', brandColor: '#123456', accentColor: '' },
 			logo: undefined,
 			favicon: undefined
 		})
 	);
-const versionOf = () => withTenant(a.tenantId, async (tx) => (await brandSettings(tx)).version);
+const versionOf = () =>
+	withTenant(a.tenantId, async (tx) => (await brandSettings(tx, owner)).version);
 const nameOf = async (store: TestStore) =>
 	(
 		await platform.query<{ name: string }>('select name from tenants where id = $1', [
@@ -101,8 +104,8 @@ describe('the brand', () => {
 			problem: 'picture-type'
 		});
 		await withTenant(a.tenantId, async (tx) =>
-			saveBrand(tx, {
-				...(await brandSettings(tx)),
+			saveBrand(tx, owner, {
+				...(await brandSettings(tx, owner)),
 				logo: undefined,
 				favicon: { key: made.key }
 			})
@@ -121,8 +124,8 @@ describe('the brand', () => {
 describe('delivery and the store', () => {
 	const delivery = async (postcodes: string, confirmed = false) =>
 		withTenant(a.tenantId, async (tx) =>
-			saveDelivery(tx, {
-				version: (await deliverySettings(tx)).version,
+			saveDelivery(tx, owner, {
+				version: (await deliverySettings(tx, owner)).version,
 				values: { fee: '39', freeFrom: '', deliveryText: '', postcodes },
 				confirmed
 			})
@@ -133,22 +136,57 @@ describe('delivery and the store', () => {
 		expect(await delivery('1\n111')).toMatchObject({ status: 'invalid', faulty: ['1'] });
 		expect(await delivery('')).toEqual({ status: 'confirm' });
 		expect(
-			await withTenant(a.tenantId, async (tx) => (await deliverySettings(tx)).values)
+			await withTenant(a.tenantId, async (tx) => (await deliverySettings(tx, owner)).values)
 		).toMatchObject({ fee: '39,00', postcodes: '111\n22222' });
 		expect(await delivery('', true)).toEqual({ status: 'done' });
 		expect(
-			await withTenant(b.tenantId, async (tx) => (await deliverySettings(tx)).values.postcodes)
+			await withTenant(
+				b.tenantId,
+				async (tx) => (await deliverySettings(tx, owner)).values.postcodes
+			)
 		).toBe('123');
 	});
 
 	it('gives orders around a new prefix different numbers', async () => {
 		const first = await withTenant(a.tenantId, nextOrderNumber);
 		await withTenant(a.tenantId, async (tx) => {
-			const { version, values } = await storeDetails(tx);
-			await saveStoreDetails(tx, { version, values: { ...values, orderPrefix: 'NY' } });
+			const { version, values } = await storeDetails(tx, owner);
+			await saveStoreDetails(tx, owner, { version, values: { ...values, orderPrefix: 'NY' } });
 		});
 		const second = await withTenant(a.tenantId, nextOrderNumber);
 		expect(second).toMatch(/^NY/);
 		expect(Number(second.slice(2))).toBe(Number(first.replace(/^[A-Z]+/, '')) + 1);
+	});
+});
+
+describe('who may', () => {
+	it('lets only an owner read or change the settings', async () => {
+		for (const role of ['staff', 'customer'] as const) {
+			const actor = { role };
+			const steps: ((tx: TenantTx) => Promise<unknown>)[] = [
+				(tx) => brandSettings(tx, actor),
+				(tx) => deliverySettings(tx, actor),
+				(tx) => storeDetails(tx, actor),
+				(tx) =>
+					saveBrand(tx, actor, {
+						version: 1,
+						values: { name: 'N', tagline: '', brandColor: '', accentColor: '' },
+						logo: undefined,
+						favicon: undefined
+					}),
+				(tx) =>
+					saveDelivery(tx, actor, {
+						version: 1,
+						values: { fee: '0', freeFrom: '', deliveryText: '', postcodes: '' },
+						confirmed: true
+					}),
+				async (tx) => {
+					const { values } = await storeDetails(tx, owner);
+					return saveStoreDetails(tx, actor, { version: 1, values });
+				}
+			];
+			for (const step of steps)
+				await expect(withTenant(a.tenantId, step)).rejects.toThrow('Only an owner');
+		}
 	});
 });

@@ -2,6 +2,7 @@
 import { error, fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import { z } from 'zod';
 import { settingsLimits } from '#lib/domain/store-settings.ts';
+import type { Actor } from '#lib/server/actor.ts';
 import { textField } from '#lib/server/admin-form.ts';
 import { withTenant } from '#lib/server/db/index.ts';
 import {
@@ -22,7 +23,11 @@ async function readForm<Field extends string>(event: RequestEvent, fields: reado
 	const key = z.uuid().safeParse(data.get('key'));
 	if (!version.success || !key.success) error(400);
 	const values = Object.fromEntries(
-		fields.map((field) => [field, textField.parse(data.get(field)).replaceAll('\r\n', '\n')])
+		fields.map((field) => [
+			field,
+			// The database takes no NUL character.
+			textField.parse(data.get(field)).replaceAll('\u0000', '').replaceAll('\r\n', '\n')
+		])
 	) as Record<Field, string>;
 	return { data, version: version.data, key: key.data, values };
 }
@@ -38,7 +43,8 @@ async function picture(data: FormData, field: 'logo' | 'favicon', storeId: strin
 	return data.has(`remove-${field}`) ? ('remove' as const) : undefined;
 }
 
-export async function submitBrand(event: RequestEvent, storeId: string) {
+export async function submitBrand(event: RequestEvent, owner: Actor & { storeId: string }) {
+	const { storeId } = owner;
 	const form = await readForm(event, ['name', 'tagline', 'brandColor', 'accentColor']);
 	const { data, version, key } = form;
 	const values = data.has('standardColours')
@@ -54,7 +60,7 @@ export async function submitBrand(event: RequestEvent, storeId: string) {
 	// Nothing is saved while a file is refused.
 	if (pictures.logo || pictures.favicon) return fail(400, { ...failed, problems: {} });
 	const outcome = await withTenant(storeId, (tx) =>
-		saveBrand(tx, {
+		saveBrand(tx, owner, {
 			version,
 			values,
 			logo: logo as Exclude<typeof logo, { problem: unknown }>,
@@ -72,7 +78,8 @@ export async function submitBrand(event: RequestEvent, storeId: string) {
 	});
 }
 
-export async function submitDelivery(event: RequestEvent, storeId: string) {
+export async function submitDelivery(event: RequestEvent, owner: Actor & { storeId: string }) {
+	const { storeId } = owner;
 	const { data, version, key, values } = await readForm(event, [
 		'fee',
 		'freeFrom',
@@ -80,7 +87,7 @@ export async function submitDelivery(event: RequestEvent, storeId: string) {
 		'postcodes'
 	]);
 	const outcome = await withTenant(storeId, (tx) =>
-		saveDelivery(tx, { version, values, confirmed: data.has('confirmEmpty') })
+		saveDelivery(tx, owner, { version, values, confirmed: data.has('confirmEmpty') })
 	);
 	if (outcome.status === 'done') redirect(303, '/admin/settings/delivery?saved');
 	return fail(outcome.status === 'changed' ? 409 : 400, {
@@ -94,7 +101,8 @@ export async function submitDelivery(event: RequestEvent, storeId: string) {
 	});
 }
 
-export async function submitStore(event: RequestEvent, storeId: string) {
+export async function submitStore(event: RequestEvent, owner: Actor & { storeId: string }) {
+	const { storeId } = owner;
 	const { version, key, values } = await readForm(event, [
 		'legalName',
 		'orgNumber',
@@ -108,7 +116,9 @@ export async function submitStore(event: RequestEvent, storeId: string) {
 		'defaultLocale',
 		'orderPrefix'
 	]);
-	const outcome = await withTenant(storeId, (tx) => saveStoreDetails(tx, { version, values }));
+	const outcome = await withTenant(storeId, (tx) =>
+		saveStoreDetails(tx, owner, { version, values })
+	);
 	if (outcome.status === 'done') {
 		forgetStore(storeId);
 		redirect(303, '/admin/settings/store?saved');

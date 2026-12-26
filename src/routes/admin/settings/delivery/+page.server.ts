@@ -7,9 +7,9 @@ import { submitDelivery } from '#lib/server/settings-editor.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async (event) => {
-	const { storeId } = requireOwner(event);
+	const owner = requireOwner(event);
 	return {
-		...(await withTenant(storeId, (tx) => deliverySettings(tx))),
+		...(await withTenant(owner.storeId, (tx) => deliverySettings(tx, owner))),
 		key: randomUUID(),
 		saved: event.url.searchParams.has('saved')
 	};
@@ -17,8 +17,7 @@ export const load: PageServerLoad = async (event) => {
 
 export const actions: Actions = {
 	save: (event) => {
-		const { storeId } = requireOwner(event);
-		return submitDelivery(event, storeId);
+		return submitDelivery(event, requireOwner(event));
 	},
 	// Without JavaScript: the answer for a postcode, from what is typed.
 	test: async (event) => {

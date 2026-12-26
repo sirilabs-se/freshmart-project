@@ -110,7 +110,7 @@
 			onclick={() => (menuOpen = true)}
 		/>
 		<!-- On wide screens the name stays whole: the search box and the street give way. -->
-		<div class="min-w-0 lg:max-w-72 lg:shrink-0">
+		<div class="min-w-0 lg:max-w-80 lg:shrink-0">
 			<Logo logo={shop.logo} name={shop.name} tagline={shop.tagline} taglineLang={storeLang} />
 		</div>
 		<!-- In a row of its own on small screens. -->
