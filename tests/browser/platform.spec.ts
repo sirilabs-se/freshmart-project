@@ -211,3 +211,38 @@ test('store pages are not on the platform’s hostname', async () => {
 	for (const path of ['/login', '/cart', '/admin/orders'])
 		expect((await request(host, path)).status, path).toBe(404);
 });
+
+test('after signing out and pressing Back, the first sign-in works', async ({ page }) => {
+	await open(page, '/platform/login');
+	await fill(page);
+	await button(page, 'Sign in').click();
+	await page.waitForURL(at(host, '/platform'));
+	await button(page, 'Sign out').click();
+	await page.waitForURL(at(host, '/platform/login'));
+	await page.waitForLoadState('networkidle');
+	await page.goBack();
+	await page.waitForLoadState('networkidle');
+	// Named, so the form posts to the sign-in whatever address it is shown at.
+	await expect(page.locator('form')).toHaveAttribute('action', '/platform/login');
+	await fill(page);
+	await button(page, 'Sign in').click();
+	await expect(page.getByRole('heading', { name: 'Stores' })).toBeVisible();
+	await expect(page).toHaveURL(at(host, '/platform'));
+});
+
+test('signing out without a connection leaves a page that can be reloaded', async ({ page }) => {
+	await open(page, '/platform/login');
+	await fill(page);
+	await button(page, 'Sign in').click();
+	await page.waitForURL(at(host, '/platform'));
+	await page.waitForLoadState('networkidle');
+	await page.route('**/*', (route) =>
+		route.request().method() === 'POST' ? route.abort() : route.fallback()
+	);
+	// The browser's own "no connection" page, not the app's error page.
+	await button(page, 'Sign out').click();
+	await page.waitForURL(/^chrome-error:/);
+	await page.unrouteAll();
+	await open(page, '/platform');
+	await expect(page.getByRole('heading', { name: 'Stores' })).toBeVisible();
+});

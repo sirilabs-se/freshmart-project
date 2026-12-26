@@ -1,5 +1,5 @@
 // The way in for platform admin, as fm_platform, which sees every store. Only the module
-// `platform` and the notification worker may use it (.dependency-cruiser.js).
+// `platform` may use it (.dependency-cruiser.js).
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { createPlatformDb, type PlatformDb } from './platform-pool.ts';
 

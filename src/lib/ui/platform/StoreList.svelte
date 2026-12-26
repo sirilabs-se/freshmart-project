@@ -1,6 +1,5 @@
 <!-- Every store, for platform admin. -->
 <script lang="ts">
-	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { m } from '#lib/paraglide/messages.js';
 	import Button from '#lib/ui/Button.svelte';
@@ -25,7 +24,8 @@
 <div class="mx-auto max-w-4xl px-4 py-6">
 	<header class="flex flex-wrap items-center justify-between gap-3">
 		<p class="font-semibold text-muted">{m.platform_title()}</p>
-		<form method="POST" action="?/signOut" {@attach enhance()}>
+		<!-- A plain form: without a connection the browser says so, and the page can be reloaded. -->
+		<form method="POST" action="?/signOut">
 			<Button type="submit" variant="secondary">{m.sign_out()}</Button>
 		</form>
 	</header>

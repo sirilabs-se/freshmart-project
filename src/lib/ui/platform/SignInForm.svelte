@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { enhance, type SubmitFunction } from '$app/forms';
+	import { resolve } from '$app/paths';
 	import type { Problems } from '#lib/domain/account.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import Button from '#lib/ui/Button.svelte';
@@ -57,7 +58,14 @@
 
 <main class="mx-auto grid max-w-md gap-4 px-4 py-10">
 	<h1 class="text-2xl font-bold tracking-tight wrap-anywhere">{m.platform_title()}</h1>
-	<form method="POST" novalidate class="card grid gap-4 p-5" {@attach enhance(send)}>
+	<!-- The action is named, so that the form posts here whatever address it is shown at. -->
+	<form
+		method="POST"
+		action={resolve('/platform/login')}
+		novalidate
+		class="card grid gap-4 p-5"
+		{@attach enhance(send)}
+	>
 		{#if message}
 			<p role="alert" tabindex="-1" class="error">{message}</p>
 		{/if}
