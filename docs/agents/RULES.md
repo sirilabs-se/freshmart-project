@@ -10,7 +10,7 @@ The brackets say what catches a mistake. `npm run verify` runs all the automated
 - The commit hook MUST NOT be bypassed. If it rejects a message, fix the message. [review]
 
 ## Keeping stores apart
-- Store data MUST be reached only through `withTenant()`, and module functions MUST take a `TenantTx`. The only exception is the read-only `readPlatform()`, for the platform tables before the store is known, as in the hostname lookup. [type check]
+- Store data MUST be reached only through `withTenant()`, and module functions MUST take a `TenantTx`. There are two exceptions: the read-only `readPlatform()`, for the platform tables before the store is known, as in the hostname lookup; and `withPlatform()` with a `PlatformTx`, for platform admin only. Row-level security does not filter there, so the caller MUST check for a platform admin first, and every query for one store MUST name that store. [type check, lint, review]
 - The store MUST come from the hostname, through `event.locals`, never from a form or address parameter. [review]
 - Every table with `tenant_id` MUST have row-level security, both policies, and the tenant in its keys. The only exception is `tenant_domains`, because the hostname is looked up before the store is known. [test]
 - Every feature that stores data MUST have a test showing that one store cannot read or change another's. [test]

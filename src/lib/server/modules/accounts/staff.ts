@@ -162,7 +162,10 @@ export type OwnerInviteOutcome = { status: 'done' | 'has-role' | 'has-owner' } |
 
 export type OwnerState =
 	| { hasOwner: true }
-	| { hasOwner: false; invite: { email: string; expiresAt: Date; works: boolean } | null };
+	| {
+			hasOwner: false;
+			invite: { email: string; sentAt: Date; expiresAt: Date; works: boolean } | null;
+	  };
 
 /**
  * One at a time for a store's first owner: the platform's invite and the accepting of one. Taken
@@ -317,7 +320,14 @@ export function createStaffFlows(withTenant: WithTenant) {
 				.limit(1);
 			return {
 				hasOwner: false,
-				invite: invite ? { ...invite, works: invite.expiresAt > now } : null
+				invite: invite
+					? {
+							...invite,
+							// Each send makes a new link with the same life.
+							sentAt: new Date(invite.expiresAt.getTime() - inviteLife),
+							works: invite.expiresAt > now
+						}
+					: null
 			};
 		});
 	}

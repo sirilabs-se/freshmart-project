@@ -301,6 +301,7 @@ test('a lost connection keeps what is typed', async ({ page }) => {
 	await field(page, 'Invite this email address').fill('other@example.com');
 	await button(page, 'Send invite').click();
 	await expect(page.getByRole('alert')).toContainText('Check the connection');
+	await expect(page.getByRole('alert')).toBeFocused();
 	await expect(field(page, 'Invite this email address')).toHaveValue('other@example.com');
 });
 
@@ -323,14 +324,18 @@ test('an invite is sent again, also to another address, until the limit', async 
 	await page.goBack();
 	await ready(page);
 	// Three in an hour to one address.
+	const lastSent = page.getByText('Last sent:');
 	for (let sent = 1; sent < 3; sent++) {
+		const before = await lastSent.innerText();
+		// The time is shown to the second.
+		await page.waitForTimeout(1000);
 		await button(page, 'Send again').click();
+		await expect(lastSent).not.toHaveText(before);
 		await expect(saved(page, 'The invite is sent.')).toBeVisible();
-		await page.reload();
-		await ready(page);
 	}
 	await button(page, 'Send again').click();
 	await expect(page.getByRole('alert')).toContainText('Too many tries');
+	await expect(page.getByRole('alert')).toBeFocused();
 });
 
 test('the new pages refuse a request without an admin', async () => {

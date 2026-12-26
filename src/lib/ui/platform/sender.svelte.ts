@@ -15,7 +15,9 @@ export function createSender() {
 			if (result.type === 'error') lost = true;
 			else await update({ reset: false });
 			await tick();
-			formElement.querySelector<HTMLElement>('[role="alert"], [aria-invalid="true"]')?.focus();
+			// The form is gone when the store got an owner meanwhile; the page then says so.
+			const where = formElement.isConnected ? formElement : document;
+			where.querySelector<HTMLElement>('[role="alert"], [aria-invalid="true"]')?.focus();
 		};
 	};
 	return {

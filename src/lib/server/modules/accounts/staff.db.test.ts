@@ -238,7 +238,7 @@ describe('the platform’s invite of a first owner', () => {
 		const until = new Date(now.getTime() + 7 * 24 * 60 * 60_000);
 		expect(await staff.ownerState(admin, store.tenantId, now)).toEqual({
 			hasOwner: false,
-			invite: { email: 'boss@example.com', expiresAt: until, works: true }
+			invite: { email: 'boss@example.com', sentAt: now, expiresAt: until, works: true }
 		});
 		expect(await staff.ownerState(admin, store.tenantId, until)).toMatchObject({
 			invite: { works: false }

@@ -17,10 +17,15 @@
 		};
 		owner:
 			| { hasOwner: true }
-			| { hasOwner: false; invite: { email: string; works: boolean; until: string } | null };
+			| {
+					hasOwner: false;
+					invite: { email: string; works: boolean; sent: string; until: string } | null;
+			  };
 		/** What became of the invite just sent. */
 		sent: 'sent' | 'failed' | null;
 		form: {
+			/** The form that was sent. */
+			from?: 'invite' | 'again';
 			email?: string;
 			emailProblem?: 'empty' | 'invalid';
 			problem?: 'has-owner' | 'has-role' | 'failed' | 'too-many' | 'done';
@@ -30,23 +35,29 @@
 
 	let { store, owner, sent, form }: Props = $props();
 
-	const sender = createSender();
+	const again = createSender();
+	const invite = createSender();
 	const action = $derived(resolve('/platform/stores/[id]', { id: store.id }));
 	const emailError = $derived(
 		form?.emailProblem && (form.emailProblem === 'empty' ? m.email_empty() : m.email_invalid())
 	);
-	const problem = $derived(
-		sender.lost
-			? m.platform_offline()
-			: form?.problem === 'has-owner'
-				? m.platform_invite_has_owner()
-				: form?.problem === 'has-role'
-					? m.platform_invite_has_role()
-					: form?.problem === 'too-many'
-						? m.too_many({ minutes: form.minutes ?? 1 })
-						: form?.problem === 'failed' || (sent === 'failed' && !form)
-							? m.platform_invite_failed()
-							: undefined
+	const refusal = $derived(
+		form?.problem === 'has-owner'
+			? m.platform_invite_has_owner()
+			: form?.problem === 'has-role'
+				? m.platform_invite_has_role()
+				: form?.problem === 'too-many'
+					? m.too_many({ minutes: form.minutes ?? 1 })
+					: form?.problem === 'failed' || (sent === 'failed' && !form)
+						? m.platform_invite_failed()
+						: undefined
+	);
+	const againProblem = $derived(
+		again.lost ? m.platform_offline() : form?.from === 'again' ? refusal : undefined
+	);
+	// Also what is said when the page is opened after an invite that failed.
+	const inviteProblem = $derived(
+		invite.lost ? m.platform_offline() : form?.from === 'again' ? undefined : refusal
 	);
 </script>
 
@@ -80,10 +91,9 @@
 		<p role="status" class="font-semibold text-brand-800">
 			{#if sent === 'sent' && !form}{m.platform_invite_sent()}{/if}
 		</p>
-		{#if problem}
-			<p role="alert" tabindex="-1" class="error">{problem}</p>
-		{/if}
 		{#if owner.hasOwner}
+			<!-- There are no forms any more to say it in. -->
+			{#if refusal}<p role="alert" tabindex="-1" class="error">{refusal}</p>{/if}
 			<p>{m.platform_owner_has()}</p>
 		{:else}
 			<p>{m.platform_owner_none()}</p>
@@ -93,7 +103,16 @@
 						? m.platform_invited({ email: owner.invite.email, date: owner.invite.until })
 						: m.platform_invite_expired({ email: owner.invite.email })}
 				</p>
-				<form method="POST" action="{action}?/again" {@attach enhance(sender.send)}>
+				<p>{m.platform_last_sent({ time: owner.invite.sent })}</p>
+				<form
+					method="POST"
+					action="{action}?/again"
+					class="grid justify-items-start gap-2"
+					{@attach enhance(again.send)}
+				>
+					{#if againProblem}
+						<p role="alert" tabindex="-1" class="error">{againProblem}</p>
+					{/if}
 					<Button type="submit" variant="secondary">{m.platform_send_again()}</Button>
 				</form>
 			{/if}
@@ -102,8 +121,11 @@
 				action="{action}?/invite"
 				novalidate
 				class="grid gap-3"
-				{@attach enhance(sender.send)}
+				{@attach enhance(invite.send)}
 			>
+				{#if inviteProblem}
+					<p role="alert" tabindex="-1" class="error">{inviteProblem}</p>
+				{/if}
 				<Field
 					label={m.platform_other_email()}
 					name="email"

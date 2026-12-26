@@ -1,6 +1,6 @@
 import { error, fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import { PLATFORM_DOMAIN } from '$app/env/private';
-import { formatDate } from '#lib/domain/format-date.ts';
+import { formatDate, formatExactTime } from '#lib/domain/format-date.ts';
 import { getLocale } from '#lib/paraglide/runtime.js';
 import { emailForm, normalizedEmail, uuidOrNull } from '#lib/server/account-input.ts';
 import { ownerState } from '#lib/server/modules/accounts/index.ts';
@@ -41,6 +41,7 @@ export const load: PageServerLoad = async (event) => {
 					invite: owner.invite && {
 						email: owner.invite.email,
 						works: owner.invite.works,
+						sent: formatExactTime(owner.invite.sentAt, getLocale()),
 						until: formatDate(owner.invite.expiresAt, getLocale())
 					}
 				},
@@ -48,17 +49,24 @@ export const load: PageServerLoad = async (event) => {
 	};
 };
 
-async function send(event: RequestEvent, admin: PlatformAdmin, email: string) {
+/** `from` is the form that was sent, where a problem is shown. */
+async function send(
+	event: RequestEvent,
+	admin: PlatformAdmin,
+	email: string,
+	from: 'invite' | 'again'
+) {
 	const found = await find(admin, event);
 	const result = await sendOwnerInvite(event, admin, found, email);
 	if (result.status === 'done') redirect(303, `/platform/stores/${found.id}?invite=sent`);
 	if (result.status === 'too-many')
 		return fail(429, {
+			from,
 			email,
 			problem: result.status,
 			minutes: minutesUntil(result.retryAt, new Date())
 		});
-	return fail(400, { email, problem: result.status });
+	return fail(400, { from, email, problem: result.status });
 }
 
 export const actions: Actions = {
@@ -71,7 +79,7 @@ export const actions: Actions = {
 				email: input.email,
 				emailProblem: input.email.trim() ? ('invalid' as const) : ('empty' as const)
 			});
-		return send(event, admin, email);
+		return send(event, admin, email, 'invite');
 	},
 	// To the address that was invited last, as the server knows it.
 	again: async (event) => {
@@ -80,6 +88,6 @@ export const actions: Actions = {
 		const owner = await ownerState(admin, found.id, new Date());
 		if (owner.hasOwner) return fail(400, { problem: 'has-owner' as const });
 		if (!owner.invite) redirect(303, `/platform/stores/${found.id}`);
-		return send(event, admin, owner.invite.email);
+		return send(event, admin, owner.invite.email, 'again');
 	}
 };
