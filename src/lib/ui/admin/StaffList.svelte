@@ -18,7 +18,7 @@
 			lastActive: string | null;
 		}[];
 		invites: { id: string; email: string; role: Role; expires: string }[];
-		done: 'invited' | 'changed' | 'removed' | 'withdrawn' | null;
+		done: 'invited' | 'changed' | 'removed' | 'withdrawn' | 'used' | null;
 		failed: {
 			values?: { email: string; role: string };
 			problem: string;
@@ -42,7 +42,8 @@
 				invited: m.admin_staff_invited,
 				changed: m.admin_product_saved,
 				removed: m.admin_staff_removed,
-				withdrawn: m.admin_staff_withdrawn
+				withdrawn: m.admin_staff_withdrawn,
+				used: m.admin_staff_used
 			}[done]()
 	);
 	const problemText = $derived(
@@ -57,13 +58,14 @@
 	);
 
 	let busy = $state(false);
+	let lost = $state(false);
 	const send: SubmitFunction = ({ cancel }) => {
 		if (busy) return cancel();
 		busy = true;
 		return async ({ result, update }) => {
 			busy = false;
-			if (result.type === 'error') alert(m.admin_product_offline());
-			else await update({ reset: false });
+			lost = result.type === 'error';
+			if (!lost) await update({ reset: false });
 		};
 	};
 </script>
@@ -76,6 +78,10 @@
 <p role="status" class="mt-2 font-semibold text-brand-800">{doneText}</p>
 {#if problemText && failed?.problem !== 'email'}
 	<p role="alert" class="card mt-2 max-w-3xl p-4">{problemText}</p>
+{/if}
+
+{#if lost}
+	<p role="alert" class="error mt-2">{m.admin_product_offline()}</p>
 {/if}
 
 <ul class="card mt-2 max-w-3xl divide-y divide-line">

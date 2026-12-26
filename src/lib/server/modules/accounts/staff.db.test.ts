@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 // Invites, roles and removal as fm_app (ADM-6): a link works once, there is always an owner, and
 // each store has its own.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -17,6 +18,8 @@ let flows: ReturnType<typeof createFlows>;
 let staff: ReturnType<typeof createStaffFlows>;
 let a: TestStore;
 let b: TestStore;
+/** The owner who sends the invites. */
+let inviter: string;
 
 beforeAll(async () => {
 	platform = platformPool();
@@ -25,6 +28,11 @@ beforeAll(async () => {
 	flows = createFlows(withTenant);
 	staff = createStaffFlows(withTenant);
 	[a, b] = [await addStore(platform, 'a'), await addStore(platform, 'b')];
+	inviter = randomUUID();
+	await platform.query(
+		`insert into accounts (id, tenant_id, email, role) values ($1, $2, 'first@example.com', 'owner')`,
+		[inviter, a.tenantId]
+	);
 });
 afterAll(async () => {
 	await app.end();
@@ -62,14 +70,16 @@ const accept = (token: string, store = a) =>
 	staff.acceptInvite(visit(store), { token, firstName: 'Eva', lastName: 'Ek', password });
 
 async function member(email: string, role: 'staff' | 'owner') {
-	await staff.invite(visit(), email, role);
+	await staff.invite(visit(), inviter, email, role);
 	await accept(await tokenFor(email));
 	return (await account(email)).id;
 }
 
 describe('an invite', () => {
 	it('gives nothing until accepted, and then works once', async () => {
-		expect(await staff.invite(visit(), 'new@example.com', 'staff')).toEqual({ status: 'done' });
+		expect(await staff.invite(visit(), inviter, 'new@example.com', 'staff')).toEqual({
+			status: 'done'
+		});
 		expect(await account('new@example.com')).toMatchObject({
 			role: 'customer',
 			password_hash: null
@@ -81,7 +91,7 @@ describe('an invite', () => {
 		const both = await Promise.all([accept(token), accept(token)]);
 		expect(both.map((each) => each.status).sort()).toEqual(['bad-link', 'ok']);
 		expect((await account('new@example.com')).role).toBe('staff');
-		expect(await staff.invite(visit(), 'new@example.com', 'owner')).toEqual({
+		expect(await staff.invite(visit(), inviter, 'new@example.com', 'owner')).toEqual({
 			status: 'has-role'
 		});
 	});
@@ -89,7 +99,7 @@ describe('an invite', () => {
 	it('takes an account that someone prepared away from them', async () => {
 		const email = 'prepared@example.com';
 		await flows.register(visit(), { email, password: 'Other-pass1!' });
-		await staff.invite(visit(), email, 'staff');
+		await staff.invite(visit(), inviter, email, 'staff');
 		// Registering again meanwhile neither gives the role nor loses the invite.
 		await flows.register(visit(), { email, password: 'Third-pass1!' });
 		expect((await account(email)).role).toBe('customer');
@@ -105,22 +115,24 @@ describe('an invite', () => {
 
 	it('stops working when replaced or withdrawn, and is limited', async () => {
 		const email = 'often@example.com';
-		await staff.invite(visit(), email, 'staff');
+		await staff.invite(visit(), inviter, email, 'staff');
 		const first = await tokenFor(email);
-		await staff.invite(visit(), email, 'staff');
+		await staff.invite(visit(), inviter, email, 'staff');
 		expect(await accept(first)).toEqual({ status: 'bad-link' });
 		const second = await tokenFor(email);
 		await withTenant(a.tenantId, async (tx) => {
 			const open = (await staffList(tx, now)).invites.find((each) => each.email === email)!;
-			await withdrawInvite(tx, open.id, now);
+			await withdrawInvite(tx, inviter, open.id, now);
 		});
 		expect(await accept(second)).toEqual({ status: 'bad-link' });
-		await staff.invite(visit(), email, 'staff');
-		expect(await staff.invite(visit(), email, 'staff')).toMatchObject({ status: 'too-many' });
+		await staff.invite(visit(), inviter, email, 'staff');
+		expect(await staff.invite(visit(), inviter, email, 'staff')).toMatchObject({
+			status: 'too-many'
+		});
 	});
 
 	it('that is never accepted leaves no account after a month', async () => {
-		await staff.invite(visit(), 'never@example.com', 'staff');
+		await staff.invite(visit(), inviter, 'never@example.com', 'staff');
 		const later = new Date(now.getTime() + 31 * 24 * 60 * 60_000);
 		await withTenant(a.tenantId, (tx) =>
 			cleanUp(tx, later, { open: true, locale: 'sv', loginLink: 'https://shop.example/login' })
@@ -133,6 +145,8 @@ describe('roles', () => {
 	it('leave an owner when two remove each other at once', async () => {
 		const one = await member('one@example.com', 'owner');
 		const two = await member('two@example.com', 'owner');
+		// Only those two are owners now.
+		await platform.query(`update accounts set role = 'customer' where id = $1`, [inviter]);
 		const outcomes = await Promise.all([
 			withTenant(a.tenantId, (tx) => removeStaff(tx, one, two)),
 			withTenant(a.tenantId, (tx) => changeRole(tx, two, one, 'staff'))
@@ -143,6 +157,7 @@ describe('roles', () => {
 		);
 		expect(owners.length).toBe(1);
 		expect(await withTenant(a.tenantId, (tx) => removeStaff(tx, one, one))).toBe('self');
+		await platform.query(`update accounts set role = 'owner' where id = $1`, [inviter]);
 	});
 
 	it('that are removed end the sessions, and stay within their store', async () => {
@@ -159,6 +174,30 @@ describe('roles', () => {
 		expect(
 			await withTenant(a.tenantId, (tx) => findSession(tx, signedIn.session.token, now))
 		).toBeNull();
-		expect(await staff.invite(visit(), 'gone@example.com', 'staff')).toEqual({ status: 'done' });
+		expect(await staff.invite(visit(), inviter, 'gone@example.com', 'staff')).toEqual({
+			status: 'done'
+		});
+	});
+});
+
+describe('an invite', () => {
+	it('is sent, sent again and withdrawn by an owner only', async () => {
+		const clerk = await member('clerk@example.com', 'staff');
+		await staff.invite(visit(), inviter, 'waiting@example.com', 'staff');
+		const open = (await withTenant(a.tenantId, (tx) => staffList(tx, now))).invites.find(
+			(each) => each.email === 'waiting@example.com'
+		)!;
+		expect(await staff.invite(visit(), clerk, 'other@example.com', 'owner')).toEqual({
+			status: 'not-owner'
+		});
+		expect(await account('other@example.com')).toBeUndefined();
+		expect(await staff.resendInvite(visit(), clerk, open.id)).toEqual({ status: 'not-owner' });
+		expect(await withTenant(a.tenantId, (tx) => withdrawInvite(tx, clerk, open.id, now))).toBe(
+			'not-owner'
+		);
+		await accept(await tokenFor('waiting@example.com'));
+		expect(await withTenant(a.tenantId, (tx) => withdrawInvite(tx, inviter, open.id, now))).toBe(
+			'used'
+		);
 	});
 });

@@ -209,3 +209,36 @@ for (const javaScriptEnabled of [true, false]) {
 		});
 	});
 }
+
+test('a lost connection keeps what is typed on the invite page', async ({ page }) => {
+	await signIn(page);
+	const email = `${randomUUID()}@example.com`;
+	await open(page, '/admin/settings/staff');
+	await field(page, 'Email address').fill(email);
+	await button(page, 'Send invite').click();
+	await expect(page.getByRole('status').filter({ hasText: 'sent' })).toBeVisible();
+	const { rows } = await platform.query<{ link: string }>(
+		`select payload->>'link' as link from notifications where tenant_id = $1 and recipient = $2`,
+		[store.tenantId, email]
+	);
+	const lose = () =>
+		page.route('**/*', (route) =>
+			route.request().method() === 'POST' ? route.abort() : route.fallback()
+		);
+
+	await lose();
+	await button(page, 'Send again').click();
+	await expect(page.getByRole('alert')).toContainText('Check the connection');
+	await page.unroute('**/*');
+
+	await open(page, `/invite${new URL(rows[0].link).search}`);
+	await field(page, 'First name').fill('Eva');
+	await field(page, 'Last name').fill('Ek');
+	await page.getByLabel('New password', { exact: true }).fill(password);
+	await page.getByLabel('Confirm password', { exact: true }).fill(password);
+	await lose();
+	await button(page, 'Accept the invite').click();
+	await expect(page.getByRole('alert')).toContainText('Check the connection');
+	await expect(field(page, 'First name')).toHaveValue('Eva');
+	await expect(page.getByLabel('New password', { exact: true })).toHaveValue(password);
+});

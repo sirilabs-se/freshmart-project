@@ -71,11 +71,13 @@ const focusProblem = (form: HTMLFormElement) =>
 /**
  * For `use:enhance`. `check` runs the rules before anything is sent and returns true if the form
  * may go. After an answer the fields keep what was typed, except the passwords, and the first
- * problem gets the focus, as without JavaScript.
+ * problem gets the focus, as without JavaScript. With `lost`, a lost connection leaves the form
+ * as it is and is told to it.
  */
 export function enhanceAccountForm(
 	check: (data: FormData) => boolean,
-	done: () => void = () => {}
+	done: () => void = () => {},
+	lost?: (lost: boolean) => void
 ): SubmitFunction {
 	return async ({ formData, formElement, cancel }) => {
 		if (!check(formData)) {
@@ -85,6 +87,8 @@ export function enhanceAccountForm(
 			return;
 		}
 		return async ({ result, update }) => {
+			lost?.(result.type === 'error');
+			if (lost && result.type === 'error') return;
 			await update({ reset: false });
 			done();
 			if (result.type !== 'failure') return;

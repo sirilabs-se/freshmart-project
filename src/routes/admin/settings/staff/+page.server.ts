@@ -20,7 +20,7 @@ import { minutesUntil, visitOf } from '#lib/server/visit.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 const id = z.uuid();
-const done = ['invited', 'changed', 'removed', 'withdrawn'] as const;
+const done = ['invited', 'changed', 'removed', 'withdrawn', 'used'] as const;
 
 export const load: PageServerLoad = async (event) => {
 	const { storeId, id: actor } = requireOwner(event);
@@ -54,6 +54,8 @@ const inviteVisit = (event: RequestEvent) => ({
 });
 
 function answer(outcome: InviteOutcome, values: { email: string; role: string }) {
+	// The one who asked is no owner any more.
+	if (outcome.status === 'not-owner') error(403);
 	if (outcome.status === 'done') redirect(303, '/admin/settings/staff?invited');
 	if (outcome.status === 'too-many')
 		return fail(429, {
@@ -73,7 +75,7 @@ function changed(outcome: StaffChange, what: 'changed' | 'removed') {
 
 export const actions: Actions = {
 	invite: async (event) => {
-		requireOwner(event);
+		const { id: actor } = requireOwner(event);
 		const data = await event.request.formData();
 		const values = {
 			email: textField.parse(data.get('email')),
@@ -82,18 +84,22 @@ export const actions: Actions = {
 		const input = inviteForm.safeParse(values);
 		const email = input.success ? normalizedEmail(input.data.email) : null;
 		if (!input.success || !email) return fail(400, { values, problem: 'email' as const });
-		return answer(await invite(inviteVisit(event), email, input.data.role), values);
+		return answer(await invite(inviteVisit(event), actor, email, input.data.role), values);
 	},
 	resend: async (event) => {
-		requireOwner(event);
+		const { id: actor } = requireOwner(event);
 		const inviteId = idOf(await event.request.formData());
-		return answer(await resendInvite(inviteVisit(event), inviteId), { email: '', role: 'staff' });
+		const outcome = await resendInvite(inviteVisit(event), actor, inviteId);
+		return answer(outcome, { email: '', role: 'staff' });
 	},
 	withdraw: async (event) => {
-		const { storeId } = requireOwner(event);
+		const { storeId, id: actor } = requireOwner(event);
 		const inviteId = idOf(await event.request.formData());
-		await withTenant(storeId, (tx) => withdrawInvite(tx, inviteId, new Date()));
-		redirect(303, '/admin/settings/staff?withdrawn');
+		const outcome = await withTenant(storeId, (tx) =>
+			withdrawInvite(tx, actor, inviteId, new Date())
+		);
+		if (outcome === 'not-owner') error(403);
+		redirect(303, `/admin/settings/staff?${outcome === 'used' ? 'used' : 'withdrawn'}`);
 	},
 	role: async (event) => {
 		const { storeId, id: actor } = requireOwner(event);

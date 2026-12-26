@@ -986,5 +986,7 @@
 	"admin_import_faults_more": "Och {count} fel till.",
 	"admin_import_new": "ny",
 	"admin_import_running": "Importerar. Det kan ta en stund.",
-	"admin_settings_test_digits": "Skriv alla fem siffrorna."
+	"admin_settings_test_digits": "Skriv alla fem siffrorna.",
+	"admin_staff_used": "Inbjudan har redan använts. Personen har rollen.",
+	"invite_no_answer": "Det gick inte att skicka. Kontrollera anslutningen och försök igen."
 }

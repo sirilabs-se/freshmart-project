@@ -18,6 +18,7 @@
 	let { shop, form, page }: Props = $props();
 
 	let checked = $state<Problems | null>(null);
+	let lost = $state(false);
 	const problems = $derived(checked ?? form?.problems ?? {});
 	const known = untrack(() => (page.view === 'accept' ? page : null));
 	let firstName = $state(untrack(() => form?.values?.firstName ?? known?.firstName ?? ''));
@@ -58,7 +59,8 @@
 			checked = found.length ? Object.fromEntries(found) : null;
 			return !checked;
 		},
-		() => (checked = null)
+		() => (checked = null),
+		(none) => (lost = none)
 	);
 </script>
 
@@ -104,6 +106,7 @@
 					confirmLabel={m.confirm_password()}
 					{problems}
 				/>
+				{#if lost}<p role="alert" class="error">{m.invite_no_answer()}</p>{/if}
 				<Button type="submit" class="w-full">{m.invite_accept()}</Button>
 			</div>
 		</form>

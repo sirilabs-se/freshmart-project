@@ -831,7 +831,7 @@
 	"admin_delete": "Delete",
 	"admin_delete_yes": "Yes, delete",
 	"admin_changed": "Someone else changed this. Nothing was saved; what you typed is still here.",
-	"admin_nav_categories": "Categories",
+	"admin_nav_categories": "Cate­gories",
 	"admin_nav_promo_codes": "Promo codes",
 	"admin_category_new": "New category",
 	"admin_category_products_one": "1 product",
@@ -986,5 +986,7 @@
 	"admin_import_faults_more": "And {count} more faults.",
 	"admin_import_new": "new",
 	"admin_import_running": "Importing. This may take a while.",
-	"admin_settings_test_digits": "Write all five digits."
+	"admin_settings_test_digits": "Write all five digits.",
+	"admin_staff_used": "This invite was already used. The person has the role.",
+	"invite_no_answer": "It could not be sent. Check the connection and try again."
 }

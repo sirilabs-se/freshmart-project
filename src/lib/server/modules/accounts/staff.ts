@@ -1,7 +1,7 @@
 // Staff and owners (ADM-6): invites, roles and removal. An invite changes nothing until it is
 // accepted. The caller has checked that who asks is an owner, and it is checked again here with
 // the rows locked.
-import { and, asc, eq, gt, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import type { Role } from '#lib/domain/account.ts';
 import type { TenantTx, WithTenant } from '#lib/server/db/tenant.ts';
 import { accounts, accountTokens, sessions } from '#lib/server/db/schema/index.ts';
@@ -111,41 +111,69 @@ export async function removeStaff(
 	return 'done';
 }
 
-/** The invite and its account, with the account locked first, as everywhere. */
-async function lockInvite(tx: TenantTx, inviteId: string, now: Date) {
+/**
+ * The invite and its account. The account and the one who asks are locked in one order, as
+ * everywhere. Null: the invite does not work any more.
+ */
+async function lockInvite(tx: TenantTx, actorId: string, inviteId: string, now: Date) {
 	const invite = () =>
 		tx
 			.select({ accountId: accountTokens.accountId, role: accountTokens.inviteRole })
 			.from(accountTokens)
 			.where(and(eq(accountTokens.id, inviteId), open(now)));
 	const [before] = await invite();
-	if (!before) return null;
-	const [account] = await tx
-		.select({ email: accounts.email })
+	const rows = await tx
+		.select({ id: accounts.id, role: accounts.role, email: accounts.email })
 		.from(accounts)
-		.where(eq(accounts.id, before.accountId))
+		.where(inArray(accounts.id, before ? [actorId, before.accountId] : [actorId]))
+		.orderBy(accounts.id)
 		.for('update');
+	if (rows.find((row) => row.id === actorId)?.role !== 'owner') return 'not-owner';
+	const account = rows.find((row) => row.id === before?.accountId);
 	// It may have been accepted or replaced while the lock was waited for.
 	const [still] = await invite();
 	return still && account ? { ...still, email: account.email } : null;
 }
 
-export async function withdrawInvite(tx: TenantTx, inviteId: string, now: Date) {
-	if (await lockInvite(tx, inviteId, now))
+/** `used`: it was accepted before it could be withdrawn. */
+export async function withdrawInvite(
+	tx: TenantTx,
+	actorId: string,
+	inviteId: string,
+	now: Date
+): Promise<'done' | 'used' | 'not-owner'> {
+	const found = await lockInvite(tx, actorId, inviteId, now);
+	if (found === 'not-owner') return found;
+	if (found) {
 		await tx.delete(accountTokens).where(eq(accountTokens.id, inviteId));
+		return 'done';
+	}
+	const [kept] = await tx
+		.select({ usedAt: accountTokens.usedAt })
+		.from(accountTokens)
+		.where(eq(accountTokens.id, inviteId));
+	return kept?.usedAt ? 'used' : 'done';
 }
 
-export type InviteOutcome = { status: 'done' | 'has-role' | 'gone' } | TooMany;
+export type InviteOutcome = { status: 'done' | 'has-role' | 'gone' | 'not-owner' } | TooMany;
 
 export function createStaffFlows(withTenant: WithTenant) {
 	/** `visit.locale` is the store's own language. */
 	async function send(
 		tx: TenantTx,
 		visit: Visit,
+		actorId: string,
 		email: string,
 		role: StaffRole
 	): Promise<InviteOutcome> {
 		const { now, storeId } = visit;
+		const rows = await tx
+			.select({ id: accounts.id, role: accounts.role })
+			.from(accounts)
+			.where(or(eq(accounts.id, actorId), eq(accounts.email, email)))
+			.orderBy(accounts.id)
+			.for('update');
+		if (rows.find((row) => row.id === actorId)?.role !== 'owner') return { status: 'not-owner' };
 		// A new account has no password until the invite is accepted.
 		await tx
 			.insert(accounts)
@@ -203,15 +231,16 @@ export function createStaffFlows(withTenant: WithTenant) {
 	}
 
 	/** For an email that is already normalised. */
-	const invite = (visit: Visit, email: string, role: StaffRole) =>
-		limited(visit, (tx) => send(tx, visit, email, role));
+	const invite = (visit: Visit, actorId: string, email: string, role: StaffRole) =>
+		limited(visit, (tx) => send(tx, visit, actorId, email, role));
 
 	/** A new link for the same person and role; the old one stops working. */
-	const resendInvite = (visit: Visit, inviteId: string) =>
+	const resendInvite = (visit: Visit, actorId: string, inviteId: string) =>
 		limited(visit, async (tx) => {
-			const found = await lockInvite(tx, inviteId, visit.now);
+			const found = await lockInvite(tx, actorId, inviteId, visit.now);
+			if (found === 'not-owner') return { status: found };
 			return found
-				? send(tx, visit, found.email, found.role as StaffRole)
+				? send(tx, visit, actorId, found.email, found.role as StaffRole)
 				: { status: 'gone' as const };
 		});
 
