@@ -52,7 +52,13 @@
 			: 'sm:grid-cols-[2fr_1fr]'}"
 	>
 		<div class="min-w-0 pb-4">
-			<Logo name={shop.name} tagline={shop.tagline} taglineLang={storeLang} onDark />
+			<Logo
+				logo={shop.logo}
+				name={shop.name}
+				tagline={shop.tagline}
+				taglineLang={storeLang}
+				onDark
+			/>
 			{#if shop.deliveryText || delivery || shop.openingHours}
 				<div class="mt-3 max-w-sm space-y-1 text-sm wrap-anywhere">
 					{#if shop.deliveryText}<p lang={storeLang}>{shop.deliveryText}</p>{/if}

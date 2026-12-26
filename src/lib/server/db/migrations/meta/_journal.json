@@ -113,6 +113,13 @@
       "when": 1798247193484,
       "tag": "0015_product-imports",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798248379907,
+      "tag": "0016_settings-version",
+      "breakpoints": true
     }
   ]
 }

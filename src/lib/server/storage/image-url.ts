@@ -9,3 +9,11 @@ export function imageUrl(key: string | null): string | null {
 	const upload = /^[0-9a-f-]{36}\/([0-9a-f]{32})$/.exec(key);
 	return upload ? `/media/${upload[1]}-1200.webp` : null;
 }
+
+/** The addresses of a store's own favicon, or null. */
+export function iconUrls(key: string | null) {
+	const upload = /^[0-9a-f-]{36}\/([0-9a-f]{32})$/.exec(key ?? '');
+	if (!upload) return null;
+	const [small, apple, large] = [32, 180, 192].map((size) => `/media/${upload[1]}-${size}.png`);
+	return { small: small, apple: apple, large: large };
+}

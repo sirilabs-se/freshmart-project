@@ -5,6 +5,15 @@
 	import { smallPicture } from '#lib/ui/picture.ts';
 
 	type Props = {
+		/** The field's name, when a form has more than one picture. */
+		name?: string;
+		/** The name of the box that removes it. */
+		removeName?: string;
+		legend?: string;
+		hint?: string;
+		maxBytes?: number;
+		/** What is said about a file that is larger. */
+		tooBigText?: string;
 		/** The picture that is saved. */
 		current: string | null;
 		removable: boolean;
@@ -13,22 +22,37 @@
 		/** Shown when there is no picture and one is expected. */
 		missing?: string;
 		dirty?: boolean;
+		/** The chosen file as it looks, before it is saved. */
+		chosen?: string | null;
+		/** Whether the box that removes the picture is ticked. */
+		removing?: boolean;
 	};
 
-	let { current, removable, error, missing, dirty = $bindable(false) }: Props = $props();
+	let {
+		name = 'picture',
+		removeName = 'removePicture',
+		legend = m.admin_product_picture(),
+		hint = m.admin_product_picture_hint(),
+		maxBytes = pictureLimits.bytes,
+		tooBigText = m.admin_product_error_picture_too_big(),
+		current,
+		removable,
+		error,
+		missing,
+		dirty = $bindable(false),
+		chosen = $bindable(null),
+		removing = $bindable(false)
+	}: Props = $props();
 
-	/** The chosen file as it looks, before it is saved. */
-	let chosen = $state<string | null>(null);
 	let tooBig = $state(false);
-	let remove = $state(false);
 	$effect(() => {
-		dirty = !!chosen || remove;
+		dirty = !!chosen || removing;
 	});
 
 	function choose(input: HTMLInputElement) {
 		if (chosen) URL.revokeObjectURL(chosen);
 		const file = input.files?.[0];
-		tooBig = !!file && file.size > pictureLimits.bytes;
+		tooBig = !!file && file.size > maxBytes;
 		// Not sent: the server would refuse the whole request.
 		if (tooBig) input.value = '';
 		chosen = file && !tooBig ? URL.createObjectURL(file) : null;
@@ -36,7 +60,7 @@
 </script>
 
 <fieldset class="card grid min-w-0 gap-3 p-4">
-	<legend class="float-left w-full text-lg font-bold">{m.admin_product_picture()}</legend>
+	<legend class="float-left w-full text-lg font-bold">{legend}</legend>
 	{#if chosen || current}
 		<img
 			src={chosen ?? smallPicture(current!)}
@@ -49,31 +73,29 @@
 		<p>{missing}</p>
 	{/if}
 	<div>
-		<label for="picture" class="label">
+		<label for={name} class="label">
 			{current ? m.admin_product_picture_replace() : m.admin_product_picture_choose()}
 		</label>
 		<input
-			id="picture"
+			id={name}
 			type="file"
-			name="picture"
+			{name}
 			accept="image/jpeg,image/png,image/webp"
 			class="min-h-11 w-full min-w-0 file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-control file:border file:border-solid file:border-control file:bg-white file:px-4 file:font-semibold file:text-brand-800"
 			aria-invalid={error || tooBig ? 'true' : undefined}
-			aria-describedby="picture-hint{error || tooBig ? ' picture-error' : ''}"
+			aria-describedby="{name}-hint{error || tooBig ? ` ${name}-error` : ''}"
 			onchange={(event) => choose(event.currentTarget)}
 		/>
-		<p id="picture-hint" class="mt-1.5 text-sm text-muted">{m.admin_product_picture_hint()}</p>
+		<p id="{name}-hint" class="mt-1.5 text-sm text-muted">{hint}</p>
 		{#if tooBig}
-			<p id="picture-error" class="error" role="alert">
-				{m.admin_product_error_picture_too_big()}
-			</p>
+			<p id="{name}-error" class="error" role="alert">{tooBigText}</p>
 		{:else if error}
-			<p id="picture-error" class="error">{error}</p>
+			<p id="{name}-error" class="error">{error}</p>
 		{/if}
 	</div>
 	{#if current && removable}
 		<label class="flex min-h-11 items-center gap-3">
-			<input type="checkbox" name="removePicture" class="size-5 shrink-0" bind:checked={remove} />
+			<input type="checkbox" name={removeName} class="size-5 shrink-0" bind:checked={removing} />
 			{m.admin_product_picture_remove()}
 		</label>
 	{/if}

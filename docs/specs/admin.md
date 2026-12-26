@@ -64,9 +64,10 @@ Name, address, intro, picture and order ("Move up", "Move down"). The address is
 Code, percentage, first and last day (both included, Swedish time), first order only, active. The list shows the status and how many orders used each code, cancelled ones counted and shown apart. A used code can only be turned off and on. An unused one can be changed and deleted, and carts that hold it lose it. 100 % asks first.
 
 ### Settings, `/admin/settings` (owner)
-- **Brand:** name, tagline, logo, favicon, two colours, live preview, contrast warning that blocks saving.
-- **Delivery:** fee, free-delivery limit, delivery text, postcodes (one per line, such as `111` for all that start with 111) with a "test a postcode" field.
-- **Store:** contact details, opening hours, social links, language, order prefix.
+- **Brand** (`/brand`): name, tagline, logo, favicon, two colours or the standard ones, live preview, contrast warning that blocks saving. Logo and favicon: JPEG, PNG or WebP, at most 5 MB.
+- **Delivery** (`/delivery`): fee, free-delivery limit, delivery text, postcodes (one per line, such as `111` for all that start with 111) with a "test a postcode" field. Saving without any postcode asks first.
+- **Store** (`/store`): legal name, organisation number, contact details, opening hours, social links, language, order prefix (for new orders; the number goes on counting).
+- Brand, Delivery and Store each have their own "Save". A form that is behind what another person saved changes nothing and says so.
 - **Pages:** Markdown editor with preview for the five content pages.
 - **Staff:** invite by email, change role, remove. The last owner cannot be removed. Removing someone signs them out at once and makes them an ordinary customer; their name stays in the order history. They can be invited again.
 

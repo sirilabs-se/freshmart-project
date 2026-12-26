@@ -10,6 +10,8 @@ import {
 	defaultBranch,
 	storeSettings
 } from '#lib/server/modules/tenancy/index.ts';
+import { iconUrls, imageUrl } from '#lib/server/storage/image-url.ts';
+import { smallPicture } from '#lib/ui/picture.ts';
 import type { LayoutServerLoad } from './$types';
 
 const cartNotes = ['at-max', 'full', 'unavailable', 'gone', 'too-many'] as const;
@@ -38,15 +40,18 @@ export const load: LayoutServerLoad = async (event) => {
 	if (settings?.contactEmail || settings?.contactPhone || settings?.contactAddress)
 		pages.add('contact');
 
+	const logo = imageUrl(settings?.logoKey ?? null);
 	return {
 		templateName: settings?.template ?? 'classic',
 		account: account && { ...account, admin: locals.account?.role !== 'customer' },
 		cart: await currentCart(event),
 		cartNote: cartNoteOf(takeCartNote(cookies, url)),
+		icons: iconUrls(settings?.faviconKey ?? null),
 		shop: {
 			name: store.name,
 			defaultLocale: store.defaultLocale,
 			tagline: settings?.tagline ?? null,
+			logo: logo && smallPicture(logo),
 			brandColor: settings?.brandColor ?? null,
 			accentColor: settings?.accentColor ?? null,
 			legalName: settings?.legalName ?? null,

@@ -20,7 +20,7 @@
 <header data-page-header class="border-b border-line bg-white">
 	<!-- One row: a long name wraps inside the logo, so the button stays beside it. -->
 	<div class="shell flex items-center justify-between gap-3 py-3">
-		<Logo name={shop.name} tagline={shop.tagline} taglineLang={storeLang} />
+		<Logo logo={shop.logo} name={shop.name} tagline={shop.tagline} taglineLang={storeLang} />
 		<div class="flex shrink-0 items-center gap-2">
 			{#if shop.pages.includes('contact')}
 				<a

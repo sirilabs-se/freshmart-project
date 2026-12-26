@@ -13,6 +13,8 @@ export type Shop = {
 	/** The language of the store's own texts. */
 	defaultLocale: 'sv' | 'en';
 	tagline: string | null;
+	/** The address of the store's logo, or null for the standard mark. */
+	logo: string | null;
 	brandColor: string | null;
 	accentColor: string | null;
 	legalName: string | null;

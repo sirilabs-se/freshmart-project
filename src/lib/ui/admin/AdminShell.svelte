@@ -51,6 +51,12 @@
 						href: resolve('/admin/promo-codes'),
 						icon: 'note' as const,
 						label: m.admin_nav_promo_codes()
+					},
+					{
+						route: '/admin/settings',
+						href: resolve('/admin/settings'),
+						icon: 'settings' as const,
+						label: m.admin_nav_settings()
 					}
 				]
 			: [])

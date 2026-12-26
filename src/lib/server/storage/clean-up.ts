@@ -3,7 +3,7 @@ import { unusedPictureKeptMs } from '#lib/domain/retention.ts';
 import type { Storage } from './local.ts';
 
 /** Only these are ever deleted. */
-const picture = /^([0-9a-f-]{36}\/[0-9a-f]{32})-(400|1200)\.webp(\.part)?$/;
+const picture = /^([0-9a-f-]{36}\/[0-9a-f]{32})-((400|1200)\.webp|(32|180|192)\.png)(\.part)?$/;
 
 export async function deleteUnusedPictures(
 	storage: Storage,
