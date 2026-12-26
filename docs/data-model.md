@@ -190,6 +190,7 @@ A nightly job deletes what is no longer needed. It goes through the stores one b
 | Guest carts | 30 days after the last change |
 | Carts of signed-in customers | 12 months after the last change |
 | Sessions, email links | 1 day after they expire |
+| An invite that is not accepted | The link works for 7 days; its new account is deleted as an unconfirmed one |
 | CSV import previews | 24 hours |
 | Rate limits | 2 days after their window started (the longest window is 24 hours) |
 | Accounts that never confirmed their email, including invites never accepted | 30 days |

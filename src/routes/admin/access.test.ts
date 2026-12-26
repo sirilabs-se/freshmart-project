@@ -70,6 +70,7 @@ describe('what only owners may do', () => {
 		'./settings/brand/+page.server.ts',
 		'./settings/delivery/+page.server.ts',
 		'./settings/store/+page.server.ts',
+		'./settings/staff/+page.server.ts',
 		'./categories/+page.server.ts',
 		'./categories/new/+page.server.ts',
 		'./categories/[id]/+page.server.ts',

@@ -163,3 +163,82 @@ test('an SVG is refused as a logo, and nothing is saved', async ({ page }) => {
 	const { rows } = await platform.query('select name from tenants where id = $1', [store.tenantId]);
 	expect(rows[0]).not.toMatchObject({ name: 'Changed' });
 });
+
+for (const javaScriptEnabled of [true, false]) {
+	test.describe(`staff ${javaScriptEnabled ? 'with' : 'without'} JavaScript`, () => {
+		test.use({ javaScriptEnabled });
+
+		test('someone is invited, accepts and is removed', async ({ page, browser }) => {
+			await signIn(page);
+			const email = `${randomUUID()}@example.com`;
+			await open(page, '/admin/settings/staff');
+			await field(page, 'Email address').fill(email);
+			await button(page, 'Send invite').click();
+			await expect(page.getByRole('status').filter({ hasText: 'sent' })).toBeVisible();
+			const { rows } = await platform.query<{ link: string }>(
+				`select payload->>'link' as link from notifications where tenant_id = $1 and recipient = $2`,
+				[store.tenantId, email]
+			);
+			const token = new URL(rows[0].link).searchParams.get('token')!;
+
+			const other = await browser.newContext({
+				javaScriptEnabled,
+				extraHTTPHeaders: { 'x-forwarded-proto': 'http', 'x-forwarded-for': randomUUID() }
+			});
+			const guest = await other.newPage();
+			await open(guest, `/invite?token=${token}`);
+			await field(guest, 'First name').fill('Eva');
+			await field(guest, 'Last name').fill('Ek');
+			await guest.getByLabel('New password', { exact: true }).fill(password);
+			await guest.getByLabel('Confirm password', { exact: true }).fill(password);
+			await button(guest, 'Accept the invite').click();
+			await expect(guest.getByRole('heading', { name: 'Welcome' })).toBeVisible();
+			await open(guest, `/invite?token=${token}`);
+			await expect(guest.getByText('Ask for a new invite.')).toBeVisible();
+			await other.close();
+
+			for (const width of [360, 768, 1024, 1280]) {
+				await page.setViewportSize({ width, height: 800 });
+				await open(page, '/admin/settings/staff');
+				expect(await overflow(page), `at ${width}`).toBeLessThanOrEqual(0);
+			}
+			await page.getByText('Remove', { exact: true }).click();
+			await button(page, 'Yes, remove').click();
+			await expect(page.getByRole('status').filter({ hasText: 'Removed.' })).toBeVisible();
+			await expect(page.getByText(email)).toHaveCount(0);
+		});
+	});
+}
+
+test('a lost connection keeps what is typed on the invite page', async ({ page }) => {
+	await signIn(page);
+	const email = `${randomUUID()}@example.com`;
+	await open(page, '/admin/settings/staff');
+	await field(page, 'Email address').fill(email);
+	await button(page, 'Send invite').click();
+	await expect(page.getByRole('status').filter({ hasText: 'sent' })).toBeVisible();
+	const { rows } = await platform.query<{ link: string }>(
+		`select payload->>'link' as link from notifications where tenant_id = $1 and recipient = $2`,
+		[store.tenantId, email]
+	);
+	const lose = () =>
+		page.route('**/*', (route) =>
+			route.request().method() === 'POST' ? route.abort() : route.fallback()
+		);
+
+	await lose();
+	await button(page, 'Send again').click();
+	await expect(page.getByRole('alert')).toContainText('Check the connection');
+	await page.unroute('**/*');
+
+	await open(page, `/invite${new URL(rows[0].link).search}`);
+	await field(page, 'First name').fill('Eva');
+	await field(page, 'Last name').fill('Ek');
+	await page.getByLabel('New password', { exact: true }).fill(password);
+	await page.getByLabel('Confirm password', { exact: true }).fill(password);
+	await lose();
+	await button(page, 'Accept the invite').click();
+	await expect(page.getByRole('alert')).toContainText('Check the connection');
+	await expect(field(page, 'First name')).toHaveValue('Eva');
+	await expect(page.getByLabel('New password', { exact: true })).toHaveValue(password);
+});
