@@ -87,10 +87,14 @@
 
 	let failed = $state(false);
 	const stock: SubmitFunction =
-		() =>
+		({ formElement }) =>
 		async ({ result, update }) => {
 			failed = result.type !== 'success';
-			if (result.type !== 'error') await update({ reset: false });
+			if (result.type === 'error') return;
+			const held = formElement.contains(document.activeElement);
+			await update({ reset: false });
+			// After a form the focus goes to the top of the page: it stays on the switch.
+			if (held) formElement.querySelector('button')?.focus({ preventScroll: true });
 		};
 </script>
 

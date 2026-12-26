@@ -18,11 +18,11 @@ const query = z.object({
 });
 
 export const GET: RequestHandler = async (event) => {
-	const { storeId } = requireOwner(event);
+	const owner = requireOwner(event);
 	const values = query.parse(Object.fromEntries(event.url.searchParams));
 	const id = event.url.searchParams.get('id') ?? '';
-	const preview = await withTenant(storeId, async (tx) =>
-		previewPrice(tx, await branchOf(tx), isId(id) ? id : null, values, () => new Date())
+	const preview = await withTenant(owner.storeId, async (tx) =>
+		previewPrice(tx, owner, await branchOf(tx), isId(id) ? id : null, values, () => new Date())
 	);
 	return json(preview, { headers: { 'cache-control': 'no-store' } });
 };

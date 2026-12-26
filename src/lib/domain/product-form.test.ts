@@ -160,3 +160,35 @@ describe('offerOutlook', () => {
 		});
 	});
 });
+
+describe('the country of origin', () => {
+	it('is a country, not just two letters', () => {
+		const current = { setting: null, today: Temporal.PlainDate.from('2026-05-01') };
+		const faults = (originCountry: string) =>
+			readProduct({ ...emptyValues, originCountry }, current).problems.originCountry;
+		const emptyValues = {
+			name: 'Oats',
+			slug: 'oats',
+			categoryId: '',
+			type: '',
+			description: '',
+			storage: '',
+			ingredients: '',
+			originCountry: '',
+			netQuantity: '',
+			netUnit: '',
+			vatClass: 'food',
+			price: '',
+			offerPrice: '',
+			offerFrom: '',
+			offerTo: '',
+			allergens: [],
+			noAllergens: false,
+			isOrganic: false,
+			isFeatured: false,
+			isSingleIngredient: false
+		};
+		for (const code of ['SE', 'se', 'XK', '']) expect(faults(code), code).toBeUndefined();
+		for (const code of ['ZZ', 'EU', 'QO', 'S']) expect(faults(code), code).toBe('country');
+	});
+});

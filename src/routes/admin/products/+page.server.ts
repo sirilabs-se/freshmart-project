@@ -54,12 +54,12 @@ const stockForm = z.object({ product: z.uuid(), inStock: z.enum(['true', 'false'
 
 export const actions: Actions = {
 	stock: async (event) => {
-		const { storeId } = requireStaff(event);
+		const staff = requireStaff(event);
 		const input = stockForm.safeParse(Object.fromEntries(await event.request.formData()));
 		if (!input.success) error(400);
 		const { product, inStock } = input.data;
-		const done = await withTenant(storeId, async (tx) =>
-			setInStock(tx, await branchOf(tx), product, inStock === 'true')
+		const done = await withTenant(staff.storeId, async (tx) =>
+			setInStock(tx, staff, await branchOf(tx), product, inStock === 'true')
 		);
 		if (!done) error(404);
 		return { done: true };

@@ -152,6 +152,17 @@ test('someone else’s change is told, and the typed text stays', async ({ page 
 	await expect(field(page, 'Name')).toHaveValue('My name');
 });
 
+test('the switch keeps the keyboard focus', async ({ page }) => {
+	await signIn(page);
+	await open(page, '/admin/products');
+	await inStock(page).focus();
+	for (const checked of ['false', 'true']) {
+		await page.keyboard.press('Space');
+		await expect(inStock(page)).toHaveAttribute('aria-checked', checked);
+		await expect(inStock(page)).toBeFocused();
+	}
+});
+
 test('staff can use the switch and nothing else', async ({ page }) => {
 	await signIn(page, 'staff');
 	await open(page, '/admin/products');

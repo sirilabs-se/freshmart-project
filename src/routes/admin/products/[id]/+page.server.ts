@@ -7,7 +7,8 @@ import { imageUrl } from '#lib/server/storage/image-url.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async (event) => {
-	const { storeId } = requireOwner(event);
+	const owner = requireOwner(event);
+	const { storeId } = owner;
 	const id = event.params.id;
 	if (!isId(id)) error(404);
 	const product = await withTenant(storeId, async (tx) =>
@@ -16,17 +17,17 @@ export const load: PageServerLoad = async (event) => {
 	if (!product) error(404);
 	const { imageKey, ...shown } = product;
 	return {
-		...(await editorData(storeId, id, product.values)),
+		...(await editorData(owner, id, product.values)),
 		product: { ...shown, image: imageUrl(imageKey) },
 		saved: event.url.searchParams.get('saved')
 	};
 };
 
 const act = (intent: Intent) => (event: RequestEvent) => {
-	const { storeId } = requireOwner(event);
+	const owner = requireOwner(event);
 	const id = event.params.id!;
 	if (!isId(id)) error(404);
-	return submit(event, storeId, intent, id);
+	return submit(event, owner, intent, id);
 };
 
 export const actions: Actions = {

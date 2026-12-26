@@ -3,6 +3,7 @@
 import { error, fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import { z } from 'zod';
 import type { ProductValues } from '#lib/domain/product-form.ts';
+import type { Actor } from '#lib/server/actor.ts';
 import { withTenant, type TenantTx } from '#lib/server/db/index.ts';
 import {
 	listCategories,
@@ -53,12 +54,17 @@ function valuesOf(data: FormData): ProductValues {
 }
 
 /** What the form pages show beside the values. */
-export async function editorData(storeId: string, id: string | null, values: ProductValues) {
+export async function editorData(
+	owner: Actor & { storeId: string },
+	id: string | null,
+	values: ProductValues
+) {
+	const { storeId } = owner;
 	return withTenant(storeId, async (tx) => {
 		const categories = await listCategories(tx);
 		return {
 			categories: categories.map(({ id, name }) => ({ id, name })),
-			preview: await previewPrice(tx, await branchOf(tx), id, values, clock)
+			preview: await previewPrice(tx, owner, await branchOf(tx), id, values, clock)
 		};
 	});
 }
@@ -66,10 +72,11 @@ export async function editorData(storeId: string, id: string | null, values: Pro
 /** Saves the form and takes the step of the button that sent it. */
 export async function submit(
 	event: RequestEvent,
-	storeId: string,
+	owner: Actor & { storeId: string },
 	intent: Intent,
 	id: string | null
 ) {
+	const { storeId } = owner;
 	const data = await event.request.formData();
 	const values = valuesOf(data);
 	// A new product has its id from the start, in the form, so that sending it twice makes one.
@@ -79,7 +86,7 @@ export async function submit(
 	if (!isId(productId) || (id && !version.success)) error(400);
 
 	const outcome = await withTenant(storeId, async (tx) =>
-		saveProduct(tx, {
+		saveProduct(tx, owner, {
 			id: productId,
 			version: id ? version.data! : null,
 			values,
@@ -90,7 +97,7 @@ export async function submit(
 	);
 	if (outcome.status === 'done') redirect(303, `/admin/products/${outcome.id}?saved=${intent}`);
 	if (outcome.status === 'not-found') error(404);
-	const { preview } = await editorData(storeId, id, values);
+	const { preview } = await editorData(owner, id, values);
 	const invalid = outcome.status === 'invalid' ? outcome : null;
 	return fail(invalid ? 400 : 409, {
 		values,

@@ -14,6 +14,7 @@ import {
 	adminProducts,
 	emptyValues,
 	productBySlug,
+	previewPrice,
 	saveProduct,
 	setInStock,
 	type Intent
@@ -65,6 +66,8 @@ const offer = (price: string, offerFrom: string, offerTo: string) => ({
 	offerTo
 });
 
+const owner = { role: 'owner' } as const;
+
 const save = (
 	id: string,
 	version: number | null,
@@ -74,7 +77,7 @@ const save = (
 	store = a
 ) =>
 	withTenant(store.tenantId, (tx) =>
-		saveProduct(tx, {
+		saveProduct(tx, owner, {
 			id,
 			version,
 			values: typed,
@@ -278,11 +281,37 @@ describe('publishing', () => {
 
 	it('leaves the version alone when the switch is used', async () => {
 		const { id, typed } = await published('2026-05-01 10:00');
-		expect(await withTenant(a.tenantId, (tx) => setInStock(tx, a.branchId, id, false))).toBe(true);
+		expect(await withTenant(a.tenantId, (tx) => setInStock(tx, owner, a.branchId, id, false))).toBe(
+			true
+		);
 		expect((await shop(typed.slug, '2026-05-01 11:00'))?.isAvailable).toBe(false);
 		expect((await save(id, 1, typed, '2026-05-02 10:00')).status).toBe('done');
 		expect((await shop(typed.slug, '2026-05-02 11:00'))?.isAvailable).toBe(false);
 		expect(await history(id)).toHaveLength(1);
+	});
+});
+
+describe('who may', () => {
+	it('lets only an owner save or ask about a price, and staff use the switch too', async () => {
+		const { id, typed } = await published('2026-05-01 10:00');
+		const staff = { role: 'staff' } as const;
+		const customer = { role: 'customer' } as const;
+		const clock = at('2026-05-02 10:00');
+		const change = { id, version: 1, values: typed, intent: 'archive' as const, clock };
+		for (const actor of [staff, customer]) {
+			await expect(
+				withTenant(a.tenantId, (tx) => saveProduct(tx, actor, { ...change, branchId: a.branchId }))
+			).rejects.toThrow('Only an owner');
+			await expect(
+				withTenant(a.tenantId, (tx) => previewPrice(tx, actor, a.branchId, id, typed, clock))
+			).rejects.toThrow('Only an owner');
+		}
+		await expect(
+			withTenant(a.tenantId, (tx) => setInStock(tx, customer, a.branchId, id, false))
+		).rejects.toThrow('Only staff');
+		expect(await withTenant(a.tenantId, (tx) => setInStock(tx, staff, a.branchId, id, false))).toBe(
+			true
+		);
 	});
 });
 
@@ -313,11 +342,14 @@ describe('each store its own', () => {
 			expect(await adminProduct(tx, b.branchId, id, now)).toBeNull();
 			const filter = { search: typed.slug, categoryId: category, status: null, page: 1 };
 			expect((await adminProducts(tx, b.branchId, filter, now)).products).toEqual([]);
-			expect(await setInStock(tx, a.branchId, id, false)).toBe(false);
+			expect(await setInStock(tx, owner, a.branchId, id, false)).toBe(false);
 		});
 		expect(await save(id, 1, typed, '2026-05-01 11:00', 'archive', b)).toEqual({
 			status: 'not-found'
 		});
+		expect(
+			await save(randomUUID(), null, values({ categoryId: 'abc' }), '2026-05-01 11:00')
+		).toMatchObject({ problems: { categoryId: 'required' } });
 		expect(await save(randomUUID(), null, values(), '2026-05-01 11:00', 'save', b)).toMatchObject({
 			problems: { categoryId: 'required' }
 		});

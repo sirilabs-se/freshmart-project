@@ -1,6 +1,7 @@
 // What the store's owner and staff do with products (ADM-4). The caller has checked the role and
 // reads the branch; the clock is an argument.
 import { and, asc, count, eq, ilike, ne, sql } from 'drizzle-orm';
+import { z } from 'zod';
 import {
 	comparisonPrice,
 	currentPrice,
@@ -18,6 +19,7 @@ import {
 	type ProductValues
 } from '#lib/domain/product-form.ts';
 import { slugFrom } from '#lib/domain/slug.ts';
+import { onlyOwner, onlyStaff, type Actor } from '#lib/server/actor.ts';
 import type { TenantTx } from '#lib/server/db/index.ts';
 import { branchProducts, categories, priceHistory, products } from '#lib/server/db/schema/index.ts';
 import { historyOf, savePrice, settingOf } from './price.ts';
@@ -213,7 +215,12 @@ const statusAfter = (intent: Intent, before: ProductStatus): ProductStatus =>
 	(({ save: before, publish: 'active', archive: 'archived', restore: 'draft' }) as const)[intent];
 
 /** Saves the form, and the step taken with it. Nothing is saved unless all of it can be. */
-export async function saveProduct(tx: TenantTx, save: SaveProduct): Promise<SaveOutcome> {
+export async function saveProduct(
+	tx: TenantTx,
+	actor: Actor,
+	save: SaveProduct
+): Promise<SaveOutcome> {
+	onlyOwner(actor);
 	const { id, branchId, intent, clock } = save;
 	// One form of the store is saved at a time, so that two cannot take the same address.
 	await tx.execute(
@@ -243,9 +250,11 @@ export async function saveProduct(tx: TenantTx, save: SaveProduct): Promise<Save
 	}
 
 	if (found?.published && fields.slug !== found.product.slug) problems.slug = 'slug-fixed';
-	const [category] = problems.categoryId
-		? []
-		: await tx.select().from(categories).where(eq(categories.id, fields.categoryId));
+	// Anything but an id, such as in a form sent directly, is no category: the database would fail.
+	const [category] =
+		problems.categoryId || !z.guid().safeParse(fields.categoryId).success
+			? []
+			: await tx.select().from(categories).where(eq(categories.id, fields.categoryId));
 	if (!category) problems.categoryId = 'required';
 	if (!problems.slug) {
 		const [taken] = await tx
@@ -280,10 +289,12 @@ export async function saveProduct(tx: TenantTx, save: SaveProduct): Promise<Save
 /** The switch. It changes nothing else, and not the version. False: no such product with a price. */
 export async function setInStock(
 	tx: TenantTx,
+	actor: Actor,
 	branchId: string,
 	productId: string,
 	inStock: boolean
 ): Promise<boolean> {
+	onlyStaff(actor);
 	const rows = await tx
 		.update(branchProducts)
 		.set({ isAvailable: inStock })
@@ -300,6 +311,7 @@ export type PricePreview = {
 /** What the form says about a price before it is saved. Nothing is written. */
 export async function previewPrice(
 	tx: TenantTx,
+	actor: Actor,
 	branchId: string,
 	id: string | null,
 	values: Pick<
@@ -308,6 +320,7 @@ export async function previewPrice(
 	>,
 	clock: Clock
 ): Promise<PricePreview> {
+	onlyOwner(actor);
 	const moment = now(clock);
 	const today = shopDate(moment);
 	const found = id ? await find(tx, branchId, id, false) : null;

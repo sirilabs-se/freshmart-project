@@ -5,12 +5,11 @@ import { requireOwner } from '#lib/server/require-account.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async (event) => {
-	const { storeId } = requireOwner(event);
-	const data = await editorData(storeId, null, emptyValues);
+	const data = await editorData(requireOwner(event), null, emptyValues);
 	return { ...data, values: emptyValues, key: randomUUID() };
 };
 
 export const actions: Actions = {
-	save: (event) => submit(event, requireOwner(event).storeId, 'save', null),
-	publish: (event) => submit(event, requireOwner(event).storeId, 'publish', null)
+	save: (event) => submit(event, requireOwner(event), 'save', null),
+	publish: (event) => submit(event, requireOwner(event), 'publish', null)
 };
