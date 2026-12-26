@@ -88,7 +88,7 @@
 	{category?.name ?? m.admin_category_new()}
 </h1>
 
-<p role="status" class="mt-2 font-semibold text-brand-800">
+<p role="status" tabindex="-1" data-saved class="mt-2 font-semibold text-brand-800">
 	{#if saved && !failed}{m.admin_product_saved()}{/if}
 </p>
 

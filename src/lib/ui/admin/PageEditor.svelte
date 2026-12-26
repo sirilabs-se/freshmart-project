@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount, untrack, type Snippet } from 'svelte';
-	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import { isBlank } from '#lib/domain/account.ts';
 	import {
 		maxPageLength,
 		pageLength,
@@ -19,7 +19,9 @@
 		defaultLocale: ContentLocale;
 		body: string;
 		hash: string;
-		state: 'written' | 'fallback' | 'missing';
+		state: 'written' | 'fallback' | 'details' | 'missing';
+		/** The store has contact details, which the contact page shows also without a text. */
+		contactDetails: boolean;
 		html: string;
 		failed: {
 			body: string;
@@ -40,6 +42,7 @@
 		body: stored,
 		hash,
 		state: pageState,
+		contactDetails,
 		html: storedHtml,
 		failed,
 		saved,
@@ -81,17 +84,22 @@
 
 	const language = $derived(languageName[locale]());
 	/** What readers of this language see when the text is gone. */
-	const afterRemoval = $derived(
-		[
+	const afterRemoval = $derived.by(() => {
+		const stays = slug === 'contact' && contactDetails;
+		return [
 			locale !== defaultLocale
 				? m.admin_page_remove_else({ language: languageName[defaultLocale]() })
-				: m.admin_page_remove_none(),
+				: stays
+					? ''
+					: m.admin_page_remove_none(),
 			slug === 'terms' || slug === 'privacy' ? m.admin_page_remove_checkout() : '',
-			slug === 'contact' ? m.admin_page_remove_contact() : ''
+			stays ? m.admin_page_remove_contact() : ''
 		]
 			.filter(Boolean)
-			.join(' ')
-	);
+			.join(' ');
+	});
+	// Said until something is typed.
+	const empty = $derived(failed?.problem === 'empty' && isBlank(body));
 </script>
 
 <a href={resolve('/admin/settings/pages')} class="link inline-flex min-h-11 items-center">
@@ -99,7 +107,7 @@
 </a>
 <h1 class="text-2xl font-bold tracking-tight wrap-anywhere">{pageName[slug]()}: {language}</h1>
 
-<p role="status" class="mt-2 font-semibold text-brand-800">
+<p role="status" tabindex="-1" data-saved class="mt-2 font-semibold text-brand-800">
 	{#if saved && !failed}{m.admin_product_saved()}{:else if removed && !failed}
 		{m.admin_page_removed()}
 	{/if}
@@ -140,14 +148,14 @@
 					rows="16"
 					class="field py-2"
 					lang={locale}
-					aria-invalid={failed?.problem === 'empty' || length > maxPageLength ? 'true' : undefined}
-					aria-describedby="body-help{failed?.problem === 'empty' ? ' body-error' : ''}"
+					aria-invalid={empty || length > maxPageLength ? 'true' : undefined}
+					aria-describedby="body-help{empty ? ' body-error' : ''}"
 					oninput={followTyping}
 					bind:value={body}></textarea>
 				<p id="body-help" class="mt-1.5 text-sm wrap-anywhere text-muted">
 					{m.admin_page_help()}
 				</p>
-				{#if failed?.problem === 'empty'}
+				{#if empty}
 					<p id="body-error" class="error">{m.admin_page_empty()}</p>
 				{/if}
 				{#if length > maxPageLength - 5000}
@@ -177,16 +185,19 @@
 		<summary class="link flex min-h-11 cursor-pointer items-center">
 			{m.admin_page_remove()}
 		</summary>
-		<form
-			method="POST"
+		<EditorForm
+			dirty={false}
+			discards
+			multipart
 			action="?/remove"
-			enctype="multipart/form-data"
 			class="card grid justify-items-start gap-3 p-4"
-			{@attach enhance()}
 		>
-			<input type="hidden" name="hash" value={hash} />
-			<p>{afterRemoval}</p>
-			<Button type="submit">{m.admin_page_remove_yes()}</Button>
-		</form>
+			{#snippet children(removing)}
+				<input type="hidden" name="hash" value={hash} />
+				<p>{afterRemoval}</p>
+				{#if dirty}<p class="font-semibold">{m.admin_page_remove_unsaved()}</p>{/if}
+				<div><Button type="submit" disabled={removing}>{m.admin_page_remove_yes()}</Button></div>
+			{/snippet}
+		</EditorForm>
 	</details>
 {/if}

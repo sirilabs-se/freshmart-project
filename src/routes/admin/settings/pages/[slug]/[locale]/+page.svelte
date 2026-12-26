@@ -21,6 +21,11 @@
 		body={data.body}
 		hash={data.hash}
 		state={data.state}
+		contactDetails={!!(
+			data.look.contactEmail ||
+			data.look.contactPhone ||
+			data.look.contactAddress
+		)}
 		html={data.html}
 		failed={form}
 		saved={data.saved}

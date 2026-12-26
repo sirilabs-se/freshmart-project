@@ -8,8 +8,9 @@ export function pageParams(params: Partial<Record<string, string>>) {
 	return { slug, locale };
 }
 
-/** A textarea is sent with CRLF, which would count each line break twice. */
+/** A textarea is sent with CRLF, which would count each line break twice. No NUL: the database
+ * takes none. */
 export const bodyOf = (data: FormData) => {
 	const body = data.get('body');
-	return typeof body === 'string' ? body.replaceAll('\r\n', '\n') : '';
+	return typeof body === 'string' ? body.replaceAll('\u0000', '').replaceAll('\r\n', '\n') : '';
 };

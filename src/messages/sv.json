@@ -1006,5 +1006,7 @@
 	"admin_import_running": "Importerar. Det kan ta en stund.",
 	"admin_settings_test_digits": "Skriv alla fem siffrorna.",
 	"admin_staff_used": "Inbjudan har redan använts. Personen har rollen.",
-	"invite_no_answer": "Det gick inte att skicka. Kontrollera anslutningen och försök igen."
+	"invite_no_answer": "Det gick inte att skicka. Kontrollera anslutningen och försök igen.",
+	"admin_page_details": "Visar kontaktuppgifterna, utan text",
+	"admin_page_remove_unsaved": "Det du har skrivit och inte sparat försvinner också."
 }

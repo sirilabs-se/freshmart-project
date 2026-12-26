@@ -1,6 +1,6 @@
 // The settings in the admin, against the built app (ADM-5, BRA-1).
 import { randomUUID } from 'node:crypto';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 import type pg from 'pg';
 import sharp from 'sharp';
 import { hashPassword } from '#lib/server/password-hash.ts';
@@ -277,4 +277,59 @@ test('a lost connection keeps what is typed on the invite page', async ({ page }
 	await expect(page.getByRole('alert')).toContainText('Check the connection');
 	await expect(field(page, 'First name')).toHaveValue('Eva');
 	await expect(page.getByLabel('New password', { exact: true })).toHaveValue(password);
+});
+
+test('a page keeps what is typed, while it is saved and when it cannot be removed', async ({
+	page
+}) => {
+	await signIn(page);
+	await platform.query(`update tenant_settings set contact_email = $2 where tenant_id = $1`, [
+		store.tenantId,
+		'hello@shop.example'
+	]);
+	await open(page, '/admin/settings/pages/contact/en');
+	const text = field(page, 'Text (Markdown)');
+	await button(page, 'Save').click();
+	await expect(page.getByText('Write a text, or remove the page.')).toBeVisible();
+	await text.fill('First');
+	await expect(page.getByText('Write a text, or remove the page.')).toHaveCount(0);
+
+	// Nothing can be typed while the save is under way, so nothing typed is lost.
+	const posts = (request: (route: Route) => Promise<void>) =>
+		page.route('**/contact/en?/**', (route) =>
+			route.request().method() === 'POST' ? request(route) : route.fallback()
+		);
+	let answer = () => {};
+	const held = new Promise<void>((resolve) => (answer = resolve));
+	await posts(async (route) => {
+		await held;
+		await route.fallback();
+	});
+	await button(page, 'Save').click();
+	await page.keyboard.type(' more');
+	await expect(text).toHaveValue('First');
+	answer();
+	await expect(saved(page)).toBeFocused();
+	await page.unrouteAll();
+
+	await text.fill('Not saved yet');
+	await page.getByText('Remove the text', { exact: true }).click();
+	await expect(page.getByText('not saved goes too')).toBeVisible();
+	// English is the store's language here, and the page stays for the contact details.
+	await expect(page.getByText('see no page')).toHaveCount(0);
+	await posts((route) => route.abort());
+	await button(page, 'Yes, remove the text').click();
+	await expect(page.getByRole('alert')).toContainText('Check the connection');
+	await expect(text).toHaveValue('Not saved yet');
+	await page.unrouteAll();
+
+	let asked = false;
+	page.on('dialog', (dialog) => {
+		asked = true;
+		void dialog.dismiss();
+	});
+	await button(page, 'Yes, remove the text').click();
+	await expect(page.getByRole('status').filter({ hasText: 'removed' })).toBeVisible();
+	await expect(text).toHaveValue('');
+	expect(asked).toBe(false);
 });

@@ -263,7 +263,7 @@
 	</span>
 </div>
 
-<p role="status" class="mt-2 font-semibold text-brand-800">
+<p role="status" tabindex="-1" data-saved class="mt-2 font-semibold text-brand-800">
 	{#if saved && !failed && savedText[saved]}{savedText[saved]()}{/if}
 </p>
 

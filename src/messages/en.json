@@ -1006,5 +1006,7 @@
 	"admin_import_running": "Importing. This may take a while.",
 	"admin_settings_test_digits": "Write all five digits.",
 	"admin_staff_used": "This invite was already used. The person has the role.",
-	"invite_no_answer": "It could not be sent. Check the connection and try again."
+	"invite_no_answer": "It could not be sent. Check the connection and try again.",
+	"admin_page_details": "Shows the contact details, without a text",
+	"admin_page_remove_unsaved": "What you have typed and not saved goes too."
 }

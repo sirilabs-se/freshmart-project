@@ -2,6 +2,7 @@
 	// An admin form that loses nothing typed: not when it cannot be sent, not when the sign-in has
 	// expired, and not by leaving the page without saying.
 	import type { Snippet } from 'svelte';
+	import { tick } from 'svelte';
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import { beforeNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -14,10 +15,20 @@
 		/** It sends a file. */
 		multipart?: boolean;
 		action?: string;
+		/** It takes away what the page shows, so what is typed about it goes without asking. */
+		discards?: boolean;
+		class?: string;
 		children: Snippet<[busy: boolean]>;
 	};
 
-	let { dirty, multipart = false, action = '?/save', children }: Props = $props();
+	let {
+		dirty,
+		multipart = false,
+		action = '?/save',
+		discards = false,
+		class: className = 'mt-4 grid max-w-3xl gap-4',
+		children
+	}: Props = $props();
 
 	let busy = $state(false);
 	let trouble = $state<'offline' | 'signed-out' | null>(null);
@@ -28,21 +39,37 @@
 		if (type === 'leave' || !confirm(m.admin_product_leave())) cancel();
 	});
 
-	const send: SubmitFunction = ({ cancel }) => {
+	const send: SubmitFunction = ({ formElement, cancel }) => {
 		if (busy) return cancel();
 		busy = true;
 		trouble = null;
+		const held = document.activeElement as HTMLElement | null;
+		// The answer builds the form anew, so what is typed now would be lost.
+		formElement.inert = true;
+		const release = () => {
+			formElement.inert = false;
+			if (held && formElement.contains(held)) held.focus();
+		};
 		return async ({ result, update }) => {
 			busy = false;
 			// What was typed stays on the page when nothing could be sent, or nobody is signed in.
-			if (result.type === 'error') trouble = 'offline';
-			else if (result.type === 'redirect' && result.location.startsWith('/login'))
+			if (result.type === 'error') {
+				trouble = 'offline';
+				release();
+			} else if (result.type === 'redirect' && result.location.startsWith('/login')) {
 				trouble = 'signed-out';
-			else {
+				release();
+			} else {
 				// Also a refused save changes the address, when the last one left ?saved in it.
 				leaving = true;
+				leave.deleted = discards;
 				await update({ reset: false });
 				leaving = false;
+				leave.deleted = false;
+				release();
+				if (result.type !== 'redirect') return;
+				await tick();
+				document.querySelector<HTMLElement>('[data-saved]')?.focus();
 			}
 		};
 	};
@@ -53,7 +80,7 @@
 	{action}
 	enctype={multipart ? 'multipart/form-data' : undefined}
 	novalidate
-	class="mt-4 grid max-w-3xl gap-4"
+	class={className}
 	{@attach enhance(send)}
 >
 	{#if trouble}

@@ -8,6 +8,7 @@ import { appPool, platformPool } from '../../../../../tests/db/connections.ts';
 import { addStore, type TestStore } from '../../../../../tests/db/stores.ts';
 import { pageOverview, pageText, removePage, savePage } from './page-admin.ts';
 
+const owner = { role: 'owner' } as const;
 let platform: pg.Pool;
 let app: pg.Pool;
 let withTenant: WithTenant;
@@ -28,7 +29,7 @@ afterAll(async () => {
 const read = (store: TestStore, locale: 'sv' | 'en' = 'sv') =>
 	withTenant(store.tenantId, (tx) => pageText(tx, 'returns', locale));
 const save = (body: string, hash: string, locale: 'sv' | 'en' = 'sv') =>
-	withTenant(a.tenantId, (tx) => savePage(tx, { slug: 'returns', locale, hash }, body));
+	withTenant(a.tenantId, (tx) => savePage(tx, owner, { slug: 'returns', locale, hash }, body));
 const stateOf = async (slug: string) =>
 	(await withTenant(a.tenantId, pageOverview)).pages
 		.find((page) => page.slug === slug)!
@@ -55,16 +56,49 @@ describe("a store's page", () => {
 	it('is removed only as it was seen, and only in its own store', async () => {
 		const { hash } = await read(a);
 		const target = { slug: 'returns', locale: 'sv', hash } as const;
-		expect(await withTenant(b.tenantId, (tx) => removePage(tx, target))).toEqual({
+		expect(await withTenant(b.tenantId, (tx) => removePage(tx, owner, target))).toEqual({
 			status: 'done'
 		});
 		expect((await read(a)).body).toBe('First');
 		await save('Newer', hash);
-		expect(await withTenant(a.tenantId, (tx) => removePage(tx, target))).toEqual({
+		expect(await withTenant(a.tenantId, (tx) => removePage(tx, owner, target))).toEqual({
 			status: 'changed'
 		});
 		const newest = (await read(a)).hash;
-		await withTenant(a.tenantId, (tx) => removePage(tx, { ...target, hash: newest }));
+		await withTenant(a.tenantId, (tx) => removePage(tx, owner, { ...target, hash: newest }));
 		expect(await stateOf('returns')).toEqual(['missing', 'written']);
+	});
+});
+
+describe('who may', () => {
+	it('lets only an owner save and remove', async () => {
+		const target = { slug: 'terms', locale: 'sv', hash: '' } as const;
+		for (const role of ['staff', 'customer'] as const) {
+			const actor = { role };
+			await expect(
+				withTenant(a.tenantId, (tx) => savePage(tx, actor, target, 'Text'))
+			).rejects.toThrow('Only an owner');
+			await expect(withTenant(a.tenantId, (tx) => removePage(tx, actor, target))).rejects.toThrow(
+				'Only an owner'
+			);
+		}
+	});
+});
+
+describe('the contact page without a text', () => {
+	it('shows the contact details, and is missing without them', async () => {
+		const set = (email: string | null) =>
+			platform.query('update tenant_settings set contact_email = $2 where tenant_id = $1', [
+				a.tenantId,
+				email
+			]);
+		await platform.query(
+			`update tenant_settings set contact_phone = null, contact_address = null where tenant_id = $1`,
+			[a.tenantId]
+		);
+		await set(null);
+		expect(await stateOf('contact')).toEqual(['missing', 'missing']);
+		await set('hello@shop.example');
+		expect(await stateOf('contact')).toEqual(['details', 'details']);
 	});
 });

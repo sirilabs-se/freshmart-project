@@ -38,20 +38,20 @@ export const load: PageServerLoad = async (event) => {
 };
 
 async function read(event: RequestEvent) {
-	const { storeId } = requireOwner(event);
+	const owner = requireOwner(event);
 	const { slug, locale } = pageParams(event.params);
 	const data = await event.request.formData();
 	const body = bodyOf(data);
 	const hash = textField.parse(data.get('hash'));
-	return { storeId, target: { slug, locale, hash }, body };
+	return { owner, storeId: owner.storeId, target: { slug, locale, hash }, body };
 }
 
 const address = (slug: string, locale: string) => `/admin/settings/pages/${slug}/${locale}`;
 
 export const actions: Actions = {
 	save: async (event) => {
-		const { storeId, target, body } = await read(event);
-		const { status } = await withTenant(storeId, (tx) => savePage(tx, target, body));
+		const { owner, storeId, target, body } = await read(event);
+		const { status } = await withTenant(storeId, (tx) => savePage(tx, owner, target, body));
 		if (status === 'done') redirect(303, `${address(target.slug, target.locale)}?saved`);
 		return fail(status === 'changed' ? 409 : 400, {
 			body,
@@ -66,8 +66,8 @@ export const actions: Actions = {
 		return { body, hash: target.hash, problem: null, html: renderMarkdown(body) };
 	},
 	remove: async (event) => {
-		const { storeId, target } = await read(event);
-		const { status } = await withTenant(storeId, (tx) => removePage(tx, target));
+		const { owner, storeId, target } = await read(event);
+		const { status } = await withTenant(storeId, (tx) => removePage(tx, owner, target));
 		if (status === 'done') redirect(303, `${address(target.slug, target.locale)}?removed`);
 		const current = await withTenant(storeId, (tx) => pageText(tx, target.slug, target.locale));
 		return fail(409, {

@@ -7,19 +7,21 @@
 	type Props = {
 		pages: {
 			slug: ContentSlug;
-			locales: { locale: ContentLocale; state: 'written' | 'fallback' | 'missing' }[];
+			locales: { locale: ContentLocale; state: 'written' | 'fallback' | 'details' | 'missing' }[];
 		}[];
 		defaultLocale: ContentLocale;
 	};
 
 	let { pages, defaultLocale }: Props = $props();
 
-	const stateText = (state: 'written' | 'fallback' | 'missing') =>
+	const stateText = (state: 'written' | 'fallback' | 'details' | 'missing') =>
 		state === 'written'
 			? m.admin_page_written()
-			: state === 'missing'
-				? m.admin_page_missing()
-				: m.admin_page_fallback({ language: languageName[defaultLocale]() });
+			: state === 'details'
+				? m.admin_page_details()
+				: state === 'missing'
+					? m.admin_page_missing()
+					: m.admin_page_fallback({ language: languageName[defaultLocale]() });
 </script>
 
 <a href={resolve('/admin/settings')} class="link inline-flex min-h-11 items-center">
