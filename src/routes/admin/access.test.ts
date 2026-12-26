@@ -64,6 +64,8 @@ describe('what only owners may do', () => {
 		'./products/new/+page.server.ts',
 		'./products/[id]/+page.server.ts',
 		'./products/preview/+server.ts',
+		'./products/import/+page.server.ts',
+		'./products/import/template/+server.ts',
 		'./categories/+page.server.ts',
 		'./categories/new/+page.server.ts',
 		'./categories/[id]/+page.server.ts',

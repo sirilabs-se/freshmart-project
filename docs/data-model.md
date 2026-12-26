@@ -173,6 +173,8 @@ The rate that counts is the one on the day of delivery ([VAT Act](https://data.r
 
 **Placing an order.** The key is 32 random bytes that the server makes for each checkout page. Only its hash is stored, and the token of the order's private link is derived from the key with SHA-256 and a fixed label, so the same key always gives the same order and link. Name, email, phone and address follow the rules of the profile and the addresses; the name is one field of at most 161 characters. The note is at most 500 characters and may have line breaks. `order_items.size_text` is written in the order's language.
 
+**`product_imports`** (per store): `created_at`, `rows` (the checked rows of a CSV file and their faults, jsonb) and `result` (empty until imported). Kept for 24 hours, then deleted by the nightly job.
+
 **`job_runs`** (no store): `name`, `last_started_at`, `last_finished_at`. The nightly job writes it so that it runs once a night.
 
 **Popularity.** `branch_products.popularity` is the units ordered in the branch in the last 30 days, cancelled orders left out. `ordering` counts them and `catalogue` saves them.
@@ -188,6 +190,7 @@ A nightly job deletes what is no longer needed. It goes through the stores one b
 | Guest carts | 30 days after the last change |
 | Carts of signed-in customers | 12 months after the last change |
 | Sessions, email links | 1 day after they expire |
+| CSV import previews | 24 hours |
 | Rate limits | 2 days after their window started (the longest window is 24 hours) |
 | Accounts that never confirmed their email, including invites never accepted | 30 days |
 | Customer accounts, with addresses, lists and saved products | 24 months after they were last used, or after they were confirmed if they were never used since. Signing in and any signed-in visit count as use, so active customers are never warned. An email warns after 23 months, in the store's default language; the account is deleted only when the warning is 30 days old and it has not been used since. A new unused period gives a new warning. Customers of a closed store cannot sign in, so they are neither warned nor deleted, and are warned anew when the store opens |

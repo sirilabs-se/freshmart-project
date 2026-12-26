@@ -299,3 +299,41 @@ test('a file that is too large is refused before it is sent', async ({ page }) =
 	// In the store's language, though the store is not looked up before the body is checked.
 	expect(await long.text()).toContain('lang="en"');
 });
+
+for (const javaScriptEnabled of [true, false]) {
+	test.describe(`import ${javaScriptEnabled ? 'with' : 'without'} JavaScript`, () => {
+		test.use({ javaScriptEnabled });
+
+		test('a file is previewed and imported', async ({ page }) => {
+			await signIn(page);
+			await page.goto(at(host, '/admin/products/import'));
+			if (javaScriptEnabled) await ready(page);
+			const template = await page.request.get(at(host, '/admin/products/import/template'));
+			expect(await template.text()).toContain('slug');
+			await page.getByLabel('CSV file').setInputFiles({
+				name: 'products.csv',
+				mimeType: 'text/csv',
+				buffer: Buffer.from(
+					'slug;name;category;price\nbarley;<script>Barley</script>;pantry;12,50\nbad;;pantry;1\n'
+				)
+			});
+			await button(page, 'Preview').click();
+			await expect(page.getByText('New: 1. Changed: 0.')).toBeVisible();
+			await expect(page.getByText('Row 3, name: Fill in this.')).toBeVisible();
+			expect(await count()).toBe('2');
+			await button(page, 'Import the good rows').click();
+			await expect(page.getByRole('status').filter({ hasText: 'Added: 1.' })).toBeVisible();
+			expect(await count()).toBe('3');
+			await page.goto(at(host, '/admin/products?q=script'));
+			await expect(page.getByRole('link', { name: '<script>Barley</script>' })).toBeVisible();
+			for (const width of [360, 768, 1024, 1280]) {
+				await page.setViewportSize({ width, height: 800 });
+				await page.goto(at(host, '/admin/products/import'));
+				const over = await page.evaluate(
+					() => document.documentElement.scrollWidth - document.documentElement.clientWidth
+				);
+				expect(over, `at ${width}`).toBeLessThanOrEqual(0);
+			}
+		});
+	});
+}

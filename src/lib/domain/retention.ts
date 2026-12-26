@@ -15,6 +15,8 @@ export const accountCartLifeMonths = 12;
 export const expiredKeptMs = day;
 /** An upload that no row uses is deleted after this. */
 export const unusedPictureKeptMs = day;
+/** A CSV preview, so that "Import" works without the file. */
+export const productImportKeptMs = day;
 /** The counts of the rate limits, after their window started. The longest window is 24 hours. */
 export const rateLimitKeptMs = 2 * day;
 /** An account that never confirmed its email, invites never accepted included. */
