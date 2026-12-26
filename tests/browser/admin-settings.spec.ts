@@ -210,6 +210,42 @@ for (const javaScriptEnabled of [true, false]) {
 	});
 }
 
+for (const javaScriptEnabled of [true, false]) {
+	test.describe(`pages ${javaScriptEnabled ? 'with' : 'without'} JavaScript`, () => {
+		test.use({ javaScriptEnabled });
+
+		test('a text is previewed, saved, shown in the shop and removed', async ({ page }) => {
+			await signIn(page);
+			await open(page, '/admin/settings/pages/returns/en');
+			const text = field(page, 'Text (Markdown)');
+			await text.fill('# Sending back\n\n<script>alert(1)</script> [bad](javascript:alert(1))');
+			if (!javaScriptEnabled) await button(page, 'Preview').click();
+			const preview = page.getByRole('region', { name: 'Preview' });
+			await expect(preview.getByRole('heading', { name: 'Sending back' })).toBeVisible();
+			await expect(preview).toContainText('<script>alert(1)</script>');
+			await expect(preview.getByRole('link', { name: 'bad' })).toHaveCount(0);
+			await button(page, 'Save').click();
+			await expect(saved(page)).toBeVisible();
+
+			await page.goto(at(host, '/returns'));
+			await expect(page.getByRole('heading', { name: 'Sending back' })).toBeVisible();
+			await expect(page.getByRole('main')).toContainText('<script>alert(1)</script>');
+
+			for (const width of [360, 768, 1024, 1280]) {
+				await page.setViewportSize({ width, height: 800 });
+				for (const path of ['/admin/settings/pages', '/admin/settings/pages/returns/en']) {
+					await page.goto(at(host, path));
+					expect(await overflow(page), `${path} at ${width}`).toBeLessThanOrEqual(0);
+				}
+			}
+			await page.getByText('Remove the text', { exact: true }).click();
+			await button(page, 'Yes, remove the text').click();
+			await expect(page.getByRole('status').filter({ hasText: 'removed' })).toBeVisible();
+			expect((await page.goto(at(host, '/returns')))!.status()).toBe(404);
+		});
+	});
+}
+
 test('a lost connection keeps what is typed on the invite page', async ({ page }) => {
 	await signIn(page);
 	const email = `${randomUUID()}@example.com`;

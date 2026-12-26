@@ -68,7 +68,7 @@ Code, percentage, first and last day (both included, Swedish time), first order 
 - **Delivery** (`/delivery`): fee, free-delivery limit, delivery text, postcodes (one per line, such as `111` for all that start with 111) with a "test a postcode" field. Saving without any postcode asks first.
 - **Store** (`/store`): legal name, organisation number, contact details, opening hours, social links, language, order prefix (for new orders; the number goes on counting).
 - Brand, Delivery and Store each have their own "Save". A form that is behind what another person saved changes nothing and says so.
-- **Pages:** Markdown editor with preview for the five content pages.
+- **Pages** (`/pages`): the five content pages, each in Swedish and English, as written, missing or showing the store's language instead. Markdown editor with a preview made like the shop's page, at most 50,000 characters. "Remove the text" asks first. A text changed by someone else since it was opened is not overwritten.
 - **Staff** (`/staff`): everyone with a role (name, email, role, last active) and the open invites, with "Send again" and "Withdraw". Invite by email, change role, remove. An owner cannot change or remove themselves. The last owner cannot be removed. Removing someone signs them out at once and makes them an ordinary customer; their name stays in the order history. They can be invited again.
 
 ### Payment correction (owner)
