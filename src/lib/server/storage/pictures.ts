@@ -7,6 +7,8 @@ import type { Storage } from './local.ts';
 
 /** The widths that are saved. A smaller picture is never enlarged. */
 const widths = [400, 1200] as const;
+/** The longest side a WebP file can have. */
+const longestSide = 16_383;
 
 /** An animated PNG: sharp reads its first frame only and does not say that there are more. */
 const isAnimatedPng = (bytes: Buffer) => {
@@ -26,8 +28,12 @@ export async function makePictures(bytes: Buffer): Promise<Made> {
 	if (!about || !['jpeg', 'png', 'webp'].includes(about.format)) return { problem: 'picture-type' };
 	if ((about.pages ?? 1) > 1 || (about.format === 'png' && isAnimatedPng(bytes)))
 		return { problem: 'picture-animated' };
-	if (about.width * about.height > pictureLimits.pixels)
-		return { problem: 'picture-too-many-pixels' };
+	// As it will be turned: the camera may say that the sides are the other way round.
+	const turned = (about.orientation ?? 1) >= 5;
+	const [width, height] = turned ? [about.height, about.width] : [about.width, about.height];
+	// Only the width is scaled down, so a very tall picture stays too tall to write.
+	const tall = height * Math.min(1, widths[1] / width) > longestSide;
+	if (tall || width * height > pictureLimits.pixels) return { problem: 'picture-too-many-pixels' };
 	try {
 		const files = await Promise.all(
 			widths.map(async (width): Promise<[number, Buffer]> => [

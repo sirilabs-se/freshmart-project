@@ -68,6 +68,8 @@ describe('makePictures', () => {
 			[jpeg.subarray(0, jpeg.length / 2), 'picture-broken'],
 			[frames, 'picture-animated'],
 			[await blank(8000, 6300).png().toBuffer(), 'picture-too-many-pixels'],
+			// Too tall for a WebP file, though not many pixels.
+			[await blank(300, 30_000).png().toBuffer(), 'picture-too-many-pixels'],
 			[Buffer.alloc(10 * 1024 * 1024 + 1), 'picture-too-big']
 		];
 		for (const [bytes, problem] of cases)

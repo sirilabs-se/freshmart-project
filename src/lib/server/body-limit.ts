@@ -24,7 +24,9 @@ async function readAtMost(
 	return new Uint8Array(Buffer.concat(chunks));
 }
 
-export function limitBody(tooLarge: (event: RequestEvent, upload: boolean) => Response): Handle {
+export function limitBody(
+	tooLarge: (event: RequestEvent, upload: boolean) => Response | Promise<Response>
+): Handle {
 	return async ({ event, resolve }) => {
 		const { request } = event;
 		if (!request.body) return resolve(event);

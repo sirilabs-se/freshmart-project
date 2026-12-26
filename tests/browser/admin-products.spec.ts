@@ -296,4 +296,6 @@ test('a file that is too large is refused before it is sent', async ({ page }) =
 		headers: { origin }
 	});
 	expect(long.status()).toBe(413);
+	// In the store's language, though the store is not looked up before the body is checked.
+	expect(await long.text()).toContain('lang="en"');
 });

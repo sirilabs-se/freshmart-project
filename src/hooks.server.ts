@@ -196,9 +196,12 @@ const handleParaglide: Handle = async ({ event, resolve }) => {
 };
 
 /** A body that is too long is refused before anything else is done with it. */
-const handleBody = limitBody((event, upload) =>
-	plainPage(event, upload ? 'picture-too-large' : 'too-large')
-);
+const handleBody = limitBody(async (event, upload) => {
+	// This comes before the store is looked up, and the page is in the store's language.
+	const store = await findStore(event.url.hostname, PLATFORM_DOMAIN).catch(() => null);
+	if (store) storeLocales.set(event.request, store.defaultLocale);
+	return plainPage(event, upload ? 'picture-too-large' : 'too-large');
+});
 
 export const handle = sequence(
 	handleBody,

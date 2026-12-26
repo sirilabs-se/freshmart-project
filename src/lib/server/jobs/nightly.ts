@@ -56,13 +56,14 @@ export function createNightly({
 			await cleanUpMessages(tx, at);
 			return store.branchIds;
 		});
-		const used = () => withTenant(storeId, async (tx) => new Set(await productImageKeys(tx)));
-		await deleteUnusedPictures(storage, storeId, used, at);
 		for (const branchId of branchIds) {
 			await withTenant(storeId, async (tx) =>
 				savePopularity(tx, branchId, await unitsOrdered(tx, branchId, at))
 			);
 		}
+		// Last: storage that fails must not leave the rest of the store's night undone.
+		const used = () => withTenant(storeId, async (tx) => new Set(await productImageKeys(tx)));
+		await deleteUnusedPictures(storage, storeId, used, at);
 	}
 
 	/** Goes through every store, closed ones too. False if it was stopped before the last one. */

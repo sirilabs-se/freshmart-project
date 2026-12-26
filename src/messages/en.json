@@ -826,6 +826,6 @@
 	"admin_product_error_picture_broken": "The picture is broken and cannot be read.",
 	"admin_product_error_picture_animated": "Animated pictures are not accepted.",
 	"admin_product_error_picture_too_big": "The picture is over 10 MB. Choose a smaller one.",
-	"admin_product_error_picture_pixels": "The picture is over 50 megapixels. Choose a smaller one.",
+	"admin_product_error_picture_pixels": "The picture is too large: at most 50 megapixels, and not extremely tall. Choose a smaller one.",
 	"admin_product_error_picture_published": "A published product keeps a picture: replace it instead."
 }

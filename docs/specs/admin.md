@@ -49,7 +49,7 @@ Made for a phone in one hand.
 - The form has four parts: basics; contents (quantity, unit, ingredients, allergens, origin, storage); price (price, offer price, offer dates); picture (shown before saving; replace, or remove unless the product is published).
 - Next to the ingredients field, staff are told to write allergens in CAPITALS (`WHEAT flour`), so that they stand out in the shop.
 - The comparison price and the "was" price are shown while typing and cannot be edited. If the offer is not below the lowest 30-day price, explain why it will not be shown as an offer.
-- To publish, a product needs a price, quantity and category and picture. Products published without a picture stay published, and the form says that it is missing. Food also needs ingredients and an allergen choice; fresh single-ingredient goods can tick "Single ingredient" instead of listing ingredients. Goods that are not food need no allergen choice.
+- To publish, a product needs a price, a quantity, a category and a picture. Products published without a picture stay published, and the form says that it is missing. Food also needs ingredients and an allergen choice; fresh single-ingredient goods can tick "Single ingredient" instead of listing ingredients. Goods that are not food need no allergen choice.
 - "Archive" replaces deletion.
 
 ### Import, `/admin/products/import` (owner)

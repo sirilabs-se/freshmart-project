@@ -300,6 +300,22 @@ describe('popularity', () => {
 		await runAt(store, new Date());
 		expect(await popularity()).toEqual([3]);
 	});
+
+	it('is updated also when the picture storage fails', async () => {
+		const store = await addStore(platform, 'broken-storage');
+		await platform.query('update branch_products set popularity = 9 where tenant_id = $1', [
+			store.tenantId
+		]);
+		const broken = {
+			...createLocalStorage('node_modules/.storage-test-job'),
+			list: () => Promise.reject(new Error('storage is down'))
+		};
+		await nightly([store], { storage: broken }).run(new Date());
+		const found = await rows('select popularity from branch_products where tenant_id = $1', [
+			store.tenantId
+		]);
+		expect(found.map((row) => row.popularity)).toEqual([0]);
+	});
 });
 
 describe('the run', () => {

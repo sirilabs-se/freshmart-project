@@ -556,7 +556,7 @@
 				type="file"
 				name="picture"
 				accept="image/jpeg,image/png,image/webp"
-				class="min-h-11 w-full min-w-0"
+				class="min-h-11 w-full min-w-0 file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-control file:border file:border-solid file:border-control file:bg-white file:px-4 file:font-semibold file:text-brand-800"
 				aria-invalid={problems.picture || tooBig ? 'true' : undefined}
 				aria-describedby="picture-hint{problems.picture || tooBig ? ' picture-error' : ''}"
 				onchange={(event) => choose(event.currentTarget)}

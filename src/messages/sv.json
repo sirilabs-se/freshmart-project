@@ -826,6 +826,6 @@
 	"admin_product_error_picture_broken": "Bilden är skadad och kan inte läsas.",
 	"admin_product_error_picture_animated": "Animerade bilder godtas inte.",
 	"admin_product_error_picture_too_big": "Bilden är över 10 MB. Välj en mindre.",
-	"admin_product_error_picture_pixels": "Bilden är över 50 megapixel. Välj en mindre.",
+	"admin_product_error_picture_pixels": "Bilden är för stor: högst 50 megapixel och inte extremt hög. Välj en mindre.",
 	"admin_product_error_picture_published": "En publicerad vara behåller en bild: byt den i stället."
 }

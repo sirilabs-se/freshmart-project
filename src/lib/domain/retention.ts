@@ -13,10 +13,9 @@ export const guestCartLifeMs = 30 * day;
 export const accountCartLifeMonths = 12;
 /** Sessions and email links, after they expire. */
 export const expiredKeptMs = day;
-/** The counts of the rate limits, after their window started. The longest window is 24 hours. */
 /** An upload that no row uses is deleted after this. */
-export const unusedPictureKeptMs = 24 * 60 * 60 * 1000;
-
+export const unusedPictureKeptMs = day;
+/** The counts of the rate limits, after their window started. The longest window is 24 hours. */
 export const rateLimitKeptMs = 2 * day;
 /** An account that never confirmed its email, invites never accepted included. */
 export const unconfirmedLifeMs = 30 * day;
